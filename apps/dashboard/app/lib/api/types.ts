@@ -1,0 +1,192 @@
+export interface ApiErrorPayload {
+  code: string;
+  message: string;
+  details: string;
+}
+
+export interface ApiErrorEnvelope {
+  error: ApiErrorPayload;
+}
+
+export interface MeResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  user_id: string | null;
+  username: string | null;
+  guild_count: number;
+}
+
+export interface MeGuildSummary {
+  guild_id: string;
+  guild_name: string;
+  selected: boolean;
+}
+
+export interface MeGuildsResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guilds: MeGuildSummary[];
+}
+
+export interface GuildResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  name: string | null;
+}
+
+export interface SyncResult {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  started: boolean;
+}
+
+export interface SyncStateResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  state: string;
+  last_sync_at: string | null;
+}
+
+export interface ModuleSummary {
+  module_id: string;
+  name: string;
+  state: string;
+  enabled: boolean;
+}
+
+export interface ModulesResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  modules: ModuleSummary[];
+}
+
+export interface ModuleCatalogItem {
+  module_id: string;
+  name: string;
+  summary: string;
+  category: string;
+  launch_status: string;
+  pricing_class: string;
+  required_permissions: string[];
+  required_intents: string[];
+  optional_intents: string[];
+  webhooks_requested: boolean;
+  aliases_supported: boolean;
+  docs_slug: string;
+  events_consumed: string[];
+  commands_registered: string[];
+  settings_schema_version: number;
+  retention_policy: string;
+}
+
+export interface ModuleCatalogResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  modules: ModuleCatalogItem[];
+}
+
+export interface ModuleConfigInput {
+  state?: string | null;
+  settings?: unknown | null;
+}
+
+export interface ModuleActionResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  module_id: string;
+  action: string;
+  accepted: boolean;
+}
+
+export interface PermissionDecisionReason {
+  code: string;
+  message: string;
+  soft_warning: boolean;
+  hard_denial: boolean;
+}
+
+export interface PermissionDecision {
+  scope: string;
+  requested_level: string;
+  granted: boolean;
+  effective_level: string | null;
+  hard_denied: boolean;
+  soft_warning: boolean;
+  reasons: PermissionDecisionReason[];
+}
+
+export interface AccessSummaryResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  access_tier: string;
+  active: boolean;
+  permission_model: string;
+  dashboard_access: PermissionDecision;
+  module_permission_checks: PermissionDecision[];
+}
+
+export interface AccessRule {
+  rule_id: string;
+  module_id: string;
+  scope: string;
+  permission_level: string;
+  granted_to: string;
+  grant_source: string;
+  soft_warning: boolean;
+  hard_denial: boolean;
+  rationale: string;
+}
+
+export interface AccessRulesResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  permission_model: string;
+  rules: AccessRule[];
+}
+
+export interface AccessRuleCreate {
+  module_id: string;
+  scope: string;
+  permission_level: string;
+  granted_to: string;
+}
+
+export interface AccessRuleUpdate {
+  permission_level: string;
+}
+
+export interface AuditLogRecord {
+  record_id: string;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+}
+
+export interface AuditLogResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  records: AuditLogRecord[];
+}
+
+export interface HealthResponse {
+  placeholder: boolean;
+  placeholder_reason: string;
+  guild_id: string;
+  status: string;
+  checks: string[];
+}
+
+export interface GuildSummary {
+  guild_id: string;
+  guild_name: string;
+  selected: boolean;
+}
