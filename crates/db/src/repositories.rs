@@ -1,3 +1,4 @@
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 use crate::rows::{
@@ -34,21 +35,28 @@ impl std::fmt::Display for RepositoryError {
 
 impl std::error::Error for RepositoryError {}
 
+#[async_trait]
 pub trait GuildRepository {
-    fn get_guild(&self, guild_id: &str) -> Result<GuildRow, RepositoryError>;
-    fn list_guilds(&self) -> Result<Vec<GuildRow>, RepositoryError>;
+    async fn get_guild(&self, guild_id: &str) -> Result<GuildRow, RepositoryError>;
+    async fn list_guilds(&self) -> Result<Vec<GuildRow>, RepositoryError>;
 }
 
+#[async_trait]
 pub trait ModuleRepository {
-    fn get_guild_modules(&self, guild_id: &str) -> Result<Vec<GuildModuleRow>, RepositoryError>;
-    fn get_module_settings(&self, guild_id: &str)
-        -> Result<Vec<ModuleSettingRow>, RepositoryError>;
-    fn get_module_state(
+    async fn get_guild_modules(
+        &self,
+        guild_id: &str,
+    ) -> Result<Vec<GuildModuleRow>, RepositoryError>;
+    async fn get_module_settings(
+        &self,
+        guild_id: &str,
+    ) -> Result<Vec<ModuleSettingRow>, RepositoryError>;
+    async fn get_module_state(
         &self,
         guild_id: &str,
         module_id: &str,
     ) -> Result<ModuleRow, RepositoryError>;
-    fn set_module_state(
+    async fn set_module_state(
         &self,
         guild_id: &str,
         module_id: &str,
@@ -56,26 +64,36 @@ pub trait ModuleRepository {
     ) -> Result<ModuleRow, RepositoryError>;
 }
 
+#[async_trait]
 pub trait RuntimeConfigRepository {
-    fn get_runtime_inputs(&self, guild_id: &str) -> Result<RuntimeConfigInputs, RepositoryError>;
-    fn get_runtime_config(&self, guild_id: &str) -> Result<RuntimeConfigRow, RepositoryError>;
-    fn save_runtime_config(
+    async fn get_runtime_inputs(
+        &self,
+        guild_id: &str,
+    ) -> Result<RuntimeConfigInputs, RepositoryError>;
+    async fn get_runtime_config(&self, guild_id: &str)
+        -> Result<RuntimeConfigRow, RepositoryError>;
+    async fn save_runtime_config(
         &self,
         row: &RuntimeConfigVersionRow,
     ) -> Result<RuntimeConfigVersionRow, RepositoryError>;
-    fn get_runtime_config_by_id(
+    async fn get_runtime_config_by_id(
         &self,
         runtime_config_id: &str,
     ) -> Result<RuntimeConfigRow, RepositoryError>;
 }
 
+#[async_trait]
 pub trait EntitlementRepository {
-    fn get_entitlements(&self, guild_id: &str) -> Result<Vec<EntitlementRow>, RepositoryError>;
+    async fn get_entitlements(
+        &self,
+        guild_id: &str,
+    ) -> Result<Vec<EntitlementRow>, RepositoryError>;
 }
 
+#[async_trait]
 pub trait AuditLogRepository {
-    fn append_audit_log(&self, row: &NewAuditLogRow) -> Result<AuditLogRow, RepositoryError>;
-    fn list_audit_log(&self, guild_id: &str) -> Result<Vec<AuditLogRow>, RepositoryError>;
+    async fn append_audit_log(&self, row: &NewAuditLogRow) -> Result<AuditLogRow, RepositoryError>;
+    async fn list_audit_log(&self, guild_id: &str) -> Result<Vec<AuditLogRow>, RepositoryError>;
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,8 +102,12 @@ pub struct SetupReadiness {
     pub placeholder: bool,
 }
 
+#[async_trait]
 pub trait SetupRepository {
-    fn get_setup_state(&self, guild_id: &str) -> Result<SetupStateRow, RepositoryError>;
-    fn set_setup_state(&self, state: &SetupStateRow) -> Result<SetupStateRow, RepositoryError>;
-    fn get_setup_readiness(&self, guild_id: &str) -> Result<SetupReadiness, RepositoryError>;
+    async fn get_setup_state(&self, guild_id: &str) -> Result<SetupStateRow, RepositoryError>;
+    async fn set_setup_state(
+        &self,
+        state: &SetupStateRow,
+    ) -> Result<SetupStateRow, RepositoryError>;
+    async fn get_setup_readiness(&self, guild_id: &str) -> Result<SetupReadiness, RepositoryError>;
 }
