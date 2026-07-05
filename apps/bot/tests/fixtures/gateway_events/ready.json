@@ -1,0 +1,18 @@
+{
+  "op": 10,
+  "t": "READY",
+  "s": 42,
+  "d": {
+    "v": 10,
+    "session_id": "session-dev",
+    "shard": [0, 2],
+    "user": {
+      "id": "999",
+      "username": "tjarvis-bot"
+    },
+    "guilds": [
+      { "id": "1111", "unavailable": false },
+      { "id": "2222", "unavailable": false }
+    ]
+  }
+}
