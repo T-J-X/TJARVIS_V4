@@ -1,0 +1,35 @@
+# TJARVIS project-scoped Codex configuration placeholder
+#
+# Keep personal login/model defaults in ~/.codex/config.toml.
+# Keep project-specific MCP/tool policy here.
+# Do not place secrets in this file.
+
+[project]
+name = "tjarvis"
+root_policy = "AGENTS.md"
+architecture_pack_version = "v0.6"
+
+[workflow]
+one_branch_per_task = true
+one_module_per_branch = true
+production_deploy_requires_tjx_approval = true
+
+[safety]
+forbid_production_secrets = true
+forbid_production_mutation_by_default = true
+forbid_raw_discord_id_ui = true
+forbid_frontend_only_authorization = true
+
+# Example MCP placeholders. Configure real commands/URLs locally.
+# [mcp_servers.github]
+# command = "..."
+# args = []
+#
+# [mcp_servers.playwright]
+# command = "..."
+# args = []
+#
+# [mcp_servers.postgres_readonly]
+# command = "..."
+# args = []
+# env = { DATABASE_URL = "postgresql://readonly:..." }

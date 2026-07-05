@@ -1,0 +1,32 @@
+# TJARVIS Codex workspace requirements checklist
+
+[required]
+agents_md = true
+architecture_pack = true
+module_prompts = true
+project_codex_config = true
+skills_directory = true
+secrets_out_of_repo = true
+
+[recommended_mcp_start]
+github = true
+filesystem = true
+docs_search = true
+postgres_readonly = true
+playwright = true
+issues_tracker = true
+
+[recommended_mcp_later]
+sentry_observability = true
+cloud_provider_readonly = true
+redis_inspection = true
+openapi_schema = true
+stripe = true
+
+[forbidden_initial_access]
+production_database_write = true
+production_deploy_mutation = true
+secrets_manager_write = true
+discord_bot_token_ops = true
+stripe_mutation = true
+mass_discord_mutation = true
