@@ -239,4 +239,56 @@ pub struct HealthResponse {
     pub guild_id: String,
     pub status: String,
     pub checks: Vec<String>,
+    pub module_health: Vec<ModuleHealthEntry>,
+    pub checked_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionHealthState {
+    Ready,
+    NeedsSetup,
+    MissingPermission,
+    MissingEntitlement,
+    BrokenReference,
+    RateLimited,
+    Degraded,
+    Disabled,
+    Roadmap,
+    SyncRequired,
+    ExternalAccountRequired,
+    RoleHierarchyFailed,
+    IntentRequired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HealthSeverity {
+    Info,
+    Warning,
+    Blocking,
+    Critical,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PermissionHealthCheck {
+    pub capability: String,
+    pub state: PermissionHealthState,
+    pub scope: String,
+    pub module_id: String,
+    pub blocking: bool,
+    pub message: String,
+    pub fix_hint: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleHealthEntry {
+    pub module_id: String,
+    pub guild_id: String,
+    pub state: PermissionHealthState,
+    pub severity: HealthSeverity,
+    pub summary: String,
+    pub details: String,
+    pub checks: Vec<PermissionHealthCheck>,
+    pub checked_at: String,
 }

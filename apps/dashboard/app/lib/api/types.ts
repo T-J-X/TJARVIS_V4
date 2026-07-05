@@ -177,12 +177,52 @@ export interface AuditLogResponse {
   records: AuditLogRecord[];
 }
 
+export type PermissionHealthState =
+  | "ready"
+  | "needs_setup"
+  | "missing_permission"
+  | "missing_entitlement"
+  | "broken_reference"
+  | "rate_limited"
+  | "degraded"
+  | "disabled"
+  | "roadmap"
+  | "sync_required"
+  | "external_account_required"
+  | "role_hierarchy_failed"
+  | "intent_required";
+
+export type HealthSeverity = "info" | "warning" | "blocking" | "critical";
+
+export interface PermissionHealthCheck {
+  capability: string;
+  state: PermissionHealthState;
+  scope: string;
+  module_id: string;
+  blocking: boolean;
+  message: string;
+  fix_hint: string;
+}
+
+export interface ModuleHealthEntry {
+  module_id: string;
+  guild_id: string;
+  state: PermissionHealthState;
+  severity: HealthSeverity;
+  summary: string;
+  details: string;
+  checks: PermissionHealthCheck[];
+  checked_at: string;
+}
+
 export interface HealthResponse {
   placeholder: boolean;
   placeholder_reason: string;
   guild_id: string;
   status: string;
   checks: string[];
+  module_health: ModuleHealthEntry[];
+  checked_at: string;
 }
 
 export interface GuildSummary {

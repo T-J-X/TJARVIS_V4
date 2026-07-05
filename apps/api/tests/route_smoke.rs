@@ -359,6 +359,42 @@ async fn smoke_read_routes_return_placeholder_payload() {
                 "catalog should include placeholder module items"
             );
         }
+        if route.path_template == "/v1/guilds/{guild_id}/health" {
+            let checks = body["checks"]
+                .as_array()
+                .expect("health checks should be an array");
+            let module_health = body["module_health"]
+                .as_array()
+                .expect("module_health should be an array");
+            let checked_at = body["checked_at"].as_str();
+            let first = module_health
+                .first()
+                .expect("module_health should include scaffold placeholder entry");
+            let first_checks = first["checks"]
+                .as_array()
+                .expect("module health checks should be an array");
+            let first_has_scope = first_checks
+                .first()
+                .and_then(|check| check["scope"].as_str())
+                .is_some();
+
+            assert!(
+                !checks.is_empty(),
+                "/v1/guilds/{{guild_id}}/health should include fallback checks"
+            );
+            assert!(
+                !module_health.is_empty(),
+                "/v1/guilds/{{guild_id}}/health should include placeholder module entries"
+            );
+            assert!(
+                checked_at == Some("2026-07-05T00:00:00Z"),
+                "/v1/guilds/{{guild_id}}/health checked_at should be scaffold-safe timestamp"
+            );
+            assert!(
+                first_has_scope,
+                "placeholder module health should include check scope field"
+            );
+        }
     }
 }
 
