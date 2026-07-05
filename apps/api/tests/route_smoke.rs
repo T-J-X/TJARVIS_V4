@@ -5,7 +5,7 @@ use axum::body::{to_bytes, Body};
 use axum::http::{Method, Request, StatusCode};
 use axum::Router;
 use serde_json::{json, Value};
-use tjarvis_api::{api_router as api_router_from_lib, contracts};
+use tjarvis_api::{api_router as api_router_from_lib, contracts, AppState};
 use tower::ServiceExt;
 
 struct TestRouteSpec {
@@ -599,4 +599,13 @@ async fn smoke_unknown_route_returns_404() {
 
 fn api_router() -> Router<()> {
     api_router_from_lib()
+}
+
+#[tokio::test]
+async fn smoke_app_state_defaults_to_unconfigured_repositories() {
+    let state = AppState::default();
+    assert!(
+        state.repositories.is_none(),
+        "placeholder state should not have repositories configured"
+    );
 }
