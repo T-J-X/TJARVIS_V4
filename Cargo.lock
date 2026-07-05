@@ -108,10 +108,16 @@ dependencies = [
 [[package]]
 name = "tjarvis-core"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "tjarvis-db"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "tjarvis-discord"
@@ -140,6 +146,11 @@ version = "0.1.0"
 [[package]]
 name = "tjarvis-worker"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tjarvis-core",
+ "tjarvis-db",
+]
 
 [[package]]
 name = "unicode-ident"
