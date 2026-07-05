@@ -1,0 +1,10 @@
+{
+  "op": 0,
+  "t": "GUILD_CREATE",
+  "s": 43,
+  "d": {
+    "id": "1111",
+    "name": "Test Guild",
+    "unavailable": false
+  }
+}

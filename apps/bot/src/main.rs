@@ -1,3 +1,9 @@
+mod gateway;
+
+use crate::gateway::{bootstrap_gateway, BootstrapResult};
+
 fn main() {
-    println!("tjarvis-bot scaffold");
+    let bootstrap: BootstrapResult = bootstrap_gateway();
+    println!("{}", bootstrap.summary());
+    println!("sample_dispatch_event={}", bootstrap.sample_dispatch_event);
 }
