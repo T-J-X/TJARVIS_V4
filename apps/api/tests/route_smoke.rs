@@ -45,6 +45,11 @@ const OPENAPI_ROUTE_MATRIX: &[TestRouteSpec] = &[
     },
     TestRouteSpec {
         method: Method::GET,
+        path_template: "/v1/guilds/{guild_id}/setup",
+        status: StatusCode::OK,
+    },
+    TestRouteSpec {
+        method: Method::GET,
         path_template: "/v1/guilds/{guild_id}/access-summary",
         status: StatusCode::OK,
     },

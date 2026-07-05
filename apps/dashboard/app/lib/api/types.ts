@@ -177,6 +177,98 @@ export interface AuditLogResponse {
   records: AuditLogRecord[];
 }
 
+export type SetupStepId =
+  | "first_run"
+  | "authority_gate"
+  | "bot_install"
+  | "discord_sync"
+  | "permission_health"
+  | "starter_modules"
+  | "publish_readiness"
+  | "completion";
+
+export type SetupStepState = "not_started" | "in_progress" | "blocked" | "ready" | "complete";
+
+export interface SetupStep {
+  id: SetupStepId;
+  title: string;
+  state: SetupStepState;
+  blocking: boolean;
+  message: string;
+  action_hint: string;
+}
+
+export interface SetupAuthorityGate {
+  state: SetupStepState;
+  owner: boolean;
+  administrator: boolean;
+  manage_guild_only: boolean;
+  message: string;
+  can_continue: boolean;
+  blocking_reason: string | null;
+}
+
+export interface SetupBotInstallStatus {
+  state: SetupStepState;
+  installed: boolean;
+  invite_link_available: boolean;
+  message: string;
+}
+
+export interface SetupDiscordSyncStatus {
+  state: SetupStepState;
+  channels_synced: boolean;
+  roles_synced: boolean;
+  last_synced_at: string | null;
+  message: string;
+}
+
+export interface SetupPermissionSnapshot {
+  state: SetupStepState;
+  checks: PermissionHealthCheck[];
+  publish_ready: boolean;
+  test_ready: boolean;
+  note: string;
+}
+
+export interface SetupStarterModules {
+  state: SetupStepState;
+  required_ids: string[];
+  starter_ids: string[];
+  selected_ids: string[];
+  minimum_required: number;
+}
+
+export interface SetupPublishReadiness {
+  state: SetupStepState;
+  can_publish: boolean;
+  can_test: boolean;
+  blockers: string[];
+  message: string;
+}
+
+export interface SetupCompletion {
+  state: SetupStepState;
+  completed: boolean;
+  completed_at: string | null;
+  next_step_id: SetupStepId | null;
+}
+
+export interface SetupResponse {
+  guild_id: string;
+  placeholder: boolean;
+  placeholder_reason: string;
+  first_run: boolean;
+  steps: SetupStep[];
+  authority_gate: SetupAuthorityGate;
+  bot_install: SetupBotInstallStatus;
+  discord_sync: SetupDiscordSyncStatus;
+  permission_snapshot: SetupPermissionSnapshot;
+  starter_modules: SetupStarterModules;
+  publish_readiness: SetupPublishReadiness;
+  completion: SetupCompletion;
+}
+
 export type PermissionHealthState =
   | "ready"
   | "needs_setup"

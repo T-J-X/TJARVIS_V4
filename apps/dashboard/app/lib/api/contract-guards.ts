@@ -17,6 +17,7 @@ import type {
   ModuleHealthEntry,
   PermissionHealthCheck,
   PermissionHealthState,
+  SetupResponse,
   SyncResult,
   SyncStateResponse,
 } from "@/app/lib/api/types";
@@ -36,6 +37,7 @@ import {
   getMe,
   getMeGuilds,
   getModuleCatalog,
+  getGuildSetupState,
   publishModule,
   syncGuild,
   testModule,
@@ -75,6 +77,7 @@ type _routeAccessRules = Assert<IsEqual<ReturnType<typeof apiRoutes.accessRules>
 type _routeAccessRule = Assert<IsEqual<ReturnType<typeof apiRoutes.accessRule>, `${AccessRulesRoute}/${string}`>>;
 type _routeAuditLogs = Assert<IsEqual<ReturnType<typeof apiRoutes.auditLogs>, `${GuildRoute}/audit-logs`>>;
 type _routeHealth = Assert<IsEqual<ReturnType<typeof apiRoutes.health>, `${GuildRoute}/health`>>;
+type _routeSetup = Assert<IsEqual<ReturnType<typeof apiRoutes.setup>, `${GuildRoute}/setup`>>;
 
 type _requestRouteArg = Assert<IsEqual<Parameters<typeof apiRequestJson>[0], ApiRoute>>;
 
@@ -95,6 +98,7 @@ type _updateAccessRule = Assert<IsEqual<ReturnType<typeof updateAccessRule>, Api
 type _deleteAccessRule = Assert<IsEqual<ReturnType<typeof deleteAccessRule>, ApiResponsePromise<AccessRulesResponse>>>;
 type _getAuditLogs = Assert<IsEqual<ReturnType<typeof getAuditLogs>, ApiResponsePromise<AuditLogResponse>>>;
 type _getHealth = Assert<IsEqual<ReturnType<typeof getHealth>, ApiResponsePromise<HealthResponse>>>;
+type _getSetup = Assert<IsEqual<ReturnType<typeof getGuildSetupState>, ApiResponsePromise<SetupResponse>>>;
 
 type _permissionHealthState = Assert<IsEqual<PermissionHealthState,
   | "ready"

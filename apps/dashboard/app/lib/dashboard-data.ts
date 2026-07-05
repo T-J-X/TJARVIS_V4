@@ -118,6 +118,98 @@ export interface DashboardContext {
   moduleFeatures: Record<string, ModuleFeature[]>;
 }
 
+export type SetupStepId =
+  | "first_run"
+  | "authority_gate"
+  | "bot_install"
+  | "discord_sync"
+  | "permission_health"
+  | "starter_modules"
+  | "publish_readiness"
+  | "completion";
+
+export type SetupStepState = "not_started" | "in_progress" | "blocked" | "ready" | "complete";
+
+export interface SetupStep {
+  id: SetupStepId;
+  title: string;
+  state: SetupStepState;
+  blocking: boolean;
+  message: string;
+  actionHint: string;
+}
+
+export interface SetupAuthorityGate {
+  state: SetupStepState;
+  owner: boolean;
+  administrator: boolean;
+  manageGuildOnly: boolean;
+  message: string;
+  canContinue: boolean;
+  blockingReason: string | null;
+}
+
+export interface SetupBotInstallStatus {
+  state: SetupStepState;
+  installed: boolean;
+  inviteLinkAvailable: boolean;
+  message: string;
+}
+
+export interface SetupDiscordSyncStatus {
+  state: SetupStepState;
+  channelsSynced: boolean;
+  rolesSynced: boolean;
+  lastSyncedAt: string | null;
+  message: string;
+}
+
+export interface SetupPermissionSnapshot {
+  state: SetupStepState;
+  checks: PermissionHealthItem[];
+  publishReady: boolean;
+  testReady: boolean;
+  note: string;
+}
+
+export interface SetupStarterModules {
+  state: SetupStepState;
+  requiredIds: string[];
+  starterIds: string[];
+  selectedIds: string[];
+  minimumRequired: number;
+}
+
+export interface SetupPublishReadiness {
+  state: SetupStepState;
+  canPublish: boolean;
+  canTest: boolean;
+  blockers: string[];
+  message: string;
+}
+
+export interface SetupCompletion {
+  state: SetupStepState;
+  completed: boolean;
+  completedAt: string | null;
+  nextStepId: SetupStepId | null;
+}
+
+export interface GuildSetupState {
+  guildId: string;
+  placeholder: boolean;
+  placeholderReason: string;
+  firstRun: boolean;
+  steps: SetupStep[];
+  authorityGate: SetupAuthorityGate;
+  botInstall: SetupBotInstallStatus;
+  discordSync: SetupDiscordSyncStatus;
+  permissionSnapshot: SetupPermissionSnapshot;
+  starterModules: SetupStarterModules;
+  publishReadiness: SetupPublishReadiness;
+  completion: SetupCompletion;
+}
+
 export interface PlaceholderObject {
   id: string;
   name: string;
@@ -1156,6 +1248,143 @@ export const moduleFeatureSeed: Record<string, ModuleFeature[]> = {
   ],
 };
 
+const setupStateSeed: Record<string, GuildSetupState> = {
+  "guild-1111": {
+    guildId: "guild-1111",
+    placeholder: true,
+    placeholderReason: "Setup contract scaffold placeholder.",
+    firstRun: true,
+    steps: [
+      {
+        id: "first_run",
+        title: "First-run onboarding",
+        state: "complete",
+        blocking: false,
+        message: "Initial scaffold state has loaded.",
+        actionHint: "Review setup steps and continue.",
+      },
+      {
+        id: "authority_gate",
+        title: "Server authority",
+        state: "ready",
+        blocking: false,
+        message: "Owner/Admin access is represented by static authorization snapshot.",
+        actionHint: "Keep authority snapshot aligned with dashboard access controls.",
+      },
+      {
+        id: "bot_install",
+        title: "Bot install / invite",
+        state: "in_progress",
+        blocking: false,
+        message: "Bot install remains a placeholder in setup scaffold.",
+        actionHint: "Invite flow is not wired in this slice.",
+      },
+      {
+        id: "discord_sync",
+        title: "Discord object sync",
+        state: "in_progress",
+        blocking: false,
+        message: "Channel and role sync is scaffold-only.",
+        actionHint: "Use placeholder object selectors until sync implementation exists.",
+      },
+      {
+        id: "permission_health",
+        title: "Permission health checks",
+        state: "in_progress",
+        blocking: true,
+        message: "Warnings are visible in baseline checks.",
+        actionHint: "Review permission checks and module prerequisites.",
+      },
+      {
+        id: "starter_modules",
+        title: "Starter module selection",
+        state: "in_progress",
+        blocking: false,
+        message: "Starter modules are predefined by canonical IDs.",
+        actionHint: "Select starter modules for initial publish draft.",
+      },
+      {
+        id: "publish_readiness",
+        title: "Publish/test readiness",
+        state: "blocked",
+        blocking: true,
+        message: "Readiness blocked by scaffold-only checks.",
+        actionHint: "Complete placeholder prerequisites for readiness state.",
+      },
+      {
+        id: "completion",
+        title: "Completion",
+        state: "not_started",
+        blocking: false,
+        message: "Complete gating steps to finish setup.",
+        actionHint: "Complete publish readiness to mark setup complete.",
+      },
+    ],
+    authorityGate: {
+      state: "ready",
+      owner: true,
+      administrator: false,
+      manageGuildOnly: true,
+      message: "Owner/Admin scope is represented as static scaffold state.",
+      canContinue: true,
+      blockingReason: null,
+    },
+    botInstall: {
+      state: "in_progress",
+      installed: false,
+      inviteLinkAvailable: false,
+      message: "Bot invite flow is intentionally static and non-interactive.",
+    },
+    discordSync: {
+      state: "in_progress",
+      channelsSynced: false,
+      rolesSynced: false,
+      lastSyncedAt: "2026-07-05T00:00:00Z",
+      message: "Object sync status is derived from static placeholders.",
+    },
+    permissionSnapshot: {
+      state: "ready",
+      publishReady: false,
+      testReady: false,
+      checks: [
+        {
+          scope: "module",
+          capability: "discord.webhooks.manage",
+          message: "Webhook management for translations is missing in seed checks.",
+          fixHint: "Wire webhook alias placeholder config in scaffold.",
+          severity: "warning",
+          blocking: true,
+          requestedLevel: "Publish",
+          effectiveLevel: "View",
+          hardDenied: false,
+          softWarning: true,
+        },
+      ],
+      note: "Seeded permission health checks are intentionally static.",
+    },
+    starterModules: {
+      state: "in_progress",
+      requiredIds: ["server-management-and-automation"],
+      starterIds: ["server-management-and-automation", "events"],
+      selectedIds: ["events"],
+      minimumRequired: 1,
+    },
+    publishReadiness: {
+      state: "blocked",
+      canPublish: false,
+      canTest: false,
+      blockers: ["bot_install", "permission_health"],
+      message: "Cannot publish/test in scaffold mode.",
+    },
+    completion: {
+      state: "not_started",
+      completed: false,
+      completedAt: null,
+      nextStepId: "permission_health",
+    },
+  },
+};
+
 export const accessChecksSeed: AccessCheck[] = [
   {
     scope: "guild",
@@ -1326,3 +1555,66 @@ export const guildLinkItems = [
   { key: "logs", label: "Logs", path: "logs" },
   { key: "analytics", label: "Analytics", path: "analytics" },
 ] as const;
+
+export const getGuildSetupState = (guildId: string): GuildSetupState => {
+  return (
+    setupStateSeed[guildId] ??
+    setupStateSeed["guild-1111"] ??
+    {
+      guildId,
+      placeholder: true,
+      placeholderReason: "Setup fallback scaffold state.",
+      firstRun: true,
+      steps: [],
+      authorityGate: {
+        state: "not_started",
+        owner: false,
+        administrator: false,
+        manageGuildOnly: false,
+        message: "No setup seed found for this guild.",
+        canContinue: false,
+        blockingReason: "guild_setup_seed_missing",
+      },
+      botInstall: {
+        state: "not_started",
+        installed: false,
+        inviteLinkAvailable: false,
+        message: "No setup seed found for this guild.",
+      },
+      discordSync: {
+        state: "not_started",
+        channelsSynced: false,
+        rolesSynced: false,
+        lastSyncedAt: null,
+        message: "No setup seed found for this guild.",
+      },
+      permissionSnapshot: {
+        state: "not_started",
+        checks: [],
+        publishReady: false,
+        testReady: false,
+        note: "No setup seed found for this guild.",
+      },
+      starterModules: {
+        state: "not_started",
+        requiredIds: [],
+        starterIds: [],
+        selectedIds: [],
+        minimumRequired: 1,
+      },
+      publishReadiness: {
+        state: "not_started",
+        canPublish: false,
+        canTest: false,
+        blockers: ["guild_setup_seed_missing"],
+        message: "No setup seed found for this guild.",
+      },
+      completion: {
+        state: "not_started",
+        completed: false,
+        completedAt: null,
+        nextStepId: null,
+      },
+    }
+  );
+};

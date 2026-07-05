@@ -6,8 +6,10 @@ use crate::contracts::{
     AccessRule, AccessRuleCreate, AccessRuleUpdate, AccessRulesResponse, AccessSummaryResponse,
     ApiError, ApiResult, AuditLogResponse, GuildResponse, HealthResponse, HealthSeverity,
     ModuleActionResponse, ModuleHealthEntry, ModulesResponse, PermissionDecision,
-    PermissionDecisionReason, PermissionHealthCheck, PermissionHealthState, SyncResult,
-    SyncStateResponse,
+    PermissionDecisionReason, PermissionHealthCheck, PermissionHealthState, SetupAuthorityGate,
+    SetupBotInstallStatus, SetupCompletion, SetupDiscordSyncStatus, SetupPermissionSnapshot,
+    SetupPublishReadiness, SetupResponse, SetupStarterModules, SetupStep, SetupStepId,
+    SetupStepState, SyncResult, SyncStateResponse,
 };
 
 fn not_implemented(message: &'static str) -> ApiError {
@@ -53,6 +55,149 @@ pub async fn get_guild(
         placeholder_reason: crate::contracts::PLACEHOLDER_REASON.to_string(),
         guild_id,
         name: None,
+    }))
+}
+
+pub async fn get_setup(
+    State(_state): State<AppState>,
+    Path(guild_id): Path<String>,
+) -> ApiResult<SetupResponse> {
+    let steps = vec![
+        SetupStep {
+            id: SetupStepId::FirstRun,
+            title: "First-run onboarding".to_string(),
+            state: SetupStepState::Complete,
+            blocking: false,
+            message: "Initial onboarding state is scaffolded as incomplete for baseline setup."
+                .to_string(),
+            action_hint: "Open setup checklist".to_string(),
+        },
+        SetupStep {
+            id: SetupStepId::AuthorityGate,
+            title: "Owner/Admin gating".to_string(),
+            state: SetupStepState::Ready,
+            blocking: false,
+            message: "Owner/Admin authority is derived from static scaffold context.".to_string(),
+            action_hint: "Use the dashboard RBAC scaffold for manual grants.".to_string(),
+        },
+        SetupStep {
+            id: SetupStepId::BotInstall,
+            title: "Bot invite/install".to_string(),
+            state: SetupStepState::InProgress,
+            blocking: false,
+            message: "Bot install is placeholder-scaffolded and not executed from this slice."
+                .to_string(),
+            action_hint: "Keep placeholder bot state until live install flow is wired.".to_string(),
+        },
+        SetupStep {
+            id: SetupStepId::DiscordSync,
+            title: "Discord object sync".to_string(),
+            state: SetupStepState::InProgress,
+            blocking: false,
+            message: "Server channels and roles are represented by static seed state.".to_string(),
+            action_hint: "Proceed through static sync placeholder state.".to_string(),
+        },
+        SetupStep {
+            id: SetupStepId::PermissionHealth,
+            title: "Permission health checks".to_string(),
+            state: SetupStepState::Blocked,
+            blocking: true,
+            message: "One warning check remains for baseline publish readiness.".to_string(),
+            action_hint: "Resolve warning checks in the access surface.".to_string(),
+        },
+        SetupStep {
+            id: SetupStepId::StarterModules,
+            title: "Starter module selection".to_string(),
+            state: SetupStepState::InProgress,
+            blocking: false,
+            message: "Starter modules are scaffolded to canonical module IDs only.".to_string(),
+            action_hint: "Pick starter modules from the module catalogue.".to_string(),
+        },
+        SetupStep {
+            id: SetupStepId::PublishReadiness,
+            title: "Publish/test readiness".to_string(),
+            state: SetupStepState::Blocked,
+            blocking: true,
+            message: "Publish/test remain placeholder until runtime wiring.".to_string(),
+            action_hint: "Complete permission and module selection placeholders first.".to_string(),
+        },
+        SetupStep {
+            id: SetupStepId::Completion,
+            title: "Completion".to_string(),
+            state: SetupStepState::NotStarted,
+            blocking: false,
+            message: "Completion is blocked by unresolved readiness checks.".to_string(),
+            action_hint: "Reach publish readiness to complete this setup scaffold.".to_string(),
+        },
+    ];
+
+    Ok(Json(SetupResponse {
+        guild_id,
+        placeholder: true,
+        placeholder_reason: crate::contracts::PLACEHOLDER_REASON.to_string(),
+        first_run: true,
+        steps: steps.clone(),
+        authority_gate: SetupAuthorityGate {
+            state: SetupStepState::Ready,
+            owner: true,
+            administrator: true,
+            manage_guild_only: true,
+            message: "Owner/Admin scope is satisfied in static scaffold.".to_string(),
+            can_continue: true,
+            blocking_reason: None,
+        },
+        bot_install: SetupBotInstallStatus {
+            state: SetupStepState::InProgress,
+            installed: false,
+            invite_link_available: false,
+            message: "Bot install flow is intentionally placeholder-only.".to_string(),
+        },
+        discord_sync: SetupDiscordSyncStatus {
+            state: SetupStepState::InProgress,
+            channels_synced: false,
+            roles_synced: false,
+            last_synced_at: Some("2026-07-05T00:00:00Z".to_string()),
+            message: "Object sync state is represented from static placeholders.".to_string(),
+        },
+        permission_snapshot: SetupPermissionSnapshot {
+            state: SetupStepState::Blocked,
+            checks: vec![PermissionHealthCheck {
+                capability: "discord.webhooks.manage".to_string(),
+                state: PermissionHealthState::MissingPermission,
+                scope: "module".to_string(),
+                module_id: "translations-and-language-mesh".to_string(),
+                blocking: true,
+                message: "Webhook management placeholder check is not satisfied.".to_string(),
+                fix_hint: "Populate webhook alias seed and module config in setup scaffold."
+                    .to_string(),
+            }],
+            publish_ready: false,
+            test_ready: false,
+            note: "Health snapshot mirrors permission API shape in static mode.".to_string(),
+        },
+        starter_modules: SetupStarterModules {
+            state: SetupStepState::InProgress,
+            required_ids: vec!["server-management-and-automation".to_string()],
+            starter_ids: vec![
+                "server-management-and-automation".to_string(),
+                "events".to_string(),
+            ],
+            selected_ids: vec!["events".to_string()],
+            minimum_required: 1,
+        },
+        publish_readiness: SetupPublishReadiness {
+            state: SetupStepState::Blocked,
+            can_publish: false,
+            can_test: false,
+            blockers: vec!["permission_health".to_string(), "bot_install".to_string()],
+            message: "Static gating prevents publish/test actions in scaffold slice.".to_string(),
+        },
+        completion: SetupCompletion {
+            state: SetupStepState::NotStarted,
+            completed: false,
+            completed_at: None,
+            next_step_id: Some(SetupStepId::PermissionHealth),
+        },
     }))
 }
 

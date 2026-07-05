@@ -13,6 +13,7 @@ import {
   ModuleCatalogResponse,
   ModuleConfigInput,
   ModulesResponse,
+  SetupResponse,
   SyncResult,
   SyncStateResponse,
 } from "@/app/lib/api/types";
@@ -32,6 +33,7 @@ type GuildRoute = `/v1/guilds/${string}`;
 type GuildModulesRoute = `${GuildRoute}/modules`;
 type GuildModuleRoute = `${GuildModulesRoute}/${string}`;
 type GuildAccessRulesRoute = `${GuildRoute}/access-rules`;
+type GuildSetupRoute = `${GuildRoute}/setup`;
 
 const API_BASE_PATH = "";
 
@@ -60,6 +62,7 @@ export const apiRoutes = {
   auditLogs: (guildId: string): `${GuildRoute}/audit-logs` =>
     `${apiRoutes.guild(guildId)}/audit-logs` as `${GuildRoute}/audit-logs`,
   health: (guildId: string): `${GuildRoute}/health` => `${apiRoutes.guild(guildId)}/health` as `${GuildRoute}/health`,
+  setup: (guildId: string): GuildSetupRoute => `${apiRoutes.guild(guildId)}/setup` as GuildSetupRoute,
 } as const;
 
 async function requestJson<T>(path: ApiRoute, options: ApiRequestInit = {}): Promise<ApiResponse<T>> {
@@ -202,6 +205,10 @@ export function getAuditLogs(guildId: string): Promise<ApiResponse<AuditLogRespo
 
 export function getHealth(guildId: string): Promise<ApiResponse<HealthResponse>> {
   return requestJson<HealthResponse>(apiRoutes.health(guildId));
+}
+
+export function getGuildSetupState(guildId: string): Promise<ApiResponse<SetupResponse>> {
+  return requestJson<SetupResponse>(apiRoutes.setup(guildId));
 }
 
 export type { ApiResponse };

@@ -13,6 +13,7 @@ pub fn router() -> Router<AppState> {
         .route("/me", get(me::get_me))
         .route("/me/guilds", get(me::get_me_guilds))
         .route("/guilds/:guild_id", get(guilds::get_guild))
+        .route("/guilds/:guild_id/setup", get(guilds::get_setup))
         .route("/guilds/:guild_id/sync", post(guilds::sync_guild))
         .route("/guilds/:guild_id/sync-state", get(guilds::get_sync_state))
         .route(
