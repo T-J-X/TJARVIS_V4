@@ -1,0 +1,226 @@
+openapi: 3.1.0
+info:
+  title: Tjarvis API Foundation (Interface Scaffold)
+  version: 0.1.0
+servers:
+  - url: /
+paths:
+  /v1/me:
+    get:
+      summary: Read current user snapshot
+      tags: [me]
+      responses:
+        '200':
+          description: Placeholder response for interface-only scaffold
+  /v1/me/guilds:
+    get:
+      summary: Read guild memberships for current user
+      tags: [me]
+      responses:
+        '200':
+          description: Placeholder response for interface-only scaffold
+  /v1/guilds/{guild_id}:
+    get:
+      summary: Read guild configuration summary
+      tags: [guilds]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder response
+  /v1/guilds/{guild_id}/sync:
+    post:
+      summary: Request guild sync
+      tags: [guilds]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '501':
+          description: Not implemented (interface scaffold)
+  /v1/guilds/{guild_id}/sync-state:
+    get:
+      summary: Read guild sync state
+      tags: [guilds]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder response
+  /v1/guilds/{guild_id}/access-summary:
+    get:
+      summary: Read guild access summary
+      tags: [guilds]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder response
+  /v1/guilds/{guild_id}/modules:
+    get:
+      summary: Read configured modules
+      tags: [modules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder response
+  /v1/guilds/{guild_id}/modules/{module_id}:
+    put:
+      summary: Upsert module configuration
+      tags: [modules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: module_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '501':
+          description: Not implemented (interface scaffold)
+  /v1/guilds/{guild_id}/modules/{module_id}/publish:
+    post:
+      summary: Publish module config
+      tags: [modules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: module_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '501':
+          description: Not implemented (interface scaffold)
+  /v1/guilds/{guild_id}/modules/{module_id}/test:
+    post:
+      summary: Test module config
+      tags: [modules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: module_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '501':
+          description: Not implemented (interface scaffold)
+  /v1/guilds/{guild_id}/access-rules:
+    get:
+      summary: Read guild access rules
+      tags: [access-rules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder response
+    post:
+      summary: Create guild access rule
+      tags: [access-rules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '501':
+          description: Not implemented (interface scaffold)
+  /v1/guilds/{guild_id}/access-rules/{rule_id}:
+    patch:
+      summary: Update guild access rule
+      tags: [access-rules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: rule_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '501':
+          description: Not implemented (interface scaffold)
+    delete:
+      summary: Delete guild access rule
+      tags: [access-rules]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: rule_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '501':
+          description: Not implemented (interface scaffold)
+  /v1/guilds/{guild_id}/audit-logs:
+    get:
+      summary: Read guild audit logs
+      tags: [audit]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder response
+  /v1/guilds/{guild_id}/health:
+    get:
+      summary: Read guild health snapshot
+      tags: [health]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder response
