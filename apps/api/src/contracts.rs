@@ -103,6 +103,9 @@ pub struct AccessSummaryResponse {
     pub guild_id: String,
     pub access_tier: String,
     pub active: bool,
+    pub permission_model: String,
+    pub dashboard_access: PermissionDecision,
+    pub module_permission_checks: Vec<PermissionDecision>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -171,6 +174,10 @@ pub struct AccessRule {
     pub scope: String,
     pub permission_level: String,
     pub granted_to: String,
+    pub grant_source: String,
+    pub soft_warning: bool,
+    pub hard_denial: bool,
+    pub rationale: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -178,6 +185,7 @@ pub struct AccessRulesResponse {
     pub placeholder: bool,
     pub placeholder_reason: String,
     pub guild_id: String,
+    pub permission_model: String,
     pub rules: Vec<AccessRule>,
 }
 
@@ -192,6 +200,25 @@ pub struct AccessRuleCreate {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccessRuleUpdate {
     pub permission_level: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PermissionDecisionReason {
+    pub code: String,
+    pub message: String,
+    pub soft_warning: bool,
+    pub hard_denial: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PermissionDecision {
+    pub scope: String,
+    pub requested_level: String,
+    pub granted: bool,
+    pub effective_level: Option<String>,
+    pub hard_denied: bool,
+    pub soft_warning: bool,
+    pub reasons: Vec<PermissionDecisionReason>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

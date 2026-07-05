@@ -5,6 +5,7 @@ type FounderState = "none" | "lifetime" | "trial";
 type HealthSeverity = "info" | "warning" | "critical";
 type SeverityClass = "info" | "warning" | "critical";
 type HealthState = "ready" | "needs_setup" | "missing_permission" | "broken_reference" | "sync_required";
+export type PermissionLevel = "View" | "Edit" | "Publish" | "Admin";
 
 type LogLevel = "info" | "warning" | "error";
 
@@ -78,6 +79,10 @@ export interface PermissionHealthItem {
   message: string;
   fixHint: string;
   severity: SeverityClass;
+  requestedLevel?: PermissionLevel;
+  effectiveLevel?: PermissionLevel;
+  hardDenied?: boolean;
+  softWarning?: boolean;
 }
 
 export interface ModuleFeature {
@@ -142,6 +147,10 @@ export interface AccessCheck {
   fixHint: string;
   severity: SeverityClass;
   blocking: boolean;
+  requestedLevel?: PermissionLevel;
+  effectiveLevel?: PermissionLevel;
+  hardDenied?: boolean;
+  softWarning?: boolean;
 }
 
 export const guilds: GuildSummary[] = [
@@ -1074,6 +1083,10 @@ export const moduleHealthSeed: Record<string, ModuleHealth> = {
         message: "CREATE_EVENTS permission is available.",
         fixHint: "No action required.",
         severity: "info",
+        requestedLevel: "Edit",
+        effectiveLevel: "Edit",
+        hardDenied: false,
+        softWarning: false,
       },
     ],
   },
@@ -1091,6 +1104,10 @@ export const moduleHealthSeed: Record<string, ModuleHealth> = {
         message: "Webhook alias not yet configured.",
         fixHint: "Open module settings and choose a webhook alias.",
         severity: "warning",
+        requestedLevel: "Publish",
+        effectiveLevel: "View",
+        hardDenied: false,
+        softWarning: true,
       },
     ],
   },
@@ -1148,6 +1165,10 @@ export const accessChecksSeed: AccessCheck[] = [
     fixHint: "No action required.",
     severity: "info",
     blocking: false,
+    requestedLevel: "Edit",
+    effectiveLevel: "Edit",
+    hardDenied: false,
+    softWarning: false,
   },
   {
     scope: "module",
@@ -1157,6 +1178,23 @@ export const accessChecksSeed: AccessCheck[] = [
     fixHint: "Re-run permission checks on server scope.",
     severity: "warning",
     blocking: true,
+    requestedLevel: "Publish",
+    effectiveLevel: "View",
+    hardDenied: false,
+    softWarning: true,
+  },
+  {
+    scope: "module",
+    capability: "discord.guild.admin",
+    granted: false,
+    message: "Music module is scaffold-only and currently hard denied for admin surfaces.",
+    fixHint: "Keep hard deny in place until music launch slice ships.",
+    severity: "critical",
+    blocking: true,
+    requestedLevel: "Admin",
+    effectiveLevel: "View",
+    hardDenied: true,
+    softWarning: false,
   },
 ];
 
