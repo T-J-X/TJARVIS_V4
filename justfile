@@ -9,7 +9,7 @@ db-reset:
 	docker compose -f infra/docker/docker-compose.dev.yml up -d postgres redis
 
 migrate:
-	cargo run --package tjarvis-db --bin tjarvis-db-migrate || true
+	cargo run --package tjarvis-db --bin tjarvis-db-migrate
 
 test:
 	cargo test --workspace
