@@ -9,6 +9,7 @@ pub mod module_read_repository;
 pub mod repositories;
 pub mod rows;
 pub mod runtime_config;
+pub mod runtime_config_repository;
 pub mod setup_repository;
 
 pub use config::{DbConfig, DbConfigError};
@@ -29,4 +30,5 @@ pub use runtime_config::{
     RuntimeConfigInputError, RuntimeConfigInputRepository, RuntimeConfigInputs,
     RuntimeConfigPublishError, RuntimeConfigPublishRepository, RuntimeConfigVersionRow,
 };
+pub use runtime_config_repository::PostgresRuntimeConfigRepository;
 pub use setup_repository::PostgresSetupRepository;

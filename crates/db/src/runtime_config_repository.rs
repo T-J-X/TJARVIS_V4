@@ -1,0 +1,354 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use tokio_postgres::{Client, Error as PostgresError};
+
+use crate::{
+    EntitlementRow, GuildModuleRow, ModuleSettingRow, RepositoryError, RuntimeConfigInputs,
+    RuntimeConfigRepository, RuntimeConfigRow, RuntimeConfigVersionRow,
+};
+
+pub struct PostgresRuntimeConfigRepository {
+    client: Arc<Client>,
+}
+
+impl PostgresRuntimeConfigRepository {
+    pub fn new(client: Arc<Client>) -> Self {
+        Self { client }
+    }
+}
+
+#[async_trait]
+impl RuntimeConfigRepository for PostgresRuntimeConfigRepository {
+    async fn get_runtime_inputs(
+        &self,
+        guild_id: &str,
+    ) -> Result<RuntimeConfigInputs, RepositoryError> {
+        if guild_id.trim().is_empty() {
+            return Err(RepositoryError::MissingGuildId);
+        }
+
+        let module_rows = self
+            .client
+            .query(
+                "SELECT guild_id, module_id, enabled FROM guild_modules WHERE guild_id = $1 ORDER BY module_id",
+                &[&guild_id],
+            )
+            .await
+            .map_err(map_db_error)?;
+
+        let setting_rows = self
+            .client
+            .query(
+                "SELECT ms.guild_id, ms.module_id, kv.key AS setting_key, kv.value AS setting_value
+                 FROM module_settings ms
+                 CROSS JOIN LATERAL (
+                    SELECT key, value
+                    FROM jsonb_each_text(
+                        CASE
+                            WHEN ms.settings IS NULL THEN '{}'::jsonb
+                            WHEN jsonb_typeof(ms.settings) = 'object' THEN ms.settings
+                            ELSE '{}'::jsonb
+                        END
+                    )
+                 ) AS kv(key, value)
+                 WHERE ms.guild_id = $1
+                 ORDER BY ms.module_id, kv.key",
+                &[&guild_id],
+            )
+            .await
+            .map_err(map_db_error)?;
+
+        let entitlement_rows = self
+            .client
+            .query(
+                "SELECT guild_id, module_id, entitlement_type, state FROM entitlements WHERE guild_id = $1 ORDER BY guild_id, module_id, entitlement_type",
+                &[&guild_id],
+            )
+            .await
+            .map_err(map_db_error)?;
+
+        let version_rows = self
+            .client
+            .query(
+                "SELECT version FROM runtime_config_versions WHERE guild_id = $1 ORDER BY version DESC LIMIT 1",
+                &[&guild_id],
+            )
+            .await
+            .map_err(map_db_error)?;
+
+        let guild_modules = module_rows
+            .into_iter()
+            .map(map_guild_module_row)
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let module_settings = setting_rows
+            .into_iter()
+            .map(map_module_setting_row)
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let entitlements = entitlement_rows
+            .into_iter()
+            .map(map_entitlement_row)
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let current_runtime_config_version = match version_rows.first() {
+            Some(row) => Some(
+                row.try_get::<_, i64>("version")
+                    .map_err(|_| RepositoryError::Internal)?,
+            ),
+            None => None,
+        };
+
+        Ok(RuntimeConfigInputs {
+            guild_id: guild_id.to_string(),
+            guild_modules,
+            module_settings,
+            entitlements,
+            current_runtime_config_version,
+        })
+    }
+
+    async fn get_runtime_config(
+        &self,
+        guild_id: &str,
+    ) -> Result<RuntimeConfigRow, RepositoryError> {
+        if guild_id.trim().is_empty() {
+            return Err(RepositoryError::MissingGuildId);
+        }
+
+        let row = self
+            .client
+            .query_opt(
+                "SELECT runtime_config_id, guild_id, version, active FROM runtime_config_versions WHERE guild_id = $1 AND active = TRUE ORDER BY version DESC LIMIT 1",
+                &[&guild_id],
+            )
+            .await
+            .map_err(map_db_error)?;
+
+        match row {
+            Some(row) => map_runtime_config_row(row),
+            None => Err(RepositoryError::NotFound {
+                resource: "runtime config",
+            }),
+        }
+    }
+
+    async fn save_runtime_config(
+        &self,
+        state: &RuntimeConfigVersionRow,
+    ) -> Result<RuntimeConfigVersionRow, RepositoryError> {
+        if state.guild_id.trim().is_empty() {
+            return Err(RepositoryError::MissingGuildId);
+        }
+        if state.runtime_config_id.trim().is_empty() {
+            return Err(RepositoryError::InvalidInput {
+                field: "runtime_config_id",
+            });
+        }
+        if state.compiled_config.trim().is_empty() {
+            return Err(RepositoryError::InvalidInput {
+                field: "compiled_config",
+            });
+        }
+        if state.config_hash.trim().is_empty() {
+            return Err(RepositoryError::InvalidInput {
+                field: "config_hash",
+            });
+        }
+        if state.version <= 0 {
+            return Err(RepositoryError::InvalidInput { field: "version" });
+        }
+
+        let row = self
+            .client
+            .query_one(
+                "WITH deactivate_previous AS (
+  UPDATE runtime_config_versions
+  SET active = FALSE,
+      updated_at = now()
+  WHERE $6::boolean = TRUE
+    AND guild_id = $2
+    AND active = TRUE
+    AND runtime_config_id <> $1
+  RETURNING runtime_config_id
+)
+INSERT INTO runtime_config_versions
+  (runtime_config_id, guild_id, version, compiled_config, config_hash, active)
+VALUES
+  ($1, $2, $3, $4::jsonb, $5, $6)
+ON CONFLICT (runtime_config_id) DO UPDATE
+SET guild_id = EXCLUDED.guild_id,
+    version = EXCLUDED.version,
+    compiled_config = EXCLUDED.compiled_config,
+    config_hash = EXCLUDED.config_hash,
+    active = EXCLUDED.active,
+    updated_at = now()
+RETURNING runtime_config_id,
+          guild_id,
+          version,
+          compiled_config::text AS compiled_config,
+          config_hash,
+          active",
+                &[
+                    &state.runtime_config_id,
+                    &state.guild_id,
+                    &state.version,
+                    &state.compiled_config,
+                    &state.config_hash,
+                    &state.active,
+                ],
+            )
+            .await
+            .map_err(map_db_error)?;
+
+        map_runtime_config_version_row(row)
+    }
+
+    async fn get_runtime_config_by_id(
+        &self,
+        runtime_config_id: &str,
+    ) -> Result<RuntimeConfigRow, RepositoryError> {
+        if runtime_config_id.trim().is_empty() {
+            return Err(RepositoryError::InvalidInput {
+                field: "runtime_config_id",
+            });
+        }
+
+        let row = self
+            .client
+            .query_opt(
+                "SELECT runtime_config_id, guild_id, version, active FROM runtime_config_versions WHERE runtime_config_id = $1",
+                &[&runtime_config_id],
+            )
+            .await
+            .map_err(map_db_error)?;
+
+        match row {
+            Some(row) => map_runtime_config_row(row),
+            None => Err(RepositoryError::NotFound {
+                resource: "runtime config version",
+            }),
+        }
+    }
+}
+
+fn map_db_error(_err: PostgresError) -> RepositoryError {
+    RepositoryError::DbUnavailable
+}
+
+fn map_runtime_config_row(row: tokio_postgres::Row) -> Result<RuntimeConfigRow, RepositoryError> {
+    let runtime_config_id: String = row
+        .try_get("runtime_config_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let guild_id: String = row
+        .try_get("guild_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let version: i64 = row
+        .try_get("version")
+        .map_err(|_| RepositoryError::Internal)?;
+    let active: bool = row
+        .try_get("active")
+        .map_err(|_| RepositoryError::Internal)?;
+
+    Ok(RuntimeConfigRow {
+        runtime_config_id,
+        guild_id,
+        version,
+        active,
+    })
+}
+
+fn map_runtime_config_version_row(
+    row: tokio_postgres::Row,
+) -> Result<RuntimeConfigVersionRow, RepositoryError> {
+    let runtime_config_id: String = row
+        .try_get("runtime_config_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let guild_id: String = row
+        .try_get("guild_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let version: i64 = row
+        .try_get("version")
+        .map_err(|_| RepositoryError::Internal)?;
+    let compiled_config: String = row
+        .try_get("compiled_config")
+        .map_err(|_| RepositoryError::Internal)?;
+    let config_hash: String = row
+        .try_get("config_hash")
+        .map_err(|_| RepositoryError::Internal)?;
+    let active: bool = row
+        .try_get("active")
+        .map_err(|_| RepositoryError::Internal)?;
+
+    Ok(RuntimeConfigVersionRow {
+        runtime_config_id,
+        guild_id,
+        version,
+        compiled_config,
+        config_hash,
+        active,
+    })
+}
+
+fn map_guild_module_row(row: tokio_postgres::Row) -> Result<GuildModuleRow, RepositoryError> {
+    let guild_id: String = row
+        .try_get("guild_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let module_id: String = row
+        .try_get("module_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let enabled: bool = row
+        .try_get("enabled")
+        .map_err(|_| RepositoryError::Internal)?;
+
+    Ok(GuildModuleRow {
+        guild_id,
+        module_id,
+        state: if enabled { "live" } else { "disabled" }.to_string(),
+    })
+}
+
+fn map_module_setting_row(row: tokio_postgres::Row) -> Result<ModuleSettingRow, RepositoryError> {
+    let guild_id: String = row
+        .try_get("guild_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let module_id: String = row
+        .try_get("module_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let setting_key: String = row
+        .try_get("setting_key")
+        .map_err(|_| RepositoryError::Internal)?;
+    let setting_value: String = row
+        .try_get("setting_value")
+        .map_err(|_| RepositoryError::Internal)?;
+
+    Ok(ModuleSettingRow {
+        guild_id,
+        module_id,
+        setting_key,
+        setting_value,
+    })
+}
+
+fn map_entitlement_row(row: tokio_postgres::Row) -> Result<EntitlementRow, RepositoryError> {
+    let guild_id: String = row
+        .try_get("guild_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let module_id: String = row
+        .try_get("module_id")
+        .map_err(|_| RepositoryError::Internal)?;
+    let entitlement_type: String = row
+        .try_get("entitlement_type")
+        .map_err(|_| RepositoryError::Internal)?;
+    let state: String = row
+        .try_get("state")
+        .map_err(|_| RepositoryError::Internal)?;
+
+    Ok(EntitlementRow {
+        guild_id,
+        module_id,
+        entitlement_type,
+        state,
+    })
+}
