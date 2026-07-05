@@ -62,6 +62,23 @@ paths:
       responses:
         '200':
           description: Placeholder response
+  /v1/guilds/{guild_id}/setup:
+    get:
+      summary: Read guild setup wizard state
+      tags: [guilds]
+      parameters:
+        - in: path
+          name: guild_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Placeholder setup contract state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupResponse'
   /v1/guilds/{guild_id}/access-summary:
     get:
       summary: Read guild access summary
@@ -602,6 +619,234 @@ components:
             $ref: '#/components/schemas/PermissionHealthCheck'
         checked_at:
           type: string
+    SetupStepState:
+      type: string
+      enum:
+        - not_started
+        - in_progress
+        - blocked
+        - ready
+        - complete
+    SetupStepId:
+      type: string
+      enum:
+        - first_run
+        - authority_gate
+        - bot_install
+        - discord_sync
+        - permission_health
+        - starter_modules
+        - publish_readiness
+        - completion
+    SetupStep:
+      type: object
+      required:
+        - id
+        - title
+        - state
+        - blocking
+        - message
+        - action_hint
+      properties:
+        id:
+          $ref: '#/components/schemas/SetupStepId'
+        title:
+          type: string
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        blocking:
+          type: boolean
+        message:
+          type: string
+        action_hint:
+          type: string
+    SetupAuthorityGate:
+      type: object
+      required:
+        - state
+        - owner
+        - administrator
+        - manage_guild_only
+        - message
+        - can_continue
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        owner:
+          type: boolean
+        administrator:
+          type: boolean
+        manage_guild_only:
+          type: boolean
+        message:
+          type: string
+        can_continue:
+          type: boolean
+        blocking_reason:
+          type: string
+          nullable: true
+    SetupBotInstallStatus:
+      type: object
+      required:
+        - state
+        - installed
+        - invite_link_available
+        - message
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        installed:
+          type: boolean
+        invite_link_available:
+          type: boolean
+        message:
+          type: string
+    SetupDiscordSyncStatus:
+      type: object
+      required:
+        - state
+        - channels_synced
+        - roles_synced
+        - message
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        channels_synced:
+          type: boolean
+        roles_synced:
+          type: boolean
+        last_synced_at:
+          type: string
+          nullable: true
+        message:
+          type: string
+    SetupPermissionSnapshot:
+      type: object
+      required:
+        - state
+        - checks
+        - publish_ready
+        - test_ready
+        - note
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionHealthCheck'
+        publish_ready:
+          type: boolean
+        test_ready:
+          type: boolean
+        note:
+          type: string
+    SetupStarterModules:
+      type: object
+      required:
+        - state
+        - required_ids
+        - starter_ids
+        - selected_ids
+        - minimum_required
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        required_ids:
+          type: array
+          items:
+            type: string
+        starter_ids:
+          type: array
+          items:
+            type: string
+        selected_ids:
+          type: array
+          items:
+            type: string
+        minimum_required:
+          type: integer
+    SetupPublishReadiness:
+      type: object
+      required:
+        - state
+        - can_publish
+        - can_test
+        - blockers
+        - message
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        can_publish:
+          type: boolean
+        can_test:
+          type: boolean
+        blockers:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+    SetupCompletion:
+      type: object
+      required:
+        - state
+        - completed
+        - completed_at
+        - next_step_id
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        completed:
+          type: boolean
+        completed_at:
+          type: string
+          nullable: true
+        next_step_id:
+          $ref: '#/components/schemas/SetupStepId'
+          nullable: true
+    SetupResponse:
+      type: object
+      required:
+        - guild_id
+        - placeholder
+        - placeholder_reason
+        - first_run
+        - steps
+        - authority_gate
+        - bot_install
+        - discord_sync
+        - permission_snapshot
+        - starter_modules
+        - publish_readiness
+        - completion
+      properties:
+        guild_id:
+          type: string
+        placeholder:
+          type: boolean
+        placeholder_reason:
+          type: string
+        first_run:
+          type: boolean
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetupStep'
+        authority_gate:
+          $ref: '#/components/schemas/SetupAuthorityGate'
+        bot_install:
+          $ref: '#/components/schemas/SetupBotInstallStatus'
+        discord_sync:
+          $ref: '#/components/schemas/SetupDiscordSyncStatus'
+        permission_snapshot:
+          $ref: '#/components/schemas/SetupPermissionSnapshot'
+        starter_modules:
+          $ref: '#/components/schemas/SetupStarterModules'
+        publish_readiness:
+          $ref: '#/components/schemas/SetupPublishReadiness'
+        completion:
+          $ref: '#/components/schemas/SetupCompletion'
     HealthResponse:
       type: object
       required:

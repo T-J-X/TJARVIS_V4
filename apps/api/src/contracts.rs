@@ -245,6 +245,118 @@ pub struct HealthResponse {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum SetupStepState {
+    NotStarted,
+    InProgress,
+    Blocked,
+    Ready,
+    Complete,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SetupStepId {
+    FirstRun,
+    AuthorityGate,
+    BotInstall,
+    DiscordSync,
+    PermissionHealth,
+    StarterModules,
+    PublishReadiness,
+    Completion,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupStep {
+    pub id: SetupStepId,
+    pub title: String,
+    pub state: SetupStepState,
+    pub blocking: bool,
+    pub message: String,
+    pub action_hint: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupAuthorityGate {
+    pub state: SetupStepState,
+    pub owner: bool,
+    pub administrator: bool,
+    pub manage_guild_only: bool,
+    pub message: String,
+    pub can_continue: bool,
+    pub blocking_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupBotInstallStatus {
+    pub state: SetupStepState,
+    pub installed: bool,
+    pub invite_link_available: bool,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupDiscordSyncStatus {
+    pub state: SetupStepState,
+    pub channels_synced: bool,
+    pub roles_synced: bool,
+    pub last_synced_at: Option<String>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupPermissionSnapshot {
+    pub state: SetupStepState,
+    pub checks: Vec<PermissionHealthCheck>,
+    pub publish_ready: bool,
+    pub test_ready: bool,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupStarterModules {
+    pub state: SetupStepState,
+    pub required_ids: Vec<String>,
+    pub starter_ids: Vec<String>,
+    pub selected_ids: Vec<String>,
+    pub minimum_required: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupPublishReadiness {
+    pub state: SetupStepState,
+    pub can_publish: bool,
+    pub can_test: bool,
+    pub blockers: Vec<String>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupCompletion {
+    pub state: SetupStepState,
+    pub completed: bool,
+    pub completed_at: Option<String>,
+    pub next_step_id: Option<SetupStepId>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupResponse {
+    pub guild_id: String,
+    pub placeholder: bool,
+    pub placeholder_reason: String,
+    pub first_run: bool,
+    pub steps: Vec<SetupStep>,
+    pub authority_gate: SetupAuthorityGate,
+    pub bot_install: SetupBotInstallStatus,
+    pub discord_sync: SetupDiscordSyncStatus,
+    pub permission_snapshot: SetupPermissionSnapshot,
+    pub starter_modules: SetupStarterModules,
+    pub publish_readiness: SetupPublishReadiness,
+    pub completion: SetupCompletion,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PermissionHealthState {
     Ready,
     NeedsSetup,
