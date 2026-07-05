@@ -15,7 +15,7 @@ async fn main() {
 
     let app = router(AppState {
         telemetry: telemetry.clone(),
-        placeholder_mode: true,
+        ..Default::default()
     });
 
     telemetry.emit_bootstrap_completed();
