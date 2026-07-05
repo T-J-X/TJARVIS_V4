@@ -1,30 +1,12 @@
-#[path = "../src/app.rs"]
-mod app;
-#[path = "../src/contracts.rs"]
-mod contracts;
-#[path = "../src/routes/v1/guilds.rs"]
-mod guilds;
-#[path = "../src/routes/v1/me.rs"]
-mod me;
-#[path = "../src/telemetry_context.rs"]
-mod telemetry_context;
-
 use std::collections::HashSet;
 use std::path::PathBuf;
 
 use axum::body::{to_bytes, Body};
-use axum::extract::{FromRef, State};
 use axum::http::{Method, Request, StatusCode};
-use axum::routing::{delete, get, patch, post, put, Router};
-use axum::Json;
+use axum::Router;
 use serde_json::{json, Value};
+use tjarvis_api::{api_router as api_router_from_lib, contracts};
 use tower::ServiceExt;
-
-impl FromRef<()> for app::AppState {
-    fn from_ref(_state: &()) -> Self {
-        app::AppState::default()
-    }
-}
 
 struct TestRouteSpec {
     method: Method,
@@ -448,78 +430,5 @@ async fn smoke_unknown_route_returns_404() {
 }
 
 fn api_router() -> Router<()> {
-    Router::new()
-        .route("/v1/me", get(me::get_me))
-        .route("/v1/me/guilds", get(me::get_me_guilds))
-        .route("/v1/guilds/:guild_id", get(guilds::get_guild))
-        .route("/v1/guilds/:guild_id/sync", post(guilds::sync_guild))
-        .route(
-            "/v1/guilds/:guild_id/sync-state",
-            get(guilds::get_sync_state),
-        )
-        .route(
-            "/v1/guilds/:guild_id/access-summary",
-            get(guilds::get_access_summary),
-        )
-        .route("/v1/guilds/:guild_id/modules", get(guilds::list_modules))
-        .route(
-            "/v1/guilds/:guild_id/modules/:module_id",
-            put(guilds::upsert_module),
-        )
-        .route(
-            "/v1/guilds/:guild_id/modules/:module_id/publish",
-            post(guilds::publish_module),
-        )
-        .route(
-            "/v1/guilds/:guild_id/modules/:module_id/test",
-            post(guilds::test_module),
-        )
-        .route(
-            "/v1/guilds/:guild_id/access-rules",
-            get(guilds::list_access_rules),
-        )
-        .route(
-            "/v1/guilds/:guild_id/access-rules",
-            post(guilds::create_access_rule),
-        )
-        .route(
-            "/v1/guilds/:guild_id/access-rules/:rule_id",
-            patch(guilds::update_access_rule),
-        )
-        .route(
-            "/v1/guilds/:guild_id/access-rules/:rule_id",
-            delete(guilds::delete_access_rule),
-        )
-        .route("/v1/guilds/:guild_id/audit-logs", get(guilds::audit_logs))
-        .route("/v1/guilds/:guild_id/health", get(guilds::health))
-        .route("/v1/modules/catalog", get(get_modules_catalog))
-        .with_state(app::AppState::default())
-        .with_state(())
-}
-
-async fn get_modules_catalog(
-    State(_state): State<app::AppState>,
-) -> contracts::ApiResult<contracts::ModuleCatalogResponse> {
-    Ok(Json(contracts::ModuleCatalogResponse {
-        placeholder: true,
-        placeholder_reason: contracts::PLACEHOLDER_REASON.to_string(),
-        modules: vec![contracts::ModuleCatalogItem {
-            module_id: "events".to_string(),
-            name: "Events".to_string(),
-            summary: "Placeholder events module catalogue entry.".to_string(),
-            category: "core".to_string(),
-            launch_status: "scaffold".to_string(),
-            pricing_class: "free".to_string(),
-            required_permissions: vec!["module:events".to_string()],
-            required_intents: vec!["GUILD_MESSAGES".to_string()],
-            optional_intents: vec![],
-            webhooks_requested: false,
-            aliases_supported: false,
-            docs_slug: "events".to_string(),
-            events_consumed: vec!["message_create".to_string()],
-            commands_registered: vec!["/events status".to_string()],
-            settings_schema_version: 1,
-            retention_policy: "stateless".to_string(),
-        }],
-    }))
+    api_router_from_lib()
 }
