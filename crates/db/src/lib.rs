@@ -1,10 +1,21 @@
 pub const PACKAGE_NAME: &str = "db";
 
+pub mod config;
+pub mod connection;
 pub mod migrations;
+pub mod repositories;
+pub mod rows;
 pub mod runtime_config;
 
+pub use config::{DbConfig, DbConfigError};
+pub use connection::{connect, wait_connection, DbConnection, DbConnectionError};
 pub use migrations::migration_file_names;
 pub use migrations::MIGRATIONS;
+pub use repositories::{
+    AuditLogRepository, EntitlementRepository, GuildRepository, ModuleRepository, RepositoryError,
+    RuntimeConfigRepository, SetupReadiness, SetupRepository,
+};
+pub use rows::{AuditLogRow, GuildRow, ModuleRow, NewAuditLogRow, RuntimeConfigRow, SetupStateRow};
 pub use runtime_config::{
     EntitlementRow, FounderAccessRepository, FounderAccountRow, FounderEntitlementRow,
     GuildFounderAccessRow, GuildModuleRow, ModuleSettingRow, PublishPlan, PublishResult,
