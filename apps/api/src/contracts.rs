@@ -12,30 +12,24 @@ pub type ApiResult<T> = Result<axum::Json<T>, ApiError>;
 pub struct ApiErrorPayload {
     pub code: String,
     pub message: String,
-    pub details: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ApiErrorBody {
-    pub error: ApiErrorPayload,
+    pub details: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiError {
+    #[serde(skip)]
     status: u16,
-    pub error: ApiErrorBody,
+    pub error: ApiErrorPayload,
 }
 
 impl ApiError {
     pub fn not_implemented(action: &'static str) -> Self {
         Self {
             status: StatusCode::NOT_IMPLEMENTED.as_u16(),
-            error: ApiErrorBody {
-                error: ApiErrorPayload {
-                    code: "NOT_IMPLEMENTED".to_string(),
-                    message: "Route is scaffold-only in this API foundation slice".to_string(),
-                    details: Some(format!("{} is intentionally placeholder", action)),
-                },
+            error: ApiErrorPayload {
+                code: "NOT_IMPLEMENTED".to_string(),
+                message: "Route is scaffold-only in this API foundation slice".to_string(),
+                details: format!("{} is intentionally placeholder", action),
             },
         }
     }
