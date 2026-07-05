@@ -1,3 +1,3 @@
 fn main() {
-    println!("tjarvis-worker scaffold");
+    println!("tjarvis-worker runtime-config-compiler scaffold");
 }

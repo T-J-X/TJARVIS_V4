@@ -4,3 +4,6 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+serde_json = "1"
+tjarvis-core = { path = "../../crates/core" }
+tjarvis-db = { path = "../../crates/db" }
