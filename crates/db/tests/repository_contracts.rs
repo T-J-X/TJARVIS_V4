@@ -1,3 +1,4 @@
+use async_trait::async_trait;
 use std::env;
 
 use tjarvis_db::{
@@ -13,8 +14,9 @@ use tjarvis_db::{
 #[derive(Clone, Default)]
 struct ContractRepo;
 
+#[async_trait]
 impl GuildRepository for ContractRepo {
-    fn get_guild(&self, guild_id: &str) -> Result<GuildRow, RepositoryError> {
+    async fn get_guild(&self, guild_id: &str) -> Result<GuildRow, RepositoryError> {
         if guild_id.is_empty() {
             Err(RepositoryError::MissingGuildId)
         } else {
@@ -22,13 +24,14 @@ impl GuildRepository for ContractRepo {
         }
     }
 
-    fn list_guilds(&self) -> Result<Vec<GuildRow>, RepositoryError> {
+    async fn list_guilds(&self) -> Result<Vec<GuildRow>, RepositoryError> {
         Err(RepositoryError::DbUnavailable)
     }
 }
 
+#[async_trait]
 impl ModuleRepository for ContractRepo {
-    fn get_guild_modules(
+    async fn get_guild_modules(
         &self,
         guild_id: &str,
     ) -> Result<Vec<tjarvis_db::GuildModuleRow>, RepositoryError> {
@@ -41,7 +44,7 @@ impl ModuleRepository for ContractRepo {
         }
     }
 
-    fn get_module_settings(
+    async fn get_module_settings(
         &self,
         guild_id: &str,
     ) -> Result<Vec<tjarvis_db::ModuleSettingRow>, RepositoryError> {
@@ -54,7 +57,7 @@ impl ModuleRepository for ContractRepo {
         }
     }
 
-    fn get_module_state(
+    async fn get_module_state(
         &self,
         guild_id: &str,
         module_id: &str,
@@ -70,7 +73,7 @@ impl ModuleRepository for ContractRepo {
         })
     }
 
-    fn set_module_state(
+    async fn set_module_state(
         &self,
         guild_id: &str,
         module_id: &str,
@@ -85,8 +88,12 @@ impl ModuleRepository for ContractRepo {
     }
 }
 
+#[async_trait]
 impl RuntimeConfigRepository for ContractRepo {
-    fn get_runtime_inputs(&self, guild_id: &str) -> Result<RuntimeConfigInputs, RepositoryError> {
+    async fn get_runtime_inputs(
+        &self,
+        guild_id: &str,
+    ) -> Result<RuntimeConfigInputs, RepositoryError> {
         if guild_id.is_empty() {
             return Err(RepositoryError::MissingGuildId);
         }
@@ -95,7 +102,10 @@ impl RuntimeConfigRepository for ContractRepo {
         })
     }
 
-    fn get_runtime_config(&self, guild_id: &str) -> Result<RuntimeConfigRow, RepositoryError> {
+    async fn get_runtime_config(
+        &self,
+        guild_id: &str,
+    ) -> Result<RuntimeConfigRow, RepositoryError> {
         if guild_id.is_empty() {
             return Err(RepositoryError::MissingGuildId);
         }
@@ -104,7 +114,7 @@ impl RuntimeConfigRepository for ContractRepo {
         })
     }
 
-    fn save_runtime_config(
+    async fn save_runtime_config(
         &self,
         plan: &RuntimeConfigVersionRow,
     ) -> Result<RuntimeConfigVersionRow, RepositoryError> {
@@ -114,7 +124,7 @@ impl RuntimeConfigRepository for ContractRepo {
         Err(RepositoryError::Internal)
     }
 
-    fn get_runtime_config_by_id(
+    async fn get_runtime_config_by_id(
         &self,
         runtime_config_id: &str,
     ) -> Result<RuntimeConfigRow, RepositoryError> {
@@ -129,8 +139,9 @@ impl RuntimeConfigRepository for ContractRepo {
     }
 }
 
+#[async_trait]
 impl EntitlementRepository for ContractRepo {
-    fn get_entitlements(
+    async fn get_entitlements(
         &self,
         guild_id: &str,
     ) -> Result<Vec<tjarvis_db::EntitlementRow>, RepositoryError> {
@@ -144,8 +155,12 @@ impl EntitlementRepository for ContractRepo {
     }
 }
 
+#[async_trait]
 impl AuditLogRepository for ContractRepo {
-    fn append_audit_log(&self, entry: &NewAuditLogRow) -> Result<AuditLogRow, RepositoryError> {
+    async fn append_audit_log(
+        &self,
+        entry: &NewAuditLogRow,
+    ) -> Result<AuditLogRow, RepositoryError> {
         if entry.guild_id.is_empty() || entry.action.is_empty() {
             Err(RepositoryError::InvalidInput { field: "audit_log" })
         } else {
@@ -153,7 +168,7 @@ impl AuditLogRepository for ContractRepo {
         }
     }
 
-    fn list_audit_log(&self, guild_id: &str) -> Result<Vec<AuditLogRow>, RepositoryError> {
+    async fn list_audit_log(&self, guild_id: &str) -> Result<Vec<AuditLogRow>, RepositoryError> {
         if guild_id.is_empty() {
             Err(RepositoryError::MissingGuildId)
         } else {
@@ -162,8 +177,9 @@ impl AuditLogRepository for ContractRepo {
     }
 }
 
+#[async_trait]
 impl SetupRepository for ContractRepo {
-    fn get_setup_state(
+    async fn get_setup_state(
         &self,
         guild_id: &str,
     ) -> Result<tjarvis_db::SetupStateRow, RepositoryError> {
@@ -176,7 +192,7 @@ impl SetupRepository for ContractRepo {
         }
     }
 
-    fn set_setup_state(
+    async fn set_setup_state(
         &self,
         state: &tjarvis_db::SetupStateRow,
     ) -> Result<tjarvis_db::SetupStateRow, RepositoryError> {
@@ -191,7 +207,7 @@ impl SetupRepository for ContractRepo {
         Err(RepositoryError::DbUnavailable)
     }
 
-    fn get_setup_readiness(
+    async fn get_setup_readiness(
         &self,
         guild_id: &str,
     ) -> Result<tjarvis_db::SetupReadiness, RepositoryError> {
@@ -240,6 +256,102 @@ fn config_redacts_database_url_in_debug_output() {
 fn repository_traits_are_implemented_for_contract_repo() {
     let repo = ContractRepo;
     assert_all_repository_traits(&repo);
+}
+
+#[tokio::test]
+async fn repository_traits_are_async_for_contract_repo() {
+    let repo = ContractRepo;
+
+    assert!(matches!(
+        repo.get_guild("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.get_guild("").await,
+        Err(RepositoryError::MissingGuildId)
+    ));
+    assert!(matches!(
+        repo.list_guilds().await,
+        Err(RepositoryError::DbUnavailable)
+    ));
+    assert!(matches!(
+        repo.get_guild_modules("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.get_module_settings("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.get_module_state("guild", "module").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.set_module_state("g", "m", "s").await,
+        Err(RepositoryError::ConstraintViolation)
+    ));
+    assert!(matches!(
+        repo.get_runtime_inputs("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.get_runtime_config("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.save_runtime_config(&RuntimeConfigVersionRow {
+            runtime_config_id: String::new(),
+            guild_id: "guild".to_string(),
+            version: 1,
+            compiled_config: "{}".to_string(),
+            config_hash: String::new(),
+            active: false,
+        })
+        .await,
+        Err(RepositoryError::Internal)
+    ));
+    assert!(matches!(
+        repo.get_runtime_config_by_id("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.get_entitlements("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.append_audit_log(&NewAuditLogRow {
+            guild_id: "guild".to_string(),
+            actor_user_id: "actor".to_string(),
+            action: "act".to_string(),
+            target: None,
+            details: Some("{}".to_string()),
+        })
+        .await,
+        Err(RepositoryError::Internal)
+    ));
+    assert!(matches!(
+        repo.list_audit_log("x").await,
+        Err(RepositoryError::DbUnavailable)
+    ));
+    assert!(matches!(
+        repo.get_setup_state("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
+    assert!(matches!(
+        repo.set_setup_state(&tjarvis_db::SetupStateRow {
+            guild_id: "g".to_string(),
+            first_run: false,
+            state: "ready".to_string(),
+            last_ready_step: None,
+            observed_at: Some("now".to_string()),
+        })
+        .await,
+        Err(RepositoryError::DbUnavailable)
+    ));
+    assert!(matches!(
+        repo.get_setup_readiness("x").await,
+        Err(RepositoryError::NotFound { .. })
+    ));
 }
 
 #[test]
