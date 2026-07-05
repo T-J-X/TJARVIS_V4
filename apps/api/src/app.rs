@@ -31,3 +31,12 @@ impl Default for AppState {
         }
     }
 }
+
+impl AppState {
+    pub fn with_repositories(repositories: Arc<dyn ApiRepositoryProvider + Send + Sync>) -> Self {
+        Self {
+            repositories: Some(repositories),
+            ..Self::default()
+        }
+    }
+}
