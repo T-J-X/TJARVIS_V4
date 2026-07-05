@@ -3,6 +3,38 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EntitlementState {
+    Active,
+    Trial,
+    Expired,
+    Revoked,
+    Unknown(String),
+}
+
+impl EntitlementState {
+    pub fn from_str(value: &str) -> Self {
+        match value.to_ascii_lowercase().as_str() {
+            "active" => Self::Active,
+            "trial" => Self::Trial,
+            "expired" => Self::Expired,
+            "revoked" => Self::Revoked,
+            other => Self::Unknown(other.to_string()),
+        }
+    }
+
+    pub fn allows_module_access(&self) -> bool {
+        matches!(self, Self::Active | Self::Trial)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntitlementDescriptor {
+    pub module_id: String,
+    pub entitlement_type: String,
+    pub state: EntitlementState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModuleSettingInput {
     pub module_id: String,
     pub feature_key: String,
@@ -14,6 +46,40 @@ pub struct EntitlementInput {
     pub module_id: String,
     pub entitlement_type: String,
     pub state: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FounderAccessLevel {
+    Lifetime,
+    Trial,
+    None,
+    Unknown(String),
+}
+
+impl FounderAccessLevel {
+    pub fn is_active(&self) -> bool {
+        !matches!(self, Self::None)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuildFounderAccess {
+    pub guild_id: String,
+    pub level: FounderAccessLevel,
+}
+
+impl GuildFounderAccess {
+    pub fn is_lifetime_founder(&self) -> bool {
+        matches!(self.level, FounderAccessLevel::Lifetime)
+    }
+
+    pub fn display_label(&self) -> Option<&'static str> {
+        if matches!(self.level, FounderAccessLevel::Lifetime) {
+            Some("◆ Founder · Lifetime")
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -232,10 +298,7 @@ impl RuntimeConfigCompiler {
     fn index_entitlements(entitlements: &[EntitlementInput]) -> BTreeMap<String, bool> {
         let mut output = BTreeMap::new();
         for entitlement in entitlements {
-            let active = matches!(
-                entitlement.state.to_ascii_lowercase().as_str(),
-                "active" | "trial"
-            );
+            let active = EntitlementState::from_str(&entitlement.state).allows_module_access();
             output.insert(entitlement.module_id.clone(), active);
         }
         output
