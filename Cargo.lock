@@ -411,6 +411,7 @@ dependencies = [
  "serde_json",
  "tjarvis-telemetry",
  "tokio",
+ "tower",
 ]
 
 [[package]]
