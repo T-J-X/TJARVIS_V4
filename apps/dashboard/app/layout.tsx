@@ -3,13 +3,13 @@ import "./globals.css";
 
 export const metadata = {
   title: "TJARVIS",
-  description: "TJARVIS dashboard skeleton",
+  description: "TJARVIS dashboard scaffold",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({ children }: { children: ReactNode }): JSX.Element {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="dashboard-root">{children}</body>
     </html>
   );
 }
