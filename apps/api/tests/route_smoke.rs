@@ -364,6 +364,133 @@ async fn smoke_read_routes_return_placeholder_payload() {
                 "catalog should include placeholder module items"
             );
         }
+        if route.path_template == "/v1/guilds/{guild_id}/setup" {
+            let steps = body["steps"]
+                .as_array()
+                .expect("setup steps should be an array");
+            let mut step_ids = HashSet::new();
+
+            for step in steps {
+                let step_id = step["id"]
+                    .as_str()
+                    .expect("setup step should include id string");
+                step_ids.insert(step_id.to_string());
+            }
+
+            let required_steps = [
+                "first_run",
+                "authority_gate",
+                "bot_install",
+                "discord_sync",
+                "permission_health",
+                "starter_modules",
+                "publish_readiness",
+                "completion",
+            ];
+            for required_step in &required_steps {
+                assert!(
+                    step_ids.contains(&required_step.to_string()),
+                    "{}/setup steps must include {required_step}",
+                    route.path_template
+                );
+            }
+
+            let bot_install = body["bot_install"]
+                .as_object()
+                .expect("setup should include bot_install object");
+            assert!(
+                bot_install["state"].as_str().is_some(),
+                "setup bot_install.state must be present"
+            );
+            assert!(
+                bot_install["installed"].is_boolean(),
+                "setup bot_install.installed must be boolean"
+            );
+            assert!(
+                bot_install["invite_link_available"].is_boolean(),
+                "setup bot_install.invite_link_available must be boolean"
+            );
+            assert!(
+                bot_install["message"].as_str().is_some(),
+                "setup bot_install.message must be a string"
+            );
+
+            let scopes = bot_install["scopes"]
+                .as_object()
+                .expect("setup bot_install should include scopes object");
+            let required_scopes = scopes["required_scopes"]
+                .as_array()
+                .expect("bot_install.scopes.required_scopes should be an array");
+            assert!(
+                required_scopes.iter().any(|scope| scope == "bot"),
+                "setup bot_install.required_scopes should include bot"
+            );
+            assert!(
+                required_scopes
+                    .iter()
+                    .any(|scope| scope == "applications.commands"),
+                "setup bot_install.required_scopes should include applications.commands"
+            );
+
+            let permission_contracts = bot_install["permission_contracts"]
+                .as_array()
+                .expect("bot_install.permission_contracts should be an array");
+            assert!(
+                !permission_contracts.is_empty(),
+                "setup bot_install.permission_contracts should be non-empty"
+            );
+
+            let invite_placeholder = bot_install["invite_placeholder"]
+                .as_object()
+                .expect("bot_install should include invite_placeholder object");
+            assert_eq!(
+                invite_placeholder["placeholder"].as_bool(),
+                Some(true),
+                "setup bot_install.invite_placeholder.placeholder should be true"
+            );
+            let invite_url = invite_placeholder["url"]
+                .as_str()
+                .expect("setup bot_install.invite_placeholder.url should be string");
+            assert!(
+                invite_url.contains("placeholder"),
+                "setup bot_install.invite_placeholder.url should be clearly placeholder-only"
+            );
+
+            let invite_url_lc = invite_url.to_ascii_lowercase();
+            assert!(
+                !invite_url_lc.contains("client_secret")
+                    && !invite_url_lc.contains("access_token")
+                    && !invite_url_lc.contains("refresh_token"),
+                "setup bot_install.invite_placeholder.url should not contain obvious secrets"
+            );
+
+            let discord_sync = body["discord_sync"]
+                .as_object()
+                .expect("setup should include discord_sync object");
+            let readiness = discord_sync["readiness"]
+                .as_object()
+                .expect("discord_sync should include readiness object");
+            let required_targets = readiness["required_targets"]
+                .as_array()
+                .expect("discord_sync.readiness.required_targets should be an array");
+            assert!(
+                !required_targets.is_empty(),
+                "setup discord_sync.readiness.required_targets should be non-empty"
+            );
+            assert!(
+                readiness["ready_for_publish"].as_bool().is_some(),
+                "setup discord_sync.readiness.ready_for_publish should be boolean"
+            );
+
+            let payload = body.to_string().to_ascii_lowercase();
+            assert!(
+                !payload.contains("client_secret")
+                    && !payload.contains("access_token")
+                    && !payload.contains("refresh_token")
+                    && !payload.contains("bot_token"),
+                "setup payload should not contain obvious token/client-secret values"
+            );
+        }
         if route.path_template == "/v1/guilds/{guild_id}/health" {
             let checks = body["checks"]
                 .as_array()
