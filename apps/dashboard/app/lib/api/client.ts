@@ -19,9 +19,8 @@ import {
 import { toApiErrorEnvelope } from "@/app/lib/api/errors";
 
 type ApiResponse<T> = T | ApiErrorEnvelope;
-
+type ApiRoute = `/v1${string}`;
 type RequestMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
-
 type BodyPayload = unknown;
 
 type ApiRequestInit = Omit<RequestInit, "body" | "method"> & {
@@ -29,13 +28,41 @@ type ApiRequestInit = Omit<RequestInit, "body" | "method"> & {
   body?: BodyPayload;
 };
 
+type GuildRoute = `/v1/guilds/${string}`;
+type GuildModulesRoute = `${GuildRoute}/modules`;
+type GuildModuleRoute = `${GuildModulesRoute}/${string}`;
+type GuildAccessRulesRoute = `${GuildRoute}/access-rules`;
+
 const API_BASE_PATH = "";
 
-function guildPath(guildId: string, suffix: string = ""): string {
-  return `/v1/guilds/${encodeURIComponent(guildId)}${suffix}`;
-}
+export const apiRoutes = {
+  me: (): "/v1/me" => "/v1/me",
+  meGuilds: (): "/v1/me/guilds" => "/v1/me/guilds",
+  guild: (guildId: string): GuildRoute => `/v1/guilds/${encodeURIComponent(guildId)}` as GuildRoute,
+  sync: (guildId: string): `${GuildRoute}/sync` => `${apiRoutes.guild(guildId)}/sync` as `${GuildRoute}/sync`,
+  syncState: (guildId: string): `${GuildRoute}/sync-state` =>
+    `${apiRoutes.guild(guildId)}/sync-state` as `${GuildRoute}/sync-state`,
+  guildModules: (guildId: string): GuildModulesRoute =>
+    `${apiRoutes.guild(guildId)}/modules` as GuildModulesRoute,
+  modules: (): "/v1/modules/catalog" => "/v1/modules/catalog",
+  moduleConfig: (guildId: string, moduleId: string): GuildModuleRoute =>
+    `${apiRoutes.guildModules(guildId)}/${encodeURIComponent(moduleId)}` as GuildModuleRoute,
+  modulePublish: (guildId: string, moduleId: string): `${GuildModuleRoute}/publish` =>
+    `${apiRoutes.moduleConfig(guildId, moduleId)}/publish` as `${GuildModuleRoute}/publish`,
+  moduleTest: (guildId: string, moduleId: string): `${GuildModuleRoute}/test` =>
+    `${apiRoutes.moduleConfig(guildId, moduleId)}/test` as `${GuildModuleRoute}/test`,
+  accessSummary: (guildId: string): `${GuildRoute}/access-summary` =>
+    `${apiRoutes.guild(guildId)}/access-summary` as `${GuildRoute}/access-summary`,
+  accessRules: (guildId: string): GuildAccessRulesRoute =>
+    `${apiRoutes.guild(guildId)}/access-rules` as GuildAccessRulesRoute,
+  accessRule: (guildId: string, ruleId: string): `${GuildAccessRulesRoute}/${string}` =>
+    `${apiRoutes.accessRules(guildId)}/${encodeURIComponent(ruleId)}` as `${GuildAccessRulesRoute}/${string}`,
+  auditLogs: (guildId: string): `${GuildRoute}/audit-logs` =>
+    `${apiRoutes.guild(guildId)}/audit-logs` as `${GuildRoute}/audit-logs`,
+  health: (guildId: string): `${GuildRoute}/health` => `${apiRoutes.guild(guildId)}/health` as `${GuildRoute}/health`,
+} as const;
 
-async function requestJson<T>(path: string, options: ApiRequestInit = {}): Promise<ApiResponse<T>> {
+async function requestJson<T>(path: ApiRoute, options: ApiRequestInit = {}): Promise<ApiResponse<T>> {
   const headers = new Headers(options.headers ?? {});
 
   const method = (options.method ?? "GET") as RequestMethod;
@@ -80,33 +107,33 @@ async function requestJson<T>(path: string, options: ApiRequestInit = {}): Promi
 }
 
 export function getMe(): Promise<ApiResponse<MeResponse>> {
-  return requestJson<MeResponse>("/v1/me");
+  return requestJson<MeResponse>(apiRoutes.me());
 }
 
 export function getMeGuilds(): Promise<ApiResponse<MeGuildsResponse>> {
-  return requestJson<MeGuildsResponse>("/v1/me/guilds");
+  return requestJson<MeGuildsResponse>(apiRoutes.meGuilds());
 }
 
 export function getGuild(guildId: string): Promise<ApiResponse<GuildResponse>> {
-  return requestJson<GuildResponse>(guildPath(guildId));
+  return requestJson<GuildResponse>(apiRoutes.guild(guildId));
 }
 
 export function syncGuild(guildId: string): Promise<ApiResponse<SyncResult>> {
-  return requestJson<SyncResult>(guildPath(guildId, "/sync"), {
+  return requestJson<SyncResult>(apiRoutes.sync(guildId), {
     method: "POST",
   });
 }
 
 export function getGuildSyncState(guildId: string): Promise<ApiResponse<SyncStateResponse>> {
-  return requestJson<SyncStateResponse>(guildPath(guildId, "/sync-state"));
+  return requestJson<SyncStateResponse>(apiRoutes.syncState(guildId));
 }
 
 export function getModuleCatalog(): Promise<ApiResponse<ModuleCatalogResponse>> {
-  return requestJson<ModuleCatalogResponse>("/v1/modules/catalog");
+  return requestJson<ModuleCatalogResponse>(apiRoutes.modules());
 }
 
 export function getGuildModules(guildId: string): Promise<ApiResponse<ModulesResponse>> {
-  return requestJson<ModulesResponse>(guildPath(guildId, "/modules"));
+  return requestJson<ModulesResponse>(apiRoutes.guildModules(guildId));
 }
 
 export function upsertModuleConfig(
@@ -114,45 +141,39 @@ export function upsertModuleConfig(
   moduleId: string,
   payload: ModuleConfigInput,
 ): Promise<ApiResponse<ModuleActionResponse>> {
-  return requestJson<ModuleActionResponse>(guildPath(guildId, `/modules/${encodeURIComponent(moduleId)}`), {
+  return requestJson<ModuleActionResponse>(apiRoutes.moduleConfig(guildId, moduleId), {
     method: "PUT",
     body: payload,
   });
 }
 
 export function publishModule(guildId: string, moduleId: string): Promise<ApiResponse<ModuleActionResponse>> {
-  return requestJson<ModuleActionResponse>(
-    guildPath(guildId, `/modules/${encodeURIComponent(moduleId)}/publish`),
-    {
-      method: "POST",
-      body: {},
-    },
-  );
+  return requestJson<ModuleActionResponse>(apiRoutes.modulePublish(guildId, moduleId), {
+    method: "POST",
+    body: {},
+  });
 }
 
 export function testModule(guildId: string, moduleId: string): Promise<ApiResponse<ModuleActionResponse>> {
-  return requestJson<ModuleActionResponse>(
-    guildPath(guildId, `/modules/${encodeURIComponent(moduleId)}/test`),
-    {
-      method: "POST",
-      body: {},
-    },
-  );
+  return requestJson<ModuleActionResponse>(apiRoutes.moduleTest(guildId, moduleId), {
+    method: "POST",
+    body: {},
+  });
 }
 
 export function getAccessSummary(guildId: string): Promise<ApiResponse<AccessSummaryResponse>> {
-  return requestJson<AccessSummaryResponse>(guildPath(guildId, "/access-summary"));
+  return requestJson<AccessSummaryResponse>(apiRoutes.accessSummary(guildId));
 }
 
 export function getAccessRules(guildId: string): Promise<ApiResponse<AccessRulesResponse>> {
-  return requestJson<AccessRulesResponse>(guildPath(guildId, "/access-rules"));
+  return requestJson<AccessRulesResponse>(apiRoutes.accessRules(guildId));
 }
 
 export function createAccessRule(
   guildId: string,
   payload: AccessRuleCreate,
 ): Promise<ApiResponse<AccessRulesResponse>> {
-  return requestJson<AccessRulesResponse>(guildPath(guildId, "/access-rules"), {
+  return requestJson<AccessRulesResponse>(apiRoutes.accessRules(guildId), {
     method: "POST",
     body: payload,
   });
@@ -163,24 +184,24 @@ export function updateAccessRule(
   ruleId: string,
   payload: AccessRuleUpdate,
 ): Promise<ApiResponse<AccessRulesResponse>> {
-  return requestJson<AccessRulesResponse>(guildPath(guildId, `/access-rules/${encodeURIComponent(ruleId)}`), {
+  return requestJson<AccessRulesResponse>(apiRoutes.accessRule(guildId, ruleId), {
     method: "PATCH",
     body: payload,
   });
 }
 
 export function deleteAccessRule(guildId: string, ruleId: string): Promise<ApiResponse<AccessRulesResponse>> {
-  return requestJson<AccessRulesResponse>(guildPath(guildId, `/access-rules/${encodeURIComponent(ruleId)}`), {
+  return requestJson<AccessRulesResponse>(apiRoutes.accessRule(guildId, ruleId), {
     method: "DELETE",
   });
 }
 
 export function getAuditLogs(guildId: string): Promise<ApiResponse<AuditLogResponse>> {
-  return requestJson<AuditLogResponse>(guildPath(guildId, "/audit-logs"));
+  return requestJson<AuditLogResponse>(apiRoutes.auditLogs(guildId));
 }
 
 export function getHealth(guildId: string): Promise<ApiResponse<HealthResponse>> {
-  return requestJson<HealthResponse>(guildPath(guildId, "/health"));
+  return requestJson<HealthResponse>(apiRoutes.health(guildId));
 }
 
 export type { ApiResponse };
