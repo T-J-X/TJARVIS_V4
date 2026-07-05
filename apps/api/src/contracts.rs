@@ -266,6 +266,17 @@ pub enum SetupStepId {
     Completion,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SetupBotInstallState {
+    NotStarted,
+    ReadyToAuthorize,
+    Authorized,
+    SyncRequired,
+    Ready,
+    Blocked,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SetupStep {
     pub id: SetupStepId,
@@ -288,10 +299,48 @@ pub struct SetupAuthorityGate {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupBotInstallScopes {
+    pub required_scopes: Vec<String>,
+    pub optional_scopes: Vec<String>,
+    pub missing_scopes: Vec<String>,
+    pub prompt: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupBotPermissionContract {
+    pub permission_key: String,
+    pub source: String,
+    pub scope: String,
+    pub required: bool,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupBotInvitePlaceholder {
+    pub url: String,
+    pub available: bool,
+    pub placeholder: bool,
+    pub placeholder_reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SetupBotInstallStatus {
-    pub state: SetupStepState,
+    pub state: SetupBotInstallState,
     pub installed: bool,
     pub invite_link_available: bool,
+    pub message: String,
+    pub scopes: SetupBotInstallScopes,
+    pub permission_contracts: Vec<SetupBotPermissionContract>,
+    pub invite_placeholder: SetupBotInvitePlaceholder,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupDiscordSyncReadiness {
+    pub state: SetupStepState,
+    pub required_targets: Vec<String>,
+    pub completed_targets: Vec<String>,
+    pub blocked_targets: Vec<String>,
+    pub ready_for_publish: bool,
     pub message: String,
 }
 
@@ -302,6 +351,7 @@ pub struct SetupDiscordSyncStatus {
     pub roles_synced: bool,
     pub last_synced_at: Option<String>,
     pub message: String,
+    pub readiness: SetupDiscordSyncReadiness,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

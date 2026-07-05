@@ -638,6 +638,15 @@ components:
         - starter_modules
         - publish_readiness
         - completion
+    SetupBotInstallState:
+      type: string
+      enum:
+        - not_started
+        - ready_to_authorize
+        - authorized
+        - sync_required
+        - ready
+        - blocked
     SetupStep:
       type: object
       required:
@@ -692,15 +701,26 @@ components:
         - installed
         - invite_link_available
         - message
+        - scopes
+        - permission_contracts
+        - invite_placeholder
       properties:
         state:
-          $ref: '#/components/schemas/SetupStepState'
+          $ref: '#/components/schemas/SetupBotInstallState'
         installed:
           type: boolean
         invite_link_available:
           type: boolean
         message:
           type: string
+        scopes:
+          $ref: '#/components/schemas/SetupBotInstallScopes'
+        permission_contracts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetupBotPermissionContract'
+        invite_placeholder:
+          $ref: '#/components/schemas/SetupBotInvitePlaceholder'
     SetupDiscordSyncStatus:
       type: object
       required:
@@ -708,6 +728,7 @@ components:
         - channels_synced
         - roles_synced
         - message
+        - readiness
       properties:
         state:
           $ref: '#/components/schemas/SetupStepState'
@@ -718,6 +739,93 @@ components:
         last_synced_at:
           type: string
           nullable: true
+        message:
+          type: string
+        readiness:
+          $ref: '#/components/schemas/SetupDiscordSyncReadiness'
+    SetupBotInstallScopes:
+      type: object
+      required:
+        - required_scopes
+        - optional_scopes
+        - missing_scopes
+        - prompt
+      properties:
+        required_scopes:
+          type: array
+          items:
+            type: string
+        optional_scopes:
+          type: array
+          items:
+            type: string
+        missing_scopes:
+          type: array
+          items:
+            type: string
+        prompt:
+          type: string
+    SetupBotPermissionContract:
+      type: object
+      required:
+        - permission_key
+        - source
+        - scope
+        - required
+        - reason
+      properties:
+        permission_key:
+          type: string
+        source:
+          type: string
+        scope:
+          type: string
+        required:
+          type: boolean
+        reason:
+          type: string
+    SetupBotInvitePlaceholder:
+      type: object
+      required:
+        - url
+        - available
+        - placeholder
+        - placeholder_reason
+      properties:
+        url:
+          type: string
+        available:
+          type: boolean
+        placeholder:
+          type: boolean
+        placeholder_reason:
+          type: string
+    SetupDiscordSyncReadiness:
+      type: object
+      required:
+        - state
+        - required_targets
+        - completed_targets
+        - blocked_targets
+        - ready_for_publish
+        - message
+      properties:
+        state:
+          $ref: '#/components/schemas/SetupStepState'
+        required_targets:
+          type: array
+          items:
+            type: string
+        completed_targets:
+          type: array
+          items:
+            type: string
+        blocked_targets:
+          type: array
+          items:
+            type: string
+        ready_for_publish:
+          type: boolean
         message:
           type: string
     SetupPermissionSnapshot:
