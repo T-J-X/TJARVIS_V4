@@ -89,6 +89,9 @@ dependencies = [
 [[package]]
 name = "tjarvis-api"
 version = "0.1.0"
+dependencies = [
+ "tjarvis-telemetry",
+]
 
 [[package]]
 name = "tjarvis-auth"
@@ -103,6 +106,7 @@ name = "tjarvis-bot"
 version = "0.1.0"
 dependencies = [
  "tjarvis-discord",
+ "tjarvis-telemetry",
 ]
 
 [[package]]
@@ -138,6 +142,10 @@ version = "0.1.0"
 [[package]]
 name = "tjarvis-telemetry"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "tjarvis-webhooks"
@@ -150,6 +158,7 @@ dependencies = [
  "serde_json",
  "tjarvis-core",
  "tjarvis-db",
+ "tjarvis-telemetry",
 ]
 
 [[package]]
