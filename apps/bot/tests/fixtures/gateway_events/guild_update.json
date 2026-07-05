@@ -1,0 +1,9 @@
+{
+  "op": 0,
+  "t": "GUILD_UPDATE",
+  "s": 44,
+  "d": {
+    "id": "1111",
+    "name": "Test Guild"
+  }
+}

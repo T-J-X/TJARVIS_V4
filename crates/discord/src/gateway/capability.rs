@@ -3,6 +3,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Eq, PartialEq, Hash, Serialize, Deserialize)]
 pub enum Capability {
     DiscordEventsCreate,
+    DiscordEventsManage,
+    DiscordRolesManage,
+    DiscordChannelsManage,
+    DiscordWebhooksManage,
     DiscordMessagesSend,
     DiscordMessagesManage,
     DiscordModeration,
@@ -13,6 +17,10 @@ impl Capability {
     pub fn as_str(&self) -> &str {
         match self {
             Self::DiscordEventsCreate => "discord.events.create",
+            Self::DiscordEventsManage => "discord.events.manage",
+            Self::DiscordRolesManage => "discord.roles.manage",
+            Self::DiscordChannelsManage => "discord.channels.manage",
+            Self::DiscordWebhooksManage => "discord.webhooks.manage",
             Self::DiscordMessagesSend => "discord.messages.send",
             Self::DiscordMessagesManage => "discord.messages.manage",
             Self::DiscordModeration => "discord.moderation",

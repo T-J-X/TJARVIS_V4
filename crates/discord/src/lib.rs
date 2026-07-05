@@ -3,15 +3,20 @@ pub const PACKAGE_NAME: &str = "discord";
 pub mod gateway;
 
 pub use gateway::{
-    CapabilityProfile, DispatchContext, DispatchResult, GatewayConfig, NoopDispatcher,
-    NormalizedGatewayEvent, NormalizedGatewayEventType, ReconnectPolicy, ReconnectPolicyDecision,
-    ReconnectTrigger, ShardLifecycleState, ShardPlan, ShardSpec,
+    build_plan, module_health_report_summary, required_capabilities, CapabilityProfile,
+    DispatchContext, DispatchResult, GatewayConfig, GuildSyncPlan, GuildSyncTarget, HealthSeverity,
+    ModuleHealthEntry, ModuleHealthState, NoopDispatcher, NormalizedGatewayEvent,
+    NormalizedGatewayEventType, PermissionHealthCheck, ReconnectPolicy, ReconnectPolicyDecision,
+    ReconnectTrigger, ShardLifecycleState, ShardPlan, ShardSpec, SyncMode, SyncState,
 };
 
 pub mod prelude {
     pub use crate::gateway::{
-        CapabilityProfile, DispatchContext, DispatchResult, GatewayConfig, NoopDispatcher,
-        NormalizedGatewayEvent, NormalizedGatewayEventType, ReconnectPolicy,
+        build_plan, module_health_report_summary, required_capabilities, CapabilityProfile,
+        DispatchContext, DispatchResult, GatewayConfig, GuildSyncPlan, GuildSyncTarget,
+        HealthSeverity, ModuleHealthEntry, ModuleHealthState, NoopDispatcher,
+        NormalizedGatewayEvent, NormalizedGatewayEventType, PermissionHealthCheck, ReconnectPolicy,
         ReconnectPolicyDecision, ReconnectTrigger, ShardLifecycleState, ShardPlan, ShardSpec,
+        SyncMode, SyncState,
     };
 }

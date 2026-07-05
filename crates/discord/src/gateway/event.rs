@@ -24,6 +24,17 @@ impl RawGatewayEvent {
 pub enum NormalizedGatewayEventType {
     Ready,
     GuildCreate,
+    GuildUpdate,
+    GuildDelete,
+    GuildRoleCreate,
+    GuildRoleUpdate,
+    GuildRoleDelete,
+    ChannelCreate,
+    ChannelUpdate,
+    ChannelDelete,
+    ScheduledEventCreate,
+    ScheduledEventUpdate,
+    WebhooksUpdate,
     Unknown(String),
 }
 
@@ -32,6 +43,17 @@ impl NormalizedGatewayEventType {
         match event_type {
             Some("READY") => Self::Ready,
             Some("GUILD_CREATE") => Self::GuildCreate,
+            Some("GUILD_UPDATE") => Self::GuildUpdate,
+            Some("GUILD_DELETE") => Self::GuildDelete,
+            Some("GUILD_ROLE_CREATE") => Self::GuildRoleCreate,
+            Some("GUILD_ROLE_UPDATE") => Self::GuildRoleUpdate,
+            Some("GUILD_ROLE_DELETE") => Self::GuildRoleDelete,
+            Some("CHANNEL_CREATE") => Self::ChannelCreate,
+            Some("CHANNEL_UPDATE") => Self::ChannelUpdate,
+            Some("CHANNEL_DELETE") => Self::ChannelDelete,
+            Some("GUILD_SCHEDULED_EVENT_CREATE") => Self::ScheduledEventCreate,
+            Some("GUILD_SCHEDULED_EVENT_UPDATE") => Self::ScheduledEventUpdate,
+            Some("WEBHOOKS_UPDATE") => Self::WebhooksUpdate,
             Some(other) => Self::Unknown(other.to_string()),
             None => Self::Unknown("none".to_string()),
         }
@@ -41,6 +63,17 @@ impl NormalizedGatewayEventType {
         match self {
             Self::Ready => "READY",
             Self::GuildCreate => "GUILD_CREATE",
+            Self::GuildUpdate => "GUILD_UPDATE",
+            Self::GuildDelete => "GUILD_DELETE",
+            Self::GuildRoleCreate => "GUILD_ROLE_CREATE",
+            Self::GuildRoleUpdate => "GUILD_ROLE_UPDATE",
+            Self::GuildRoleDelete => "GUILD_ROLE_DELETE",
+            Self::ChannelCreate => "CHANNEL_CREATE",
+            Self::ChannelUpdate => "CHANNEL_UPDATE",
+            Self::ChannelDelete => "CHANNEL_DELETE",
+            Self::ScheduledEventCreate => "GUILD_SCHEDULED_EVENT_CREATE",
+            Self::ScheduledEventUpdate => "GUILD_SCHEDULED_EVENT_UPDATE",
+            Self::WebhooksUpdate => "WEBHOOKS_UPDATE",
             Self::Unknown(other) => other,
         }
     }
@@ -83,7 +116,10 @@ impl NormalizedGatewayEvent {
             guild_id: None,
             dedupe_key: "ready:42".to_string(),
             payload: serde_json::json!({
-                "guild_count": 0
+                "guilds": [
+                    {"id": "1111", "unavailable": false},
+                    {"id": "2222", "unavailable": false},
+                ]
             }),
         }
     }
@@ -95,10 +131,35 @@ fn extract_guild_id(event_type: &NormalizedGatewayEventType, payload: &Value) ->
             .get("guilds")
             .and_then(|guilds| guilds.as_array())
             .and_then(|_| None),
-        NormalizedGatewayEventType::GuildCreate => payload
-            .get("id")
+        NormalizedGatewayEventType::GuildCreate | NormalizedGatewayEventType::GuildUpdate => {
+            payload
+                .get("id")
+                .or_else(|| payload.get("guild_id"))
+                .and_then(|id| id.as_str())
+                .map(ToString::to_string)
+        }
+        NormalizedGatewayEventType::GuildRoleCreate
+        | NormalizedGatewayEventType::GuildRoleUpdate
+        | NormalizedGatewayEventType::GuildRoleDelete
+        | NormalizedGatewayEventType::ChannelCreate
+        | NormalizedGatewayEventType::ChannelUpdate
+        | NormalizedGatewayEventType::ChannelDelete
+        | NormalizedGatewayEventType::ScheduledEventCreate
+        | NormalizedGatewayEventType::ScheduledEventUpdate
+        | NormalizedGatewayEventType::WebhooksUpdate => payload
+            .get("guild_id")
             .and_then(|id| id.as_str())
             .map(ToString::to_string),
+        NormalizedGatewayEventType::GuildDelete => payload
+            .get("id")
+            .and_then(|id| id.as_str())
+            .map(ToString::to_string)
+            .or_else(|| {
+                payload
+                    .get("guild_id")
+                    .and_then(|id| id.as_str())
+                    .map(ToString::to_string)
+            }),
         NormalizedGatewayEventType::Unknown(_) => payload
             .get("guild_id")
             .and_then(|id| id.as_str())
