@@ -1,12 +1,12 @@
 dev-up:
-	docker compose -f infra/docker/docker-compose.yml up -d
+	docker compose -f infra/docker/docker-compose.dev.yml up -d
 
 dev-down:
-	docker compose -f infra/docker/docker-compose.yml down
+	docker compose -f infra/docker/docker-compose.dev.yml down
 
 db-reset:
-	docker compose -f infra/docker/docker-compose.yml down -v
-	docker compose -f infra/docker/docker-compose.yml up -d postgres redis
+	docker compose -f infra/docker/docker-compose.dev.yml down -v
+	docker compose -f infra/docker/docker-compose.dev.yml up -d postgres redis
 
 migrate:
 	cargo run --package tjarvis-db --bin tjarvis-db-migrate || true
