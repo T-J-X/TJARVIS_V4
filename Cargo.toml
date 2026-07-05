@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+
+members = [
+  "apps/bot",
+  "apps/api",
+  "apps/worker",
+  "crates/core",
+  "crates/modules",
+  "crates/discord",
+  "crates/billing",
+  "crates/db",
+  "crates/auth",
+  "crates/telemetry",
+  "crates/webhooks",
+  "crates/scheduler",
+]
