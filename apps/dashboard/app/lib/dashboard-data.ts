@@ -104,6 +104,22 @@ export interface PlaceholderObject {
   name: string;
 }
 
+export interface WebhookAliasScopeFilter {
+  moduleId?: string;
+  channelId?: string;
+}
+
+export interface WebhookAliasSeed {
+  id: string;
+  name: string;
+  targetChannelId: string;
+  moduleScope: string[];
+  channelScope: string[];
+  enabled: boolean;
+}
+
+export interface WebhookAliasPublic extends WebhookAliasSeed {}
+
 export interface AccessCheck {
   scope: string;
   capability: string;
@@ -287,9 +303,48 @@ export const serverObjectsSeed = {
     { id: "c-3", name: "#alerts" },
   ] as PlaceholderObject[],
   webhookAliases: [
-    { id: "wa-1", name: "primary-events" },
-    { id: "wa-2", name: "translations-forward" },
-  ] as PlaceholderObject[],
+    {
+      id: "wa-1",
+      name: "primary-events",
+      targetChannelId: "c-2",
+      moduleScope: ["events"],
+      channelScope: ["c-2"],
+      enabled: true,
+    },
+    {
+      id: "wa-2",
+      name: "translations-forward",
+      targetChannelId: "c-3",
+      moduleScope: ["translations"],
+      channelScope: ["c-3"],
+      enabled: true,
+    },
+    {
+      id: "wa-3",
+      name: "global-fallback",
+      targetChannelId: "c-1",
+      moduleScope: [],
+      channelScope: [],
+      enabled: true,
+    },
+  ] as WebhookAliasPublic[],
+};
+
+const scopeAllows = (candidate: readonly string[], requested: string | undefined): boolean => {
+  return requested === undefined || candidate.length === 0 || candidate.includes(requested);
+};
+
+export const getWebhookAliasesForScope = (filter: WebhookAliasScopeFilter = {}): WebhookAliasSeed[] => {
+  return serverObjectsSeed.webhookAliases.filter((alias) => {
+    if (!alias.enabled) {
+      return false;
+    }
+
+    return (
+      scopeAllows(alias.moduleScope, filter.moduleId) &&
+      scopeAllows(alias.channelScope, filter.channelId)
+    );
+  });
 };
 
 export const founderUsersSeed: FounderUser[] = [
