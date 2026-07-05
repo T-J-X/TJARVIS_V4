@@ -71,6 +71,10 @@ paths:
       responses:
         '200':
           description: Placeholder response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessSummaryResponse'
   /v1/guilds/{guild_id}/modules:
     get:
       summary: Read configured modules
@@ -171,6 +175,10 @@ paths:
       responses:
         '200':
           description: Placeholder response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessRulesResponse'
     post:
       summary: Create guild access rule
       tags: [access-rules]
@@ -244,3 +252,131 @@ paths:
       responses:
         '200':
           description: Placeholder response
+components:
+  schemas:
+    PermissionDecisionReason:
+      type: object
+      required:
+        - code
+        - message
+        - soft_warning
+        - hard_denial
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        soft_warning:
+          type: boolean
+        hard_denial:
+          type: boolean
+    PermissionDecision:
+      type: object
+      required:
+        - scope
+        - requested_level
+        - granted
+        - effective_level
+        - hard_denied
+        - soft_warning
+        - reasons
+      properties:
+        scope:
+          type: string
+        requested_level:
+          type: string
+        granted:
+          type: boolean
+        effective_level:
+          type: string
+          nullable: true
+        hard_denied:
+          type: boolean
+        soft_warning:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionDecisionReason'
+    AccessRule:
+      type: object
+      required:
+        - rule_id
+        - module_id
+        - scope
+        - permission_level
+        - granted_to
+        - grant_source
+        - soft_warning
+        - hard_denial
+        - rationale
+      properties:
+        rule_id:
+          type: string
+        module_id:
+          type: string
+        scope:
+          type: string
+        permission_level:
+          type: string
+        granted_to:
+          type: string
+        grant_source:
+          type: string
+        soft_warning:
+          type: boolean
+        hard_denial:
+          type: boolean
+        rationale:
+          type: string
+    AccessSummaryResponse:
+      type: object
+      required:
+        - placeholder
+        - placeholder_reason
+        - guild_id
+        - access_tier
+        - active
+        - permission_model
+        - dashboard_access
+        - module_permission_checks
+      properties:
+        placeholder:
+          type: boolean
+        placeholder_reason:
+          type: string
+        guild_id:
+          type: string
+        access_tier:
+          type: string
+        active:
+          type: boolean
+        permission_model:
+          type: string
+        dashboard_access:
+          $ref: '#/components/schemas/PermissionDecision'
+        module_permission_checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionDecision'
+    AccessRulesResponse:
+      type: object
+      required:
+        - placeholder
+        - placeholder_reason
+        - guild_id
+        - permission_model
+        - rules
+      properties:
+        placeholder:
+          type: boolean
+        placeholder_reason:
+          type: string
+        guild_id:
+          type: string
+        permission_model:
+          type: string
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessRule'
