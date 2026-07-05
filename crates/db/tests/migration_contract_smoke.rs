@@ -1,7 +1,7 @@
 #[test]
 fn migration_manifest_has_expected_files() {
     let migrations = tjarvis_db::migration_file_names();
-    assert_eq!(migrations.len(), 8);
+    assert_eq!(migrations.len(), 9);
     assert_eq!(
         migrations,
         &[
@@ -13,6 +13,7 @@ fn migration_manifest_has_expected_files() {
             "0006_jobs_and_outbox.sql",
             "0007_delivery_and_interactions.sql",
             "0008_indexes_and_triggers.sql",
+            "0009_setup_state.sql",
         ]
     );
 }

@@ -7,6 +7,7 @@ pub const MIGRATIONS: &[&str] = &[
     "0006_jobs_and_outbox.sql",
     "0007_delivery_and_interactions.sql",
     "0008_indexes_and_triggers.sql",
+    "0009_setup_state.sql",
 ];
 
 pub fn migration_file_names() -> &'static [&'static str] {
