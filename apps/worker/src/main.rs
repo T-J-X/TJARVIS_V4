@@ -1,3 +1,5 @@
+mod repository_boundary;
+
 fn main() {
     use tjarvis_telemetry::{init_component, Component};
 
