@@ -399,19 +399,28 @@ async fn smoke_action_routes_return_not_implemented() {
         assert_ne!(status, StatusCode::CREATED);
         assert_ne!(status, StatusCode::ACCEPTED);
         assert_ne!(status, StatusCode::NO_CONTENT);
+        assert!(
+            body.get("status").is_none(),
+            "{} must not serialize top-level status",
+            route.path_template
+        );
 
-        let code = body["error"]["code"]
-            .as_str()
-            .or_else(|| body["error"]["error"]["code"].as_str())
-            .expect("expected code in error payload");
-        let message = body["error"]["message"]
-            .as_str()
-            .or_else(|| body["error"]["error"]["message"].as_str())
-            .expect("expected message in error payload");
-        let details = body["error"]["details"]
-            .as_str()
-            .or_else(|| body["error"]["error"]["details"].as_str())
-            .unwrap_or("");
+        assert!(
+            body["error"].get("error").is_none(),
+            "{} must not wrap error again",
+            route.path_template
+        );
+
+        let error = body.get("error").expect("expected top-level error object");
+        let code = error
+            .get("code")
+            .and_then(Value::as_str)
+            .expect("expected error.code");
+        let message = error
+            .get("message")
+            .and_then(Value::as_str)
+            .expect("expected error.message");
+        let details = error.get("details").and_then(Value::as_str).unwrap_or("");
 
         assert_eq!(
             code, "NOT_IMPLEMENTED",

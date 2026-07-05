@@ -45,6 +45,10 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/guilds/{guild_id}/sync-state:
     get:
       summary: Read guild sync state
@@ -116,6 +120,10 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/guilds/{guild_id}/modules/{module_id}/publish:
     post:
       summary: Publish module config
@@ -134,6 +142,10 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/guilds/{guild_id}/modules/{module_id}/test:
     post:
       summary: Test module config
@@ -152,6 +164,10 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/modules/catalog:
     get:
       summary: Read static module catalogue
@@ -192,6 +208,10 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/guilds/{guild_id}/access-rules/{rule_id}:
     patch:
       summary: Update guild access rule
@@ -210,6 +230,10 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       summary: Delete guild access rule
       tags: [access-rules]
@@ -227,6 +251,10 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/guilds/{guild_id}/audit-logs:
     get:
       summary: Read guild audit logs
@@ -501,3 +529,23 @@ components:
         settings:
           type: object
           nullable: true
+    ErrorPayload:
+      type: object
+      required:
+        - code
+        - message
+        - details
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorPayload'
