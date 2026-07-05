@@ -59,6 +59,11 @@ Required behaviour for ambiguous work:
 3. Propose options.
 4. Mark the PR as blocked until TJX/platform-owner approval is recorded.
 
+## Persistence Boundary
+
+Only database-foundation, migration, or explicitly approved persistence tasks may create or modify migrations, crates/db schema code, or database tables.
+For all other tasks, if persistence appears necessary, stop and document an architecture gap.
+
 Codex, contractors, and agents may implement bounded tasks. They may not silently redefine the system.
 
 ## Production Approval
