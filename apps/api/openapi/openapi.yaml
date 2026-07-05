@@ -138,6 +138,26 @@ paths:
       responses:
         '501':
           description: Not implemented (interface scaffold)
+  /v1/modules/catalog:
+    get:
+      summary: Read static module catalogue
+      tags: [modules]
+      responses:
+        '200':
+          description: Static module registry catalogue for dashboard seeds
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  placeholder:
+                    type: boolean
+                  placeholder_reason:
+                    type: string
+                  modules:
+                    type: array
+                    items:
+                      type: object
   /v1/guilds/{guild_id}/access-rules:
     get:
       summary: Read guild access rules
