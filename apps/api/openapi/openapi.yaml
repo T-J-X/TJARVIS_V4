@@ -88,6 +88,10 @@ paths:
       responses:
         '200':
           description: Placeholder response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModulesResponse'
   /v1/guilds/{guild_id}/modules/{module_id}:
     put:
       summary: Upsert module configuration
@@ -103,6 +107,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleConfigInput'
       responses:
         '501':
           description: Not implemented (interface scaffold)
@@ -152,16 +162,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  placeholder:
-                    type: boolean
-                  placeholder_reason:
-                    type: string
-                  modules:
-                    type: array
-                    items:
-                      type: object
+                $ref: '#/components/schemas/ModuleCatalogResponse'
   /v1/guilds/{guild_id}/access-rules:
     get:
       summary: Read guild access rules
@@ -380,3 +381,123 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AccessRule'
+    ModuleCatalogItem:
+      type: object
+      required:
+        - module_id
+        - name
+        - summary
+        - category
+        - launch_status
+        - pricing_class
+        - required_permissions
+        - required_intents
+        - optional_intents
+        - webhooks_requested
+        - aliases_supported
+        - docs_slug
+        - events_consumed
+        - commands_registered
+        - settings_schema_version
+        - retention_policy
+      properties:
+        module_id:
+          type: string
+        name:
+          type: string
+        summary:
+          type: string
+        category:
+          type: string
+        launch_status:
+          type: string
+        pricing_class:
+          type: string
+        required_permissions:
+          type: array
+          items:
+            type: string
+        required_intents:
+          type: array
+          items:
+            type: string
+        optional_intents:
+          type: array
+          items:
+            type: string
+        webhooks_requested:
+          type: boolean
+        aliases_supported:
+          type: boolean
+        settings_schema_version:
+          type: integer
+        docs_slug:
+          type: string
+        events_consumed:
+          type: array
+          items:
+            type: string
+        commands_registered:
+          type: array
+          items:
+            type: string
+        retention_policy:
+          type: string
+    ModuleCatalogResponse:
+      type: object
+      required:
+        - placeholder
+        - placeholder_reason
+        - modules
+      properties:
+        placeholder:
+          type: boolean
+        placeholder_reason:
+          type: string
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleCatalogItem'
+    ModuleSummary:
+      type: object
+      required:
+        - module_id
+        - name
+        - state
+        - enabled
+      properties:
+        module_id:
+          type: string
+        name:
+          type: string
+        state:
+          type: string
+        enabled:
+          type: boolean
+    ModulesResponse:
+      type: object
+      required:
+        - placeholder
+        - placeholder_reason
+        - guild_id
+        - modules
+      properties:
+        placeholder:
+          type: boolean
+        placeholder_reason:
+          type: string
+        guild_id:
+          type: string
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleSummary'
+    ModuleConfigInput:
+      type: object
+      properties:
+        state:
+          type: string
+          nullable: true
+        settings:
+          type: object
+          nullable: true

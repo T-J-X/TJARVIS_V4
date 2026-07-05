@@ -1090,8 +1090,8 @@ export const moduleHealthSeed: Record<string, ModuleHealth> = {
       },
     ],
   },
-  translations: {
-    moduleId: "translations",
+  "translations-and-language-mesh": {
+    moduleId: "translations-and-language-mesh",
     state: "needs_setup",
     severity: "warning",
     summary: "Setup incomplete",
@@ -1137,7 +1137,7 @@ export const auditLogSeed: AuditLogRecord[] = [
     at: "2026-07-05T08:40:00Z",
     actor: "System",
     action: "permission_health_check",
-    target: "translations",
+    target: "translations-and-language-mesh",
     level: "warning",
     details: "Missing webhook alias for translations route.",
   },
@@ -1149,7 +1149,7 @@ export const moduleFeatureSeed: Record<string, ModuleFeature[]> = {
     { id: "moderation", label: "Moderation event forwarding", enabled: false },
     { id: "calendar", label: "Calendar sync", enabled: true },
   ],
-  translations: [
+  "translations-and-language-mesh": [
     { id: "channel_routes", label: "Cross-channel translation routes", enabled: true },
     { id: "fallback", label: "Fallback locales", enabled: false },
     { id: "emoji", label: "Emoji-safe rewriting", enabled: true },
@@ -1222,7 +1222,7 @@ export const serverObjectsSeed = {
       id: "wa-2",
       name: "translations-forward",
       targetChannelId: "c-3",
-      moduleScope: ["translations"],
+      moduleScope: ["translations-and-language-mesh"],
       channelScope: ["c-3"],
       enabled: true,
     },
@@ -1283,7 +1283,7 @@ export const founderGrantSeed: FounderGrant[] = [
   },
   {
     guildId: "guild-1111",
-    moduleId: "translations",
+    moduleId: "translations-and-language-mesh",
     entitlementType: "founder_grant",
     grantedBy: "System Founder",
     source: "support",

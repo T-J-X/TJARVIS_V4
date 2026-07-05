@@ -49,7 +49,7 @@ fn compile_and_publish_builds_publish_plan() {
             guild_modules: vec![
                 GuildModuleRow {
                     guild_id: "guild-1".to_string(),
-                    module_id: "messages".to_string(),
+                    module_id: "server-management-and-automation".to_string(),
                     state: "live".to_string(),
                 },
                 GuildModuleRow {
@@ -60,13 +60,13 @@ fn compile_and_publish_builds_publish_plan() {
             ],
             module_settings: vec![ModuleSettingRow {
                 guild_id: "guild-1".to_string(),
-                module_id: "messages".to_string(),
+                module_id: "server-management-and-automation".to_string(),
                 setting_key: "route:MESSAGE_CREATE".to_string(),
                 setting_value: "true".to_string(),
             }],
             entitlements: vec![EntitlementRow {
                 guild_id: "guild-1".to_string(),
-                module_id: "messages".to_string(),
+                module_id: "server-management-and-automation".to_string(),
                 entitlement_type: "premium".to_string(),
                 state: "active".to_string(),
             }],
