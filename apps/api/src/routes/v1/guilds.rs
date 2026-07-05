@@ -4,8 +4,10 @@ use axum::Json;
 use crate::app::AppState;
 use crate::contracts::{
     AccessRule, AccessRuleCreate, AccessRuleUpdate, AccessRulesResponse, AccessSummaryResponse,
-    ApiError, ApiResult, AuditLogResponse, GuildResponse, HealthResponse, ModuleActionResponse,
-    ModulesResponse, PermissionDecision, PermissionDecisionReason, SyncResult, SyncStateResponse,
+    ApiError, ApiResult, AuditLogResponse, GuildResponse, HealthResponse, HealthSeverity,
+    ModuleActionResponse, ModuleHealthEntry, ModulesResponse, PermissionDecision,
+    PermissionDecisionReason, PermissionHealthCheck, PermissionHealthState, SyncResult,
+    SyncStateResponse,
 };
 
 fn not_implemented(message: &'static str) -> ApiError {
@@ -265,11 +267,31 @@ pub async fn health(
     State(_state): State<AppState>,
     Path(guild_id): Path<String>,
 ) -> ApiResult<HealthResponse> {
+    let module_guild_id = guild_id.clone();
     Ok(Json(HealthResponse {
         placeholder: true,
         placeholder_reason: crate::contracts::PLACEHOLDER_REASON.to_string(),
         guild_id,
         status: "placeholder".to_string(),
-        checks: vec!["guild_health_placeholder".to_string()],
+        checks: vec!["permission_health_placeholder".to_string()],
+        module_health: vec![ModuleHealthEntry {
+            module_id: "events".to_string(),
+            guild_id: module_guild_id,
+            state: PermissionHealthState::MissingPermission,
+            severity: HealthSeverity::Blocking,
+            summary: "Permission health check is scaffolded".to_string(),
+            details: "Static placeholder result for contract alignment only.".to_string(),
+            checks: vec![PermissionHealthCheck {
+                capability: "discord.events.create".to_string(),
+                state: PermissionHealthState::MissingPermission,
+                scope: "guild".to_string(),
+                module_id: "events".to_string(),
+                blocking: true,
+                message: "CREATE_EVENTS is required by the module contract.".to_string(),
+                fix_hint: "Grant the configured bot permission in Guild settings.".to_string(),
+            }],
+            checked_at: "2026-07-05T00:00:00Z".to_string(),
+        }],
+        checked_at: "2026-07-05T00:00:00Z".to_string(),
     }))
 }

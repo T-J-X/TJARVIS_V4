@@ -281,6 +281,10 @@ paths:
       responses:
         '200':
           description: Placeholder response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
 components:
   schemas:
     PermissionDecisionReason:
@@ -520,6 +524,113 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ModuleSummary'
+    PermissionHealthState:
+      type: string
+      enum:
+        - ready
+        - needs_setup
+        - missing_permission
+        - missing_entitlement
+        - broken_reference
+        - rate_limited
+        - degraded
+        - disabled
+        - roadmap
+        - sync_required
+        - external_account_required
+        - role_hierarchy_failed
+        - intent_required
+    HealthSeverity:
+      type: string
+      enum:
+        - info
+        - warning
+        - blocking
+        - critical
+    PermissionHealthCheck:
+      type: object
+      required:
+        - capability
+        - state
+        - scope
+        - module_id
+        - blocking
+        - message
+        - fix_hint
+      properties:
+        capability:
+          type: string
+        state:
+          $ref: '#/components/schemas/PermissionHealthState'
+        scope:
+          type: string
+        module_id:
+          type: string
+        blocking:
+          type: boolean
+        message:
+          type: string
+        fix_hint:
+          type: string
+    ModuleHealthEntry:
+      type: object
+      required:
+        - module_id
+        - guild_id
+        - state
+        - severity
+        - summary
+        - details
+        - checks
+        - checked_at
+      properties:
+        module_id:
+          type: string
+        guild_id:
+          type: string
+        state:
+          $ref: '#/components/schemas/PermissionHealthState'
+        severity:
+          $ref: '#/components/schemas/HealthSeverity'
+        summary:
+          type: string
+        details:
+          type: string
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionHealthCheck'
+        checked_at:
+          type: string
+    HealthResponse:
+      type: object
+      required:
+        - placeholder
+        - placeholder_reason
+        - guild_id
+        - status
+        - checks
+        - module_health
+        - checked_at
+      properties:
+        placeholder:
+          type: boolean
+        placeholder_reason:
+          type: string
+        guild_id:
+          type: string
+        status:
+          type: string
+        checks:
+          type: array
+          items:
+            type: string
+        module_health:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleHealthEntry'
+        checked_at:
+          type: string
     ModuleConfigInput:
       type: object
       properties:
