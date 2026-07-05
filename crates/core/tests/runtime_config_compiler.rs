@@ -12,7 +12,7 @@ fn compile_orders_modules_deterministically() {
         guild_modules: vec![
             GuildModuleInput {
                 guild_id: "guild-1".to_string(),
-                module_id: "tickets".to_string(),
+                module_id: "tickets-and-transcripts".to_string(),
                 state: ModuleDeploymentState::Live,
             },
             GuildModuleInput {
@@ -22,18 +22,18 @@ fn compile_orders_modules_deterministically() {
             },
             GuildModuleInput {
                 guild_id: "guild-1".to_string(),
-                module_id: "messages".to_string(),
+                module_id: "thread-management".to_string(),
                 state: ModuleDeploymentState::Live,
             },
         ],
         module_settings: vec![
             ModuleSettingInput {
-                module_id: "tickets".to_string(),
+                module_id: "tickets-and-transcripts".to_string(),
                 feature_key: "route:INTERACTION_CREATE".to_string(),
                 feature_value: "true".to_string(),
             },
             ModuleSettingInput {
-                module_id: "messages".to_string(),
+                module_id: "thread-management".to_string(),
                 feature_key: "route:MESSAGE_CREATE".to_string(),
                 feature_value: "true".to_string(),
             },
@@ -44,7 +44,10 @@ fn compile_orders_modules_deterministically() {
     let compiled = compiler.compile(input).expect("compile to succeed");
     assert_eq!(
         compiled.enabled_modules,
-        vec!["messages".to_string(), "tickets".to_string()]
+        vec![
+            "thread-management".to_string(),
+            "tickets-and-transcripts".to_string()
+        ]
     );
     assert_eq!(compiled.disabled_modules, vec!["events".to_string()]);
 }
@@ -104,28 +107,28 @@ fn compile_produces_sorted_event_routes() {
         guild_modules: vec![
             GuildModuleInput {
                 guild_id: "guild-1".to_string(),
-                module_id: "b".to_string(),
+                module_id: "server-management-and-automation".to_string(),
                 state: ModuleDeploymentState::Live,
             },
             GuildModuleInput {
                 guild_id: "guild-1".to_string(),
-                module_id: "a".to_string(),
+                module_id: "counting-trivia-and-mini-games".to_string(),
                 state: ModuleDeploymentState::Live,
             },
         ],
         module_settings: vec![
             ModuleSettingInput {
-                module_id: "b".to_string(),
+                module_id: "server-management-and-automation".to_string(),
                 feature_key: "route:Z_EVENT".to_string(),
                 feature_value: "true".to_string(),
             },
             ModuleSettingInput {
-                module_id: "b".to_string(),
+                module_id: "server-management-and-automation".to_string(),
                 feature_key: "route:A_EVENT".to_string(),
                 feature_value: "true".to_string(),
             },
             ModuleSettingInput {
-                module_id: "a".to_string(),
+                module_id: "counting-trivia-and-mini-games".to_string(),
                 feature_key: "route:B_EVENT".to_string(),
                 feature_value: "true".to_string(),
             },
@@ -141,7 +144,7 @@ fn compile_produces_sorted_event_routes() {
             .get("A_EVENT")
             .cloned()
             .unwrap_or_default(),
-        vec!["b"]
+        vec!["server-management-and-automation"]
     );
     assert_eq!(
         event_routes
@@ -149,7 +152,7 @@ fn compile_produces_sorted_event_routes() {
             .get("B_EVENT")
             .cloned()
             .unwrap_or_default(),
-        vec!["a"]
+        vec!["counting-trivia-and-mini-games"]
     );
     assert_eq!(
         event_routes
@@ -157,6 +160,6 @@ fn compile_produces_sorted_event_routes() {
             .get("Z_EVENT")
             .cloned()
             .unwrap_or_default(),
-        vec!["b"]
+        vec!["server-management-and-automation"]
     );
 }
