@@ -114,6 +114,33 @@ pub struct ModuleSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleCatalogItem {
+    pub module_id: String,
+    pub name: String,
+    pub summary: String,
+    pub category: String,
+    pub launch_status: String,
+    pub pricing_class: String,
+    pub required_permissions: Vec<String>,
+    pub required_intents: Vec<String>,
+    pub optional_intents: Vec<String>,
+    pub webhooks_requested: bool,
+    pub aliases_supported: bool,
+    pub docs_slug: String,
+    pub events_consumed: Vec<String>,
+    pub commands_registered: Vec<String>,
+    pub settings_schema_version: u32,
+    pub retention_policy: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleCatalogResponse {
+    pub placeholder: bool,
+    pub placeholder_reason: String,
+    pub modules: Vec<ModuleCatalogItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModulesResponse {
     pub placeholder: bool,
     pub placeholder_reason: String,
