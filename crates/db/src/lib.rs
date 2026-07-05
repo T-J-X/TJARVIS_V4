@@ -2,6 +2,7 @@ pub const PACKAGE_NAME: &str = "db";
 
 pub mod config;
 pub mod connection;
+pub mod entitlement_read_repository;
 pub mod guild_read_repository;
 pub mod migrations;
 pub mod module_read_repository;
@@ -11,6 +12,7 @@ pub mod runtime_config;
 
 pub use config::{DbConfig, DbConfigError};
 pub use connection::{connect, wait_connection, DbConnection, DbConnectionError};
+pub use entitlement_read_repository::PostgresEntitlementReadRepository;
 pub use guild_read_repository::PostgresGuildReadRepository;
 pub use migrations::migration_file_names;
 pub use migrations::MIGRATIONS;
