@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ServerSelector } from "@/app/components/server-selector";
 import { MobileBottomNav } from "@/app/components/mobile-bottom-nav";
+import { FounderAccessChip } from "@/app/components/founder-access-chip";
 import { guildLinkItems, guilds } from "@/app/lib/dashboard-data";
 
 interface AppShellProps {
@@ -12,6 +13,9 @@ interface AppShellProps {
 
 export function AppShell({ activeGuildId, children, title = "Dashboard" }: AppShellProps): JSX.Element {
   const guild = guilds.find((item) => item.id === activeGuildId) ?? guilds[0];
+  const founderChip = guild.founderAccess?.isFounder && guild.founderAccess.isActive
+    ? guild.founderAccess.label
+    : "";
 
   return (
     <div className="app-shell">
@@ -22,6 +26,7 @@ export function AppShell({ activeGuildId, children, title = "Dashboard" }: AppSh
             <h1 className="text-lg font-semibold">{title}</h1>
             <p className="text-xs text-slate-300">Static scaffold · no runtime API calls</p>
           </div>
+          {founderChip ? <FounderAccessChip label={founderChip} /> : null}
         </div>
       </header>
 

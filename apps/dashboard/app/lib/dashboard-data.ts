@@ -1,5 +1,6 @@
 export type AccessTier = "founder" | "lifetime" | "pro" | "trial";
 type ModuleState = "ready" | "needs_setup" | "disabled";
+type FounderState = "none" | "lifetime" | "trial";
 
 type HealthSeverity = "info" | "warning" | "critical";
 type SeverityClass = "info" | "warning" | "critical";
@@ -7,12 +8,38 @@ type HealthState = "ready" | "needs_setup" | "missing_permission" | "broken_refe
 
 type LogLevel = "info" | "warning" | "error";
 
+export interface FounderAccessSummary {
+  isFounder: boolean;
+  label: string;
+  state: FounderState;
+  isActive: boolean;
+}
+
+export interface FounderUser {
+  guildId: string;
+  userId: string;
+  username: string;
+  discordUserId: string;
+  grantedAt: string;
+}
+
+export interface FounderGrant {
+  guildId: string;
+  moduleId: string;
+  entitlementType: string;
+  grantedBy: string;
+  source: string;
+  state: "active" | "pending" | "revoked";
+  note: string;
+}
+
 export interface GuildSummary {
   id: string;
   name: string;
   icon: string;
   selected: boolean;
   accessTier: AccessTier;
+  founderAccess: FounderAccessSummary;
   healthSummary: string;
   onlineMembers: number;
   syncedChannels: number;
@@ -94,6 +121,12 @@ export const guilds: GuildSummary[] = [
     icon: "AO",
     selected: true,
     accessTier: "founder",
+    founderAccess: {
+      isFounder: true,
+      label: "◆ Founder · Lifetime",
+      state: "lifetime",
+      isActive: true,
+    },
     healthSummary: "Ready · 3/4 checks passed",
     onlineMembers: 420,
     syncedChannels: 16,
@@ -104,6 +137,12 @@ export const guilds: GuildSummary[] = [
     icon: "CH",
     selected: false,
     accessTier: "pro",
+    founderAccess: {
+      isFounder: false,
+      label: "",
+      state: "none",
+      isActive: false,
+    },
     healthSummary: "Ready · 2/4 checks passed",
     onlineMembers: 130,
     syncedChannels: 9,
@@ -252,6 +291,59 @@ export const serverObjectsSeed = {
     { id: "wa-2", name: "translations-forward" },
   ] as PlaceholderObject[],
 };
+
+export const founderUsersSeed: FounderUser[] = [
+  {
+    guildId: "guild-1111",
+    userId: "u-found-1",
+    username: "System Founder",
+    discordUserId: "111111111111111111",
+    grantedAt: "2026-06-01T10:00:00Z",
+  },
+  {
+    guildId: "guild-1111",
+    userId: "u-found-2",
+    username: "Co-Owner",
+    discordUserId: "222222222222222222",
+    grantedAt: "2026-06-02T13:15:00Z",
+  },
+];
+
+export const founderGrantSeed: FounderGrant[] = [
+  {
+    guildId: "guild-1111",
+    moduleId: "events",
+    entitlementType: "founder_lifetime",
+    grantedBy: "System Founder",
+    source: "platform",
+    state: "active",
+    note: "Initial bootstrap founder entitlement for Events.",
+  },
+  {
+    guildId: "guild-1111",
+    moduleId: "translations",
+    entitlementType: "founder_grant",
+    grantedBy: "System Founder",
+    source: "support",
+    state: "active",
+    note: "Manual placeholder grant for translations.",
+  },
+];
+
+export const getGuildFounderAccess = (guildId: string): FounderAccessSummary => {
+  return guilds.find((item) => item.id === guildId)?.founderAccess ?? {
+    isFounder: false,
+    label: "",
+    state: "none",
+    isActive: false,
+  };
+};
+
+export const getGuildFounderUsers = (guildId: string): FounderUser[] =>
+  founderUsersSeed.filter((item) => item.guildId === guildId);
+
+export const getGuildFounderGrants = (guildId: string): FounderGrant[] =>
+  founderGrantSeed.filter((item) => item.guildId === guildId);
 
 export const getGuildContext = (guildId: string): DashboardContext => {
   const guild = guilds.find((item) => item.id === guildId) ?? guilds[0];

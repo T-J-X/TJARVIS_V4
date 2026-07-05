@@ -24,6 +24,31 @@ pub struct EntitlementRow {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FounderEntitlementRow {
+    pub guild_id: String,
+    pub user_id: String,
+    pub entitlement_type: String,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FounderAccountRow {
+    pub guild_id: String,
+    pub user_id: String,
+    pub discord_user_id: String,
+    pub username: String,
+    pub is_primary_owner: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuildFounderAccessRow {
+    pub guild_id: String,
+    pub is_founder: bool,
+    pub access_level: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimeConfigVersionRow {
     pub runtime_config_id: String,
     pub guild_id: String,
@@ -105,4 +130,21 @@ pub trait RuntimeConfigPublishRepository {
     fn publish_invalidation_marker(&self) {
         // Intentionally interface-only for now.
     }
+}
+
+pub trait FounderAccessRepository {
+    fn load_founder_accounts(
+        &self,
+        guild_id: &str,
+    ) -> Result<Vec<FounderAccountRow>, RuntimeConfigInputError>;
+
+    fn load_guild_founder_access(
+        &self,
+        guild_id: &str,
+    ) -> Result<GuildFounderAccessRow, RuntimeConfigInputError>;
+
+    fn load_guild_founder_entitlements(
+        &self,
+        guild_id: &str,
+    ) -> Result<Vec<FounderEntitlementRow>, RuntimeConfigInputError>;
 }
