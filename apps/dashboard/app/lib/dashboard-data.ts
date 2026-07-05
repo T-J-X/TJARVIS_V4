@@ -130,6 +130,14 @@ export type SetupStepId =
 
 export type SetupStepState = "not_started" | "in_progress" | "blocked" | "ready" | "complete";
 
+export type SetupBotInstallState =
+  | "not_started"
+  | "ready_to_authorize"
+  | "authorized"
+  | "sync_required"
+  | "ready"
+  | "blocked";
+
 export interface SetupStep {
   id: SetupStepId;
   title: string;
@@ -149,10 +157,44 @@ export interface SetupAuthorityGate {
   blockingReason: string | null;
 }
 
+export interface SetupBotInstallScopes {
+  requiredScopes: string[];
+  optionalScopes: string[];
+  missingScopes: string[];
+  prompt: string;
+}
+
+export interface SetupBotPermissionContract {
+  permissionKey: string;
+  source: string;
+  scope: string;
+  required: boolean;
+  reason: string;
+}
+
+export interface SetupBotInvitePlaceholder {
+  url: string;
+  available: boolean;
+  placeholder: boolean;
+  placeholderReason: string;
+}
+
 export interface SetupBotInstallStatus {
-  state: SetupStepState;
+  state: SetupBotInstallState;
   installed: boolean;
   inviteLinkAvailable: boolean;
+  message: string;
+  scopes: SetupBotInstallScopes;
+  permissionContracts: SetupBotPermissionContract[];
+  invitePlaceholder: SetupBotInvitePlaceholder;
+}
+
+export interface SetupDiscordSyncReadiness {
+  state: SetupStepState;
+  requiredTargets: string[];
+  completedTargets: string[];
+  blockedTargets: string[];
+  readyForPublish: boolean;
   message: string;
 }
 
@@ -162,6 +204,7 @@ export interface SetupDiscordSyncStatus {
   rolesSynced: boolean;
   lastSyncedAt: string | null;
   message: string;
+  readiness: SetupDiscordSyncReadiness;
 }
 
 export interface SetupPermissionSnapshot {
@@ -1330,10 +1373,31 @@ const setupStateSeed: Record<string, GuildSetupState> = {
       blockingReason: null,
     },
     botInstall: {
-      state: "in_progress",
+      state: "ready_to_authorize",
       installed: false,
       inviteLinkAvailable: false,
       message: "Bot invite flow is intentionally static and non-interactive.",
+      scopes: {
+        requiredScopes: ["bot", "applications.commands"],
+        optionalScopes: ["applications.commands.permissions.update"],
+        missingScopes: ["bot"],
+        prompt: "Authorize the placeholder bot using static contract scopes.",
+      },
+      permissionContracts: [
+        {
+          permissionKey: "discord.oauth.bot",
+          source: "contract",
+          scope: "global",
+          required: true,
+          reason: "Bot setup/install contract requires explicit placeholder authorization.",
+        },
+      ],
+      invitePlaceholder: {
+        url: "https://discord.com/oauth2/authorize?client_id=placeholder.client.id&scope=bot%20applications.commands",
+        available: false,
+        placeholder: true,
+        placeholderReason: "Not implemented in install contract scaffold.",
+      },
     },
     discordSync: {
       state: "in_progress",
@@ -1341,6 +1405,14 @@ const setupStateSeed: Record<string, GuildSetupState> = {
       rolesSynced: false,
       lastSyncedAt: "2026-07-05T00:00:00Z",
       message: "Object sync status is derived from static placeholders.",
+      readiness: {
+        state: "in_progress",
+        requiredTargets: ["guild_channels", "guild_roles", "guild_commands", "guild_webhooks"],
+        completedTargets: ["guild_channels"],
+        blockedTargets: ["guild_roles", "guild_commands", "guild_webhooks"],
+        readyForPublish: false,
+        message: "Discord sync readiness is static and non-destructive.",
+      },
     },
     permissionSnapshot: {
       state: "ready",
@@ -1580,6 +1652,19 @@ export const getGuildSetupState = (guildId: string): GuildSetupState => {
         installed: false,
         inviteLinkAvailable: false,
         message: "No setup seed found for this guild.",
+        scopes: {
+          requiredScopes: [],
+          optionalScopes: [],
+          missingScopes: [],
+          prompt: "No setup seed install scope details are available.",
+        },
+        permissionContracts: [],
+        invitePlaceholder: {
+          url: "https://discord.com/oauth2/authorize?client_id=placeholder&scope=bot%20applications.commands",
+          available: false,
+          placeholder: true,
+          placeholderReason: "No setup seed found for this guild.",
+        },
       },
       discordSync: {
         state: "not_started",
@@ -1587,6 +1672,14 @@ export const getGuildSetupState = (guildId: string): GuildSetupState => {
         rolesSynced: false,
         lastSyncedAt: null,
         message: "No setup seed found for this guild.",
+        readiness: {
+          state: "not_started",
+          requiredTargets: [],
+          completedTargets: [],
+          blockedTargets: ["guild_seed_missing"],
+          readyForPublish: false,
+          message: "No setup seed found for this guild.",
+        },
       },
       permissionSnapshot: {
         state: "not_started",

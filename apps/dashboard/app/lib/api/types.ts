@@ -189,6 +189,14 @@ export type SetupStepId =
 
 export type SetupStepState = "not_started" | "in_progress" | "blocked" | "ready" | "complete";
 
+export type SetupBotInstallState =
+  | "not_started"
+  | "ready_to_authorize"
+  | "authorized"
+  | "sync_required"
+  | "ready"
+  | "blocked";
+
 export interface SetupStep {
   id: SetupStepId;
   title: string;
@@ -208,10 +216,44 @@ export interface SetupAuthorityGate {
   blocking_reason: string | null;
 }
 
+export interface SetupBotInstallScopes {
+  required_scopes: string[];
+  optional_scopes: string[];
+  missing_scopes: string[];
+  prompt: string;
+}
+
+export interface SetupBotPermissionContract {
+  permission_key: string;
+  source: string;
+  scope: string;
+  required: boolean;
+  reason: string;
+}
+
+export interface SetupBotInvitePlaceholder {
+  url: string;
+  available: boolean;
+  placeholder: boolean;
+  placeholder_reason: string;
+}
+
 export interface SetupBotInstallStatus {
-  state: SetupStepState;
+  state: SetupBotInstallState;
   installed: boolean;
   invite_link_available: boolean;
+  message: string;
+  scopes: SetupBotInstallScopes;
+  permission_contracts: SetupBotPermissionContract[];
+  invite_placeholder: SetupBotInvitePlaceholder;
+}
+
+export interface SetupDiscordSyncReadiness {
+  state: SetupStepState;
+  required_targets: string[];
+  completed_targets: string[];
+  blocked_targets: string[];
+  ready_for_publish: boolean;
   message: string;
 }
 
@@ -221,6 +263,7 @@ export interface SetupDiscordSyncStatus {
   roles_synced: boolean;
   last_synced_at: string | null;
   message: string;
+  readiness: SetupDiscordSyncReadiness;
 }
 
 export interface SetupPermissionSnapshot {

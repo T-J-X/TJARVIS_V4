@@ -7,9 +7,10 @@ use crate::contracts::{
     ApiError, ApiResult, AuditLogResponse, GuildResponse, HealthResponse, HealthSeverity,
     ModuleActionResponse, ModuleHealthEntry, ModulesResponse, PermissionDecision,
     PermissionDecisionReason, PermissionHealthCheck, PermissionHealthState, SetupAuthorityGate,
-    SetupBotInstallStatus, SetupCompletion, SetupDiscordSyncStatus, SetupPermissionSnapshot,
-    SetupPublishReadiness, SetupResponse, SetupStarterModules, SetupStep, SetupStepId,
-    SetupStepState, SyncResult, SyncStateResponse,
+    SetupBotInstallScopes, SetupBotInstallState, SetupBotInstallStatus, SetupBotInvitePlaceholder,
+    SetupBotPermissionContract, SetupCompletion, SetupDiscordSyncReadiness, SetupDiscordSyncStatus,
+    SetupPermissionSnapshot, SetupPublishReadiness, SetupResponse, SetupStarterModules, SetupStep,
+    SetupStepId, SetupStepState, SyncResult, SyncStateResponse,
 };
 
 fn not_implemented(message: &'static str) -> ApiError {
@@ -147,10 +148,30 @@ pub async fn get_setup(
             blocking_reason: None,
         },
         bot_install: SetupBotInstallStatus {
-            state: SetupStepState::InProgress,
+            state: SetupBotInstallState::ReadyToAuthorize,
             installed: false,
             invite_link_available: false,
             message: "Bot install flow is intentionally placeholder-only.".to_string(),
+            scopes: SetupBotInstallScopes {
+                required_scopes: vec!["bot".to_string(), "applications.commands".to_string()],
+                optional_scopes: vec!["applications.commands.permissions.update".to_string()],
+                missing_scopes: vec!["bot".to_string()],
+                prompt: "Authorize the placeholder app using static scopes.".to_string(),
+            },
+            permission_contracts: vec![SetupBotPermissionContract {
+                permission_key: "discord.oauth.bot".to_string(),
+                source: "contract".to_string(),
+                scope: "global".to_string(),
+                required: true,
+                reason: "Bot install and scope contract is represented by static placeholders."
+                    .to_string(),
+            }],
+            invite_placeholder: SetupBotInvitePlaceholder {
+                url: "https://discord.com/oauth2/authorize?client_id=placeholder&scope=bot%20applications.commands".to_string(),
+                available: false,
+                placeholder: true,
+                placeholder_reason: crate::contracts::PLACEHOLDER_REASON.to_string(),
+            },
         },
         discord_sync: SetupDiscordSyncStatus {
             state: SetupStepState::InProgress,
@@ -158,6 +179,18 @@ pub async fn get_setup(
             roles_synced: false,
             last_synced_at: Some("2026-07-05T00:00:00Z".to_string()),
             message: "Object sync state is represented from static placeholders.".to_string(),
+            readiness: SetupDiscordSyncReadiness {
+                state: SetupStepState::Blocked,
+                required_targets: vec![
+                    "guild_object_catalog".to_string(),
+                    "guild_webhooks".to_string(),
+                    "guild_commands".to_string(),
+                ],
+                completed_targets: vec!["guild_channels".to_string()],
+                blocked_targets: vec!["guild_webhooks".to_string(), "guild_commands".to_string()],
+                ready_for_publish: false,
+                message: "Discord object sync readiness remains placeholder-only.".to_string(),
+            },
         },
         permission_snapshot: SetupPermissionSnapshot {
             state: SetupStepState::Blocked,

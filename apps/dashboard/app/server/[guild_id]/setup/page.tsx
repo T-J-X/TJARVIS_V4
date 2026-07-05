@@ -25,6 +25,38 @@ const setupStateToBadge = (state: GuildSetupState["publishReadiness"]["state"]):
   }
 };
 
+const installStateToBadge = (state: GuildSetupState["botInstall"]["state"]): string => {
+  switch (state) {
+    case "not_started":
+      return "Not started";
+    case "ready_to_authorize":
+      return "Ready to authorize";
+    case "authorized":
+      return "Authorized";
+    case "sync_required":
+      return "Sync required";
+    case "ready":
+      return "Ready";
+    case "blocked":
+      return "Blocked";
+  }
+};
+
+const discordSyncStateToBadge = (state: GuildSetupState["discordSync"]["readiness"]["state"]): string => {
+  switch (state) {
+    case "complete":
+      return "Ready";
+    case "blocked":
+      return "Blocked";
+    case "in_progress":
+      return "In progress";
+    case "not_started":
+      return "Not started";
+    case "ready":
+      return "Ready";
+  }
+};
+
 export default function GuildSetupPage({ params }: { params: { guild_id: string } }): JSX.Element {
   const context = getGuildContext(params.guild_id);
   const setupState = getGuildSetupState(params.guild_id);
@@ -52,6 +84,42 @@ export default function GuildSetupPage({ params }: { params: { guild_id: string 
             </li>
           ))}
         </ul>
+      </section>
+      <section className="app-card">
+        <h2 className="section-title">Bot install placeholder</h2>
+        <p className="section-subtitle mt-2">
+          {installStateToBadge(setupState.botInstall.state)} · {setupState.botInstall.message}
+        </p>
+        <p className="mt-2 text-xs text-slate-300">
+          Invite link available: {setupState.botInstall.inviteLinkAvailable ? "Yes" : "No"}
+        </p>
+        <p className="mt-1 text-xs text-slate-300">
+          Invite placeholder: {setupState.botInstall.invitePlaceholder.url}
+        </p>
+        <p className="mt-2 text-xs text-slate-300">
+          Required scopes: {setupState.botInstall.scopes.requiredScopes.join(", ")}
+        </p>
+        <p className="mt-1 text-xs text-slate-300">
+          Optional scopes: {setupState.botInstall.scopes.optionalScopes.join(", ") || "none"}
+        </p>
+        <p className="mt-1 text-xs text-slate-300">Missing scopes: {setupState.botInstall.scopes.missingScopes.join(", ") || "none"}</p>
+        <p className="mt-2 text-xs text-slate-300">Prompt: {setupState.botInstall.scopes.prompt}</p>
+      </section>
+      <section className="app-card">
+        <h2 className="section-title">Discord sync readiness</h2>
+        <p className="section-subtitle mt-2">
+          {discordSyncStateToBadge(setupState.discordSync.readiness.state)} · {setupState.discordSync.readiness.message}
+        </p>
+        <p className="mt-2 text-xs text-slate-300">
+          Required targets: {setupState.discordSync.readiness.requiredTargets.join(", ")}
+        </p>
+        <p className="mt-1 text-xs text-slate-300">
+          Completed targets: {setupState.discordSync.readiness.completedTargets.join(", ") || "none"}
+        </p>
+        <p className="mt-1 text-xs text-slate-300">
+          Blocked targets: {setupState.discordSync.readiness.blockedTargets.join(", ") || "none"}
+        </p>
+        <p className="mt-2 text-xs text-slate-300">Publish ready: {setupState.discordSync.readiness.readyForPublish ? "Yes" : "No"}</p>
       </section>
       <section className="app-card">
         <h2 className="section-title">Setup Checklist</h2>
