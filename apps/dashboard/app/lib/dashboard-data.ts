@@ -1624,7 +1624,7 @@ export const guildLinkItems = [
   { key: "setup", label: "Setup", path: "setup" },
   { key: "modules", label: "Modules", path: "modules" },
   { key: "access", label: "Access", path: "access" },
-  { key: "logs", label: "Logs", path: "logs" },
+  // Add Logs when an authorized audit-history route is implemented.
   { key: "analytics", label: "Analytics", path: "analytics" },
 ] as const;
 
