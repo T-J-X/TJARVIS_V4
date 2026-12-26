@@ -1,6 +1,6 @@
 use tjarvis_core::{
-    GuildModuleInput, ModuleDeploymentState, ModuleSettingInput, RawCompilerInput,
-    RuntimeConfigCompiler, RuntimeConfigError,
+    is_valid_runtime_guild_id, GuildModuleInput, ModuleDeploymentState, ModuleSettingInput,
+    RawCompilerInput, RuntimeConfigCompiler, RuntimeConfigError,
 };
 use tjarvis_db::runtime_config::{
     PublishPlan, PublishResult, RuntimeConfigInputError, RuntimeConfigInputRepository,
@@ -64,7 +64,7 @@ where
     }
 
     pub fn plan(&self, guild_id: &str) -> Result<PublishPlan, RuntimeConfigWorkerError> {
-        if guild_id.trim().is_empty() {
+        if !is_valid_runtime_guild_id(guild_id) {
             return Err(RuntimeConfigInputError::MissingGuildId.into());
         }
         let inputs = self.input_repo.load_inputs(guild_id)?;
@@ -115,8 +115,20 @@ where
         let plan = self.plan(guild_id)?;
         let result = self.publish_repo.publish(&plan)?;
 
-        // TODO: emit cache invalidation event once Redis integration is approved.
-        self.publish_repo.publish_invalidation_marker();
+        // Configuration IDs and version numbers alone do not identify a guild.
+        if result.guild_id != plan.guild_id
+            || result.runtime_config_id != plan.runtime_config_id
+            || result.version != plan.version
+        {
+            return Err(RuntimeConfigPublishError::Internal(
+                "inconsistent runtime publication result".into(),
+            )
+            .into());
+        }
+
+        if result.published {
+            self.publish_repo.publish_invalidation_marker();
+        }
         Ok(result)
     }
 }
@@ -124,7 +136,7 @@ where
 fn to_raw_input(
     inputs: tjarvis_db::runtime_config::RuntimeConfigInputs,
 ) -> Result<RawCompilerInput, RuntimeConfigWorkerError> {
-    if inputs.guild_id.trim().is_empty() {
+    if !is_valid_runtime_guild_id(&inputs.guild_id) {
         return Err(RuntimeConfigWorkerError::Input(
             RuntimeConfigInputError::MissingGuildId,
         ));
