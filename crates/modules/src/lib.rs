@@ -735,3 +735,9 @@ pub fn module_definition(module_id: &str) -> Option<&'static ModuleDefinition> {
         .iter()
         .find(|module| module.module_id == module_id)
 }
+
+/// A registered launch target is necessary for runtime access. Pricing and
+/// grants are separate checks and cannot promote an unknown or roadmap ID.
+pub fn is_launch_module(module_id: &str) -> bool {
+    module_definition(module_id).is_some_and(|module| module.launch_status == LaunchStatus::Launch)
+}

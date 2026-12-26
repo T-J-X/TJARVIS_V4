@@ -40,23 +40,28 @@ pub enum NormalizedGatewayEventType {
 
 impl NormalizedGatewayEventType {
     pub fn from_raw(event_type: Option<&str>) -> Self {
-        match event_type {
-            Some("READY") => Self::Ready,
-            Some("GUILD_CREATE") => Self::GuildCreate,
-            Some("GUILD_UPDATE") => Self::GuildUpdate,
-            Some("GUILD_DELETE") => Self::GuildDelete,
-            Some("GUILD_ROLE_CREATE") => Self::GuildRoleCreate,
-            Some("GUILD_ROLE_UPDATE") => Self::GuildRoleUpdate,
-            Some("GUILD_ROLE_DELETE") => Self::GuildRoleDelete,
-            Some("CHANNEL_CREATE") => Self::ChannelCreate,
-            Some("CHANNEL_UPDATE") => Self::ChannelUpdate,
-            Some("CHANNEL_DELETE") => Self::ChannelDelete,
-            Some("GUILD_SCHEDULED_EVENT_CREATE") => Self::ScheduledEventCreate,
-            Some("GUILD_SCHEDULED_EVENT_UPDATE") => Self::ScheduledEventUpdate,
-            Some("WEBHOOKS_UPDATE") => Self::WebhooksUpdate,
-            Some(other) => Self::Unknown(other.to_string()),
-            None => Self::Unknown("none".to_string()),
-        }
+        let name = event_type.unwrap_or("none");
+        Self::known(name).unwrap_or_else(|| Self::Unknown(name.to_owned()))
+    }
+
+    // Keep the public Unknown variant from shadowing a recognized dispatch kind.
+    pub(super) fn known(name: &str) -> Option<Self> {
+        Some(match name {
+            "READY" => Self::Ready,
+            "GUILD_CREATE" => Self::GuildCreate,
+            "GUILD_UPDATE" => Self::GuildUpdate,
+            "GUILD_DELETE" => Self::GuildDelete,
+            "GUILD_ROLE_CREATE" => Self::GuildRoleCreate,
+            "GUILD_ROLE_UPDATE" => Self::GuildRoleUpdate,
+            "GUILD_ROLE_DELETE" => Self::GuildRoleDelete,
+            "CHANNEL_CREATE" => Self::ChannelCreate,
+            "CHANNEL_UPDATE" => Self::ChannelUpdate,
+            "CHANNEL_DELETE" => Self::ChannelDelete,
+            "GUILD_SCHEDULED_EVENT_CREATE" => Self::ScheduledEventCreate,
+            "GUILD_SCHEDULED_EVENT_UPDATE" => Self::ScheduledEventUpdate,
+            "WEBHOOKS_UPDATE" => Self::WebhooksUpdate,
+            _ => return None,
+        })
     }
 
     pub fn as_str(&self) -> &str {

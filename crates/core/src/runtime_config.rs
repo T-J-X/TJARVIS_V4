@@ -1,6 +1,23 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use tjarvis_modules::is_launch_module;
+
+fn valid_key(key: &str) -> bool {
+    !key.is_empty() && key.trim() == key && !key.chars().any(char::is_control)
+}
+
+/// Check opaque guild keys before storage lookup and again on direct compilation.
+/// Do not trim a malformed identifier into a different tenant's key.
+pub fn is_valid_runtime_guild_id(guild_id: &str) -> bool {
+    valid_key(guild_id)
+}
+
+#[derive(Default)]
+struct IndexedSettings<'a> {
+    values: BTreeMap<&'a str, bool>,
+    invalid: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EntitlementState {
@@ -60,7 +77,7 @@ pub enum FounderAccessLevel {
 
 impl FounderAccessLevel {
     pub fn is_active(&self) -> bool {
-        !matches!(self, Self::None)
+        matches!(self, Self::Lifetime | Self::Trial)
     }
 }
 
@@ -72,11 +89,12 @@ pub struct GuildFounderAccess {
 
 impl GuildFounderAccess {
     pub fn is_lifetime_founder(&self) -> bool {
-        matches!(self.level, FounderAccessLevel::Lifetime)
+        is_valid_runtime_guild_id(&self.guild_id)
+            && matches!(self.level, FounderAccessLevel::Lifetime)
     }
 
     pub fn display_label(&self) -> Option<&'static str> {
-        if matches!(self.level, FounderAccessLevel::Lifetime) {
+        if self.is_lifetime_founder() {
             Some("◆ Founder · Lifetime")
         } else {
             None
@@ -168,7 +186,7 @@ impl RuntimeConfigCompiler {
         &self,
         input: RawCompilerInput,
     ) -> Result<CompiledRuntimeConfig, RuntimeConfigError> {
-        if input.guild_id.trim().is_empty() {
+        if !is_valid_runtime_guild_id(&input.guild_id) {
             return Err(RuntimeConfigError::MissingGuildId);
         }
         if input.version == 0 {
@@ -202,21 +220,16 @@ impl RuntimeConfigCompiler {
                 return Err(RuntimeConfigError::DuplicateModule(module.module_id));
             }
 
-            let settings = module_settings_by_module
-                .get(&module.module_id)
-                .cloned()
-                .unwrap_or_default();
-
-            let module_entitlement_active = entitlement_states
-                .get(&module.module_id)
-                .copied()
-                .unwrap_or(true);
-            let locked_by_entitlement = !module_entitlement_active;
-
-            let mut enabled = module.state.is_active_for_dispatch() && !locked_by_entitlement;
-            if !module.state.is_active_for_dispatch() {
+            let id = module.module_id.as_str();
+            // Never infer a grant from a module's presence or pricing.
+            let locked_by_entitlement = entitlement_states.get(id) != Some(&true);
+            let settings = module_settings_by_module.get(id);
+            let deployable = module.state.is_active_for_dispatch()
+                && is_launch_module(id)
+                && !settings.is_some_and(|settings| settings.invalid);
+            let enabled = deployable && !locked_by_entitlement;
+            if !deployable {
                 disabled_modules.push(module.module_id.clone());
-                enabled = false;
             }
             if locked_by_entitlement {
                 entitlement_locked_modules.push(module.module_id.clone());
@@ -225,31 +238,24 @@ impl RuntimeConfigCompiler {
             let mut module_feature_flags = BTreeMap::new();
             let mut module_routes = Vec::new();
 
-            for setting in settings {
-                let parsed = setting.feature_value.parse::<bool>().unwrap_or(false);
-                let feature_key = format!("{}.{}", module.module_id, setting.feature_key);
-                module_feature_flags.insert(feature_key.clone(), parsed);
-                feature_flags.insert(feature_key, parsed);
-
-                if let Some(route_name) = setting.feature_key.strip_prefix("route:") {
-                    if parsed {
-                        module_routes.push(route_name.to_string());
-                    }
-                }
-            }
-
-            module_routes.sort_unstable();
-            module_routes.dedup();
-
-            for route_name in &module_routes {
-                let entry = event_routes.entry(route_name.clone()).or_default();
-                if enabled {
-                    entry.push(module.module_id.clone());
-                }
-            }
-
+            // Ineligible modules retain diagnostic state only. No consumer
+            // should see actionable flags or subscriptions on a locked entry.
             if enabled {
                 enabled_modules.push(module.module_id.clone());
+                if let Some(settings) = settings {
+                    for (&key, &on) in &settings.values {
+                        let feature_key = format!("{id}.{key}");
+                        module_feature_flags.insert(feature_key.clone(), on);
+                        feature_flags.insert(feature_key, on);
+                        if let Some(route) = key.strip_prefix("route:").filter(|_| on) {
+                            module_routes.push(route.to_owned());
+                            event_routes
+                                .entry(route.to_owned())
+                                .or_default()
+                                .push(id.to_owned());
+                        }
+                    }
+                }
             }
 
             compiled_modules.push(CompiledModuleEntry {
@@ -292,27 +298,48 @@ impl RuntimeConfigCompiler {
 
     fn index_module_settings(
         settings: &[ModuleSettingInput],
-    ) -> BTreeMap<String, Vec<ModuleSettingInput>> {
-        let mut output: BTreeMap<String, Vec<ModuleSettingInput>> = BTreeMap::new();
+    ) -> BTreeMap<&str, IndexedSettings<'_>> {
+        let mut output: BTreeMap<&str, IndexedSettings<'_>> = BTreeMap::new();
         for setting in settings {
-            output
-                .entry(setting.module_id.clone())
-                .or_default()
-                .push(setting.clone());
+            let key = setting.feature_key.as_str();
+            let module = output.entry(&setting.module_id).or_default();
+            let route = key.strip_prefix("route:");
+            if route.is_some_and(|name| !valid_key(name)) {
+                continue;
+            }
+            if !valid_key(key) {
+                module.invalid = true;
+                continue;
+            }
+            // Only route subscriptions have known positive polarity. A
+            // malformed flag could be a kill switch, so never coerce it off.
+            let on = match setting.feature_value.parse::<bool>() {
+                Ok(value) => value,
+                Err(_) if route.is_some() => false,
+                Err(_) => {
+                    module.invalid = true;
+                    continue;
+                }
+            };
+            if let Some(previous) = module.values.insert(key, on) {
+                module.invalid |= previous != on;
+            }
         }
-
-        for module_settings in output.values_mut() {
-            module_settings.sort_by(|left, right| left.feature_key.cmp(&right.feature_key));
-        }
-
         output
     }
 
-    fn index_entitlements(entitlements: &[EntitlementInput]) -> BTreeMap<String, bool> {
+    fn index_entitlements(entitlements: &[EntitlementInput]) -> BTreeMap<&str, bool> {
         let mut output = BTreeMap::new();
-        for entitlement in entitlements {
-            let active = EntitlementState::from(entitlement.state.as_str()).allows_module_access();
-            output.insert(entitlement.module_id.clone(), active);
+        for row in entitlements {
+            // This projection has no validity window or subject binding.
+            // Multiple rows cannot establish a single resolved module grant.
+            output
+                .entry(row.module_id.as_str())
+                .and_modify(|allowed| *allowed = false)
+                .or_insert_with(|| {
+                    valid_key(&row.entitlement_type)
+                        && EntitlementState::from(row.state.as_str()).allows_module_access()
+                });
         }
         output
     }

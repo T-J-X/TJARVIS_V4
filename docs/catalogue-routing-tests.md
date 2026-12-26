@@ -1,8 +1,8 @@
 # Catalogue and routing regression checks
 
-This platform slice adds offline Rust tests and a shared fixture. It covers
-the current interfaces in isolation. No runtime, pricing, migration, CI,
-dashboard or provider behavior changes.
+The original platform test slice added offline Rust tests and a shared
+fixture. The [access checks](access-boundaries.md) now also cover runtime
+decisions about missing and ambiguous inputs.
 
 ## Acceptance checklist
 
@@ -38,20 +38,11 @@ evaluator receives a prefiltered context without actor or guild identity.
 The capability gate receives a supplied set and does not resolve grants.
 These tests cannot establish end-to-end identity binding or bot dispatch.
 
-The compiler tests supply one explicit row per module. A missing row
-currently leaves a live module eligible, even for registry class Pro.
-With multiple rows the last one wins. Unknown founder levels currently
-report active. Registry pricing alone cannot establish eligibility.
-The tests deliberately leave these unresolved cases outside their
-expected outcomes.
-
-[Founder access](../architecture/06-founder-access.md) already requires a
-Discord user ID, server authority and non-stacking benefits. Binding users
-to customers, handling unknown founder states and resolving missing or
-conflicting records remain blocked on platform-owner decisions under
-[implementation 18](../implementation/18-architecture-decision-records.md).
-The compiler could receive a resolved grant or evaluate individual
-entitlement keys. This slice selects neither approach.
+Missing or repeated entitlement rows now leave the module locked.
+Unknown founder levels are inactive. This defensive behavior does not
+resolve historical records, establish customer ownership or decide which
+products qualify for free access. Those product decisions remain
+[separate](access-boundaries.md#remaining-decisions).
 
 ## Reproduce
 

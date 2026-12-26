@@ -6,3 +6,10 @@ edition = "2021"
 [dependencies]
 tjarvis-discord = { path = "../../crates/discord" }
 tjarvis-telemetry = { path = "../../crates/telemetry" }
+tjarvis-core = { path = "../../crates/core" }
+tjarvis-modules = { path = "../../crates/modules" }
+
+[dev-dependencies]
+serde_json = "1"
+tjarvis-db = { path = "../../crates/db" }
+tjarvis-worker = { path = "../worker" }

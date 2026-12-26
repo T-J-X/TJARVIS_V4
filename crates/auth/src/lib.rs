@@ -1,3 +1,5 @@
+use tjarvis_modules::{is_launch_module, module_definition};
+
 pub const PACKAGE_NAME: &str = "auth";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -42,6 +44,13 @@ impl PermissionScope {
         }
     }
 
+    fn is_known(&self) -> bool {
+        match self {
+            Self::Guild => true,
+            Self::Module(id) => module_definition(id).is_some(),
+        }
+    }
+
     pub fn matches(&self, request: &PermissionScope) -> bool {
         match (self, request) {
             (PermissionScope::Guild, PermissionScope::Guild) => true,
@@ -59,6 +68,8 @@ pub struct PermissionGrant {
     pub granted_to: String,
 }
 
+/// Grants must already be selected by the caller for one subject in one
+/// guild. Internal consistency does not authenticate either identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PermissionDecisionContext {
     pub authorities: Vec<AuthoritySource>,
@@ -107,22 +118,59 @@ impl PermissionDecisionContext {
             .any(|authority| matches!(authority, AuthoritySource::ManageGuild))
     }
 
-    fn collect_scoped_grants(&self, scope: &PermissionScope) -> Vec<PermissionLevel> {
-        let mut module_levels = self
-            .manual_grants
-            .iter()
-            .filter(|grant| grant.scope.matches(scope))
-            .map(|grant| grant.level)
-            .collect::<Vec<_>>();
-        let mut tjarvis_levels = self
-            .tjarvis_grants
-            .iter()
-            .filter(|grant| grant.scope.matches(scope))
-            .map(|grant| grant.level)
-            .collect::<Vec<_>>();
+    fn is_consistent(&self) -> bool {
+        if !self.hard_denials.iter().all(PermissionScope::is_known) {
+            return false;
+        }
+        let mut subject = None;
+        for (grants, source) in [
+            (&self.manual_grants, AuthoritySource::Manual),
+            (&self.tjarvis_grants, AuthoritySource::Tjarvis),
+        ] {
+            for grant in grants {
+                let recipient = grant.granted_to.as_str();
+                if grant.source != source
+                    || !grant.scope.is_known()
+                    || recipient.is_empty()
+                    || recipient.trim() != recipient
+                    || recipient.chars().any(char::is_control)
+                    || subject.is_some_and(|previous| previous != recipient)
+                {
+                    return false;
+                }
+                subject = Some(recipient);
+            }
+        }
+        true
+    }
 
-        module_levels.append(&mut tjarvis_levels);
-        module_levels
+    fn scoped_level(&self, scope: &PermissionScope) -> Option<PermissionLevel> {
+        self.manual_grants
+            .iter()
+            .chain(&self.tjarvis_grants)
+            .filter(|grant| grant.scope.matches(scope))
+            .map(|grant| grant.level)
+            .max()
+    }
+}
+
+fn hard_deny(
+    request: PermissionDecisionRequest,
+    code: &'static str,
+    message: &'static str,
+) -> PermissionDecision {
+    PermissionDecision {
+        request,
+        granted: false,
+        effective_level: None,
+        hard_denied: true,
+        soft_warning: false,
+        reasons: vec![PermissionDecisionReason {
+            code,
+            message,
+            soft_warning: false,
+            hard_denial: true,
+        }],
     }
 }
 
@@ -135,19 +183,24 @@ pub fn evaluate_permission(
         .iter()
         .any(|denial_scope| denial_scope.matches(&request.scope))
     {
-        return PermissionDecision {
+        return hard_deny(
             request,
-            granted: false,
-            effective_level: None,
-            hard_denied: true,
-            soft_warning: false,
-            reasons: vec![PermissionDecisionReason {
-                code: "hard_deny_scope",
-                message: "Hard deny configured for this scope in RBAC interface model.",
-                soft_warning: false,
-                hard_denial: true,
-            }],
-        };
+            "hard_deny_scope",
+            "Hard deny configured for this scope in RBAC interface model.",
+        );
+    }
+
+    if request
+        .scope
+        .module_id()
+        .is_some_and(|id| !is_launch_module(id))
+        || !context.is_consistent()
+    {
+        return hard_deny(
+            request,
+            "invalid_permission_input",
+            "This scope or grant context cannot establish access.",
+        );
     }
 
     if context.has_admin_authority() {
@@ -178,10 +231,7 @@ pub fn evaluate_permission(
         });
     }
 
-    let effective_level = context
-        .collect_scoped_grants(&request.scope)
-        .into_iter()
-        .max();
+    let effective_level = context.scoped_level(&request.scope);
     let has_soft_warning = reasons.iter().any(|reason| reason.soft_warning);
 
     match effective_level {
