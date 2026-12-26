@@ -1,0 +1,88 @@
+# Runtime access checks
+
+The compiler and permission evaluator now reject incomplete or ambiguous
+access inputs. The change is local to the Rust platform. It grants no
+new product rights and adds no external dependencies or persistence.
+
+## Compiler
+
+- A module needs an exact launch ID from the existing registry, live
+  deployment and one explicit active or trial entitlement row. The type
+  must be nonempty, unpadded and free of control characters. It is opaque.
+  The compiler does not interpret a billing plan or infer a tier.
+- An absent row, multiple rows, a malformed type or a non-allowing state
+  puts that module in the entitlement-locked list. Even identical grants
+  are ambiguous. Reordering rows cannot turn a denial into a grant.
+- Unknown and roadmap IDs remain disabled. A conflicting Boolean setting,
+  malformed flag key or unparseable non-route flag disables only its module.
+  The compiler cannot assume false is safe for a kill switch. Equal valid
+  settings agree. Route subscriptions have positive polarity. An invalid
+  route name is omitted and an invalid route value cannot enable it.
+- Only enabled modules contribute runtime flags and subscriptions, in both
+  the individual and aggregate views. Source settings are untouched.
+  Disabled and locked diagnostics remain.
+- Missing, padded or control-bearing guild keys fail before worker lookup
+  and during direct compilation. The worker checks every row's guild before
+  conversion. Direct compilation checks the outer guild and module rows.
+  Its settings and entitlements no longer carry guild keys.
+- Unknown founder levels have no active status. A lifetime label also
+  requires a well-formed guild key.
+
+**Compatibility impact.** The conservative default applies even to entries
+labelled Free. The existing DB projection can include both historical and
+current rows and lacks validity windows and assigned subjects. A valid
+subscription can therefore remain locked. Ordinary settings must be
+projected as Boolean flags before compilation. Passing unrelated JSON
+values such as channel IDs through this interface can disable a module.
+The worker is still a scaffold. Do not use this projection as a complete
+billing resolver or a central feature flag registry.
+
+## Permission evaluator
+
+The caller must already have selected one subject in one guild. The
+evaluator checks exact recipient consistency across both grant lists and
+all scopes. Each grant's source must match its list. Subjects are opaque,
+nonempty and free of padding and control characters. Grants and hard
+denials must refer to known scopes. The evaluator preserves explicit hard
+denials first, then rejects malformed contexts and non-launch requests
+before considering owner or administrator authority. A valid denial for
+a roadmap module does not block other scopes. No recipient is added to
+the diagnostic reasons.
+
+A consistently wrong caller-selected recipient remains undetectable here.
+The interface lacks an authenticated actor, a trusted guild membership
+and a customer identity. Never feed request claims directly into it.
+
+## Remaining decisions
+
+Under [implementation 18](../implementation/18-architecture-decision-records.md),
+connecting real identities or resolving commercial eligibility is blocked
+pending the platform owner's contract. The owner must specify whether the
+trusted input layer produces one resolved grant per module or a later
+contract carries individual entitlement keys and assignment validity.
+No choice of role expansion, customer relationship, free allowance,
+historical precedence or billing provider is made here.
+
+## Acceptance checklist
+
+- [x] Test missing, repeated, conflicting and malformed records through
+  the core compiler and serialized worker plan with synthetic inputs.
+- [x] Verify unrelated modules remain eligible, matching duplicates of
+  settings remain deterministic and mixed deployment states stay isolated.
+- [x] Exercise exact denials, mixed subjects, wrong sources, invalid scopes,
+  founder states, and owner and administrator authority.
+- [x] Preserve scope and level checks for all 34 launch modules. Keep Music
+  on the roadmap. No channel, interaction, publication or delivery is added.
+- [x] Run workspace tests, formatting and strict Clippy. The two preexisting
+  ordering tests now supply explicit grants and keep their original assertions.
+
+References include architecture 01, 04–07, 12–13, implementation 05,
+09, 15, 19, 24 and the founder safety contract. No UI, database migration,
+Discord, rate-limit, billing or live integration change is included.
+
+```sh
+cargo test --locked --offline --workspace --all-features --test access_boundaries --test catalogue_routing
+cargo test --locked --offline --workspace --all-features -- --test-threads=1
+cargo fmt --all -- --check
+cargo clippy --locked --offline --workspace --all-features --all-targets -- -D warnings
+```

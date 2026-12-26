@@ -17,33 +17,21 @@ fn not_implemented(message: &'static str) -> ApiError {
     ApiError::not_implemented(message)
 }
 
-fn placeholder_decision(
-    scope: &str,
-    requested_level: &str,
-    granted: bool,
-    effective_level: Option<&str>,
-    hard_denied: bool,
-    soft_warning: bool,
-    reasons: &[(&str, &str, bool, bool)],
-) -> PermissionDecision {
+// This response describes a requested scope. A placeholder has no verified actor.
+fn placeholder_decision(scope: &str, requested_level: &str) -> PermissionDecision {
     PermissionDecision {
         scope: scope.to_string(),
         requested_level: requested_level.to_string(),
-        granted,
-        effective_level: effective_level.map(ToString::to_string),
-        hard_denied,
-        soft_warning,
-        reasons: reasons
-            .iter()
-            .map(|(code, message, reason_soft_warning, reason_hard_denial)| {
-                PermissionDecisionReason {
-                    code: (*code).to_string(),
-                    message: (*message).to_string(),
-                    soft_warning: *reason_soft_warning,
-                    hard_denial: *reason_hard_denial,
-                }
-            })
-            .collect(),
+        granted: false,
+        effective_level: None,
+        hard_denied: false,
+        soft_warning: false,
+        reasons: vec![PermissionDecisionReason {
+            code: "permission_scaffold".to_string(),
+            message: "No authenticated guild access has been verified.".to_string(),
+            soft_warning: false,
+            hard_denial: false,
+        }],
     }
 }
 
@@ -63,6 +51,7 @@ pub async fn get_setup(
     State(_state): State<AppState>,
     Path(guild_id): Path<String>,
 ) -> ApiResult<SetupResponse> {
+    const AUTHORITY_MESSAGE: &str = "Guild authority has not been verified.";
     let steps = vec![
         SetupStep {
             id: SetupStepId::FirstRun,
@@ -76,10 +65,10 @@ pub async fn get_setup(
         SetupStep {
             id: SetupStepId::AuthorityGate,
             title: "Owner/Admin gating".to_string(),
-            state: SetupStepState::Ready,
-            blocking: false,
-            message: "Owner/Admin authority is derived from static scaffold context.".to_string(),
-            action_hint: "Use the dashboard RBAC scaffold for manual grants.".to_string(),
+            state: SetupStepState::Blocked,
+            blocking: true,
+            message: AUTHORITY_MESSAGE.to_string(),
+            action_hint: "Verify guild access before continuing setup.".to_string(),
         },
         SetupStep {
             id: SetupStepId::BotInstall,
@@ -139,13 +128,13 @@ pub async fn get_setup(
         first_run: true,
         steps: steps.clone(),
         authority_gate: SetupAuthorityGate {
-            state: SetupStepState::Ready,
-            owner: true,
-            administrator: true,
-            manage_guild_only: true,
-            message: "Owner/Admin scope is satisfied in static scaffold.".to_string(),
-            can_continue: true,
-            blocking_reason: None,
+            state: SetupStepState::Blocked,
+            owner: false,
+            administrator: false,
+            manage_guild_only: false,
+            message: AUTHORITY_MESSAGE.to_string(),
+            can_continue: false,
+            blocking_reason: Some("Setup requires verified guild authority.".to_string()),
         },
         bot_install: SetupBotInstallStatus {
             state: SetupBotInstallState::ReadyToAuthorize,
@@ -222,14 +211,18 @@ pub async fn get_setup(
             state: SetupStepState::Blocked,
             can_publish: false,
             can_test: false,
-            blockers: vec!["permission_health".to_string(), "bot_install".to_string()],
+            blockers: vec![
+                "authority_gate".to_string(),
+                "permission_health".to_string(),
+                "bot_install".to_string(),
+            ],
             message: "Static gating prevents publish/test actions in scaffold slice.".to_string(),
         },
         completion: SetupCompletion {
             state: SetupStepState::NotStarted,
             completed: false,
             completed_at: None,
-            next_step_id: Some(SetupStepId::PermissionHealth),
+            next_step_id: Some(SetupStepId::AuthorityGate),
         },
     }))
 }
@@ -258,49 +251,10 @@ pub async fn get_access_summary(
     State(_state): State<AppState>,
     Path(guild_id): Path<String>,
 ) -> ApiResult<AccessSummaryResponse> {
-    let dashboard_access = placeholder_decision(
-        "guild.dashboard",
-        "Admin",
-        false,
-        None,
-        false,
-        false,
-        &[(
-            "permission_scaffold",
-            "Auth/rbac interface is scaffold-only; dashboard access decisions are static.",
-            false,
-            false,
-        )],
-    );
+    let dashboard_access = placeholder_decision("guild.dashboard", "Admin");
     let module_permission_checks = vec![
-        placeholder_decision(
-            "module:events",
-            "Edit",
-            true,
-            Some("Edit"),
-            false,
-            false,
-            &[ (
-                "manual_module_grant",
-                "Manual grant slot in interface model for this module is pre-populated in scaffold.",
-                false,
-                false,
-            ) ],
-        ),
-        placeholder_decision(
-            "module:advanced-economy-and-mini-games",
-            "Publish",
-            false,
-            None,
-            false,
-            true,
-            &[(
-                "insufficient_level",
-                "Interface grant level is below required publish threshold.",
-                true,
-                false,
-            )],
-        ),
+        placeholder_decision("module:events", "Edit"),
+        placeholder_decision("module:advanced-economy-and-mini-games", "Publish"),
     ];
 
     Ok(Json(AccessSummaryResponse {

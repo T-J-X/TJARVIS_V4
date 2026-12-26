@@ -837,6 +837,9 @@ dependencies = [
 [[package]]
 name = "tjarvis-auth"
 version = "0.1.0"
+dependencies = [
+ "tjarvis-modules",
+]
 
 [[package]]
 name = "tjarvis-billing"
@@ -846,8 +849,13 @@ version = "0.1.0"
 name = "tjarvis-bot"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
+ "tjarvis-core",
+ "tjarvis-db",
  "tjarvis-discord",
+ "tjarvis-modules",
  "tjarvis-telemetry",
+ "tjarvis-worker",
 ]
 
 [[package]]
@@ -855,6 +863,7 @@ name = "tjarvis-core"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "tjarvis-modules",
 ]
 
 [[package]]

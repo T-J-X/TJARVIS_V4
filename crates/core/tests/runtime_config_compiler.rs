@@ -1,7 +1,15 @@
 use tjarvis_core::{
-    CompiledRuntimeConfig, GuildModuleInput, ModuleDeploymentState, ModuleSettingInput,
-    RawCompilerInput, RuntimeConfigCompiler, RuntimeConfigError,
+    CompiledRuntimeConfig, EntitlementInput, GuildModuleInput, ModuleDeploymentState,
+    ModuleSettingInput, RawCompilerInput, RuntimeConfigCompiler, RuntimeConfigError,
 };
+
+fn active(module_id: &str) -> EntitlementInput {
+    EntitlementInput {
+        module_id: module_id.into(),
+        entitlement_type: "fixture".into(),
+        state: "active".into(),
+    }
+}
 
 #[test]
 fn compile_orders_modules_deterministically() {
@@ -38,7 +46,11 @@ fn compile_orders_modules_deterministically() {
                 feature_value: "true".to_string(),
             },
         ],
-        entitlements: vec![],
+        entitlements: vec![
+            active("thread-management"),
+            active("events"),
+            active("tickets-and-transcripts"),
+        ],
     };
 
     let compiled = compiler.compile(input).expect("compile to succeed");
@@ -133,7 +145,10 @@ fn compile_produces_sorted_event_routes() {
                 feature_value: "true".to_string(),
             },
         ],
-        entitlements: vec![],
+        entitlements: vec![
+            active("counting-trivia-and-mini-games"),
+            active("server-management-and-automation"),
+        ],
     };
 
     let compiled = compiler.compile(input).expect("compile to succeed");

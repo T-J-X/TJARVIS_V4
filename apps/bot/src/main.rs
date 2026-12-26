@@ -1,6 +1,4 @@
-mod gateway;
-
-use crate::gateway::{bootstrap_gateway, BootstrapResult};
+use tjarvis_bot::gateway::{bootstrap_gateway, BootstrapResult};
 use tjarvis_telemetry::{init_component, Component};
 
 fn main() {
