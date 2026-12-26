@@ -112,6 +112,19 @@ impl Serialize for TelemetryEventName {
     }
 }
 
+/// Optional context for an event. Sinks receive all fields even when
+/// `sensitive` is true. Supply only data safe for the sink.
+#[derive(Debug, Default)]
+pub struct TelemetryMetadata {
+    pub guild_id: Option<String>,
+    pub module_id: Option<String>,
+    pub actor_user_id: Option<String>,
+    pub target_type: Option<String>,
+    pub target_id: Option<String>,
+    pub metadata: serde_json::Value,
+    pub sensitive: bool,
+}
+
 #[derive(Debug)]
 pub struct TelemetryEvent {
     pub event_name: TelemetryEventName,
@@ -144,24 +157,19 @@ impl TelemetryEvent {
         }
     }
 
-    pub fn with_metadata(
-        mut self,
-        guild_id: Option<String>,
-        module_id: Option<String>,
-        actor_user_id: Option<String>,
-        target_type: Option<String>,
-        target_id: Option<String>,
-        metadata: serde_json::Value,
-        sensitive: bool,
-    ) -> Self {
-        self.guild_id = guild_id;
-        self.module_id = module_id;
-        self.actor_user_id = actor_user_id;
-        self.target_type = target_type;
-        self.target_id = target_id;
-        self.metadata = metadata;
-        self.sensitive = sensitive;
-        self
+    /// Replace all seven context fields, preserving the original event name,
+    /// component, severity and creation time.
+    pub fn with_metadata(self, fields: TelemetryMetadata) -> Self {
+        Self {
+            guild_id: fields.guild_id,
+            module_id: fields.module_id,
+            actor_user_id: fields.actor_user_id,
+            target_type: fields.target_type,
+            target_id: fields.target_id,
+            metadata: fields.metadata,
+            sensitive: fields.sensitive,
+            ..self
+        }
     }
 }
 
@@ -333,7 +341,7 @@ impl Serialize for TelemetryEvent {
     {
         use serde::ser::SerializeStruct;
 
-        let mut st = serializer.serialize_struct("TelemetryEvent", 10)?;
+        let mut st = serializer.serialize_struct("TelemetryEvent", 11)?;
         st.serialize_field("event_name", &self.event_name)?;
         st.serialize_field("component", &self.component)?;
         st.serialize_field("guild_id", &self.guild_id)?;

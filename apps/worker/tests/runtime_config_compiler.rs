@@ -1,14 +1,13 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-#[path = "../src/runtime_config_compiler.rs"]
-mod runtime_config_compiler;
-
-use runtime_config_compiler::{RuntimeConfigCompilerService, RuntimeConfigWorkerError};
 use tjarvis_db::runtime_config::{
     EntitlementRow, GuildModuleRow, ModuleSettingRow, PublishPlan, PublishResult,
     RuntimeConfigInputError, RuntimeConfigInputRepository, RuntimeConfigInputs,
     RuntimeConfigPublishError, RuntimeConfigPublishRepository,
+};
+use tjarvis_worker::runtime_config_compiler::{
+    RuntimeConfigCompilerService, RuntimeConfigWorkerError,
 };
 
 struct StubInputRepository {
@@ -132,4 +131,116 @@ fn compile_uses_version_one_for_missing_or_invalid_previous_version() {
 
     let plan = service.plan("guild-1").expect("plan should succeed");
     assert_eq!(plan.version, 1);
+}
+
+// Deliberately return what the fixture supplies so the service cannot rely
+// on a cooperative repository to enforce the request's tenant.
+struct UncheckedInput(RuntimeConfigInputs);
+
+impl RuntimeConfigInputRepository for UncheckedInput {
+    fn load_inputs(&self, guild_id: &str) -> Result<RuntimeConfigInputs, RuntimeConfigInputError> {
+        assert!(!guild_id.trim().is_empty(), "invalid scope reached storage");
+        Ok(self.0.clone())
+    }
+}
+
+struct RejectSideEffects;
+
+impl RuntimeConfigPublishRepository for RejectSideEffects {
+    fn publish(&self, _: &PublishPlan) -> Result<PublishResult, RuntimeConfigPublishError> {
+        panic!("invalid inputs reached publication");
+    }
+
+    fn publish_invalidation_marker(&self) {
+        panic!("invalid inputs reached invalidation");
+    }
+}
+
+fn fixture_inputs() -> RuntimeConfigInputs {
+    RuntimeConfigInputs {
+        guild_id: "fixture-a".into(),
+        guild_modules: vec![GuildModuleRow {
+            guild_id: "fixture-a".into(),
+            module_id: "events".into(),
+            state: "live".into(),
+        }],
+        module_settings: vec![ModuleSettingRow {
+            guild_id: "fixture-a".into(),
+            module_id: "events".into(),
+            setting_key: "route:TEST".into(),
+            setting_value: "true".into(),
+        }],
+        entitlements: vec![EntitlementRow {
+            guild_id: "fixture-a".into(),
+            module_id: "events".into(),
+            entitlement_type: "trial".into(),
+            state: "active".into(),
+        }],
+        current_runtime_config_version: Some(4),
+    }
+}
+
+#[test]
+fn blank_requests_fail_before_loading_inputs() {
+    let service =
+        RuntimeConfigCompilerService::new(UncheckedInput(fixture_inputs()), RejectSideEffects);
+    for id in ["", "  ", "\t\n"] {
+        assert!(matches!(
+            service.compile_and_publish(id),
+            Err(RuntimeConfigWorkerError::Input(
+                RuntimeConfigInputError::MissingGuildId
+            ))
+        ));
+    }
+}
+
+#[test]
+fn every_foreign_tenant_input_is_rejected_before_publish_or_invalidation() {
+    for field in 0..4 {
+        let mut inputs = fixture_inputs();
+        let foreign = "fixture-b".to_owned();
+        match field {
+            0 => inputs.guild_id = foreign,
+            1 => inputs.guild_modules[0].guild_id = foreign,
+            2 => inputs.module_settings[0].guild_id = foreign,
+            _ => inputs.entitlements[0].guild_id = foreign,
+        }
+        let service = RuntimeConfigCompilerService::new(UncheckedInput(inputs), RejectSideEffects);
+        let error = service.compile_and_publish("fixture-a").unwrap_err();
+        assert!(matches!(error, RuntimeConfigWorkerError::Input(_)));
+        assert!(!error.to_string().contains("fixture-b"));
+    }
+}
+
+#[test]
+fn exhausted_database_version_cannot_wrap_or_reuse_version_one() {
+    let mut inputs = fixture_inputs();
+    inputs.current_runtime_config_version = Some(i64::MAX);
+    let service = RuntimeConfigCompilerService::new(UncheckedInput(inputs), RejectSideEffects);
+    assert!(matches!(
+        service.compile_and_publish("fixture-a"),
+        Err(RuntimeConfigWorkerError::Compile(
+            tjarvis_core::RuntimeConfigError::InvalidVersion
+        ))
+    ));
+}
+
+#[test]
+fn next_database_version_preserves_documented_start_and_upper_boundary() {
+    for (previous, expected) in [
+        (None, 1),
+        (Some(0), 1),
+        (Some(-5), 1),
+        (Some(i64::MAX - 1), i64::MAX),
+    ] {
+        let mut inputs = fixture_inputs();
+        inputs.current_runtime_config_version = previous;
+        let service = RuntimeConfigCompilerService::new(UncheckedInput(inputs), RejectSideEffects);
+        let plan = service.plan("fixture-a").unwrap();
+        assert_eq!(plan.version, expected);
+        assert_eq!(plan.guild_id, "fixture-a");
+        let payload: serde_json::Value = serde_json::from_str(&plan.compiled_config).unwrap();
+        assert_eq!(payload["guild_id"], "fixture-a");
+        assert_eq!(payload["version"], expected);
+    }
 }

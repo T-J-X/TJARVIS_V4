@@ -52,10 +52,19 @@ impl SetupRepository for PostgresSetupRepository {
             });
         }
 
+        // observed_at is Option<String>. Bind it as text even when it is
+        // absent, then let PostgreSQL convert non-null values to TIMESTAMPTZ.
         let row = self
             .client
             .query_one(
-                "INSERT INTO setup_states (guild_id, first_run, state, last_ready_step, observed_at)\n                 VALUES ($1, $2, $3, $4, $5)\n                 ON CONFLICT (guild_id) DO UPDATE\n                 SET first_run = EXCLUDED.first_run,\n                     state = EXCLUDED.state,\n                     last_ready_step = EXCLUDED.last_ready_step,\n                     observed_at = EXCLUDED.observed_at\n                 RETURNING guild_id, first_run, state, last_ready_step, observed_at::text AS observed_at",
+                "INSERT INTO setup_states (guild_id, first_run, state, last_ready_step, observed_at)
+                 VALUES ($1, $2, $3, $4, $5::text::timestamptz)
+                 ON CONFLICT (guild_id) DO UPDATE
+                 SET first_run = EXCLUDED.first_run,
+                     state = EXCLUDED.state,
+                     last_ready_step = EXCLUDED.last_ready_step,
+                     observed_at = EXCLUDED.observed_at
+                 RETURNING guild_id, first_run, state, last_ready_step, observed_at::text AS observed_at",
                 &[
                     &state.guild_id,
                     &state.first_run,

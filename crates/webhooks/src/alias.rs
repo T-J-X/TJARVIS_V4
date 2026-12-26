@@ -288,14 +288,11 @@ impl WebhookAlias {
             target_channel_id: self.target_channel_id.clone(),
             scope: self.scope.clone(),
             enabled: self.enabled,
-            has_secret_ref: self
-                .secret_ref
-                .as_ref()
-                .map_or(false, SecretRef::is_present),
+            has_secret_ref: self.secret_ref.as_ref().is_some_and(SecretRef::is_present),
             has_token_ref: self
                 .token_ref
                 .as_ref()
-                .map_or(false, WebhookTokenRef::is_present),
+                .is_some_and(WebhookTokenRef::is_present),
         }
     }
 

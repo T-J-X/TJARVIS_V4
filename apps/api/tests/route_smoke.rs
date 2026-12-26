@@ -387,9 +387,9 @@ async fn smoke_read_routes_return_placeholder_payload() {
                 "publish_readiness",
                 "completion",
             ];
-            for required_step in &required_steps {
+            for &required_step in &required_steps {
                 assert!(
-                    step_ids.contains(&required_step.to_string()),
+                    step_ids.contains(required_step),
                     "{}/setup steps must include {required_step}",
                     route.path_template
                 );
@@ -608,4 +608,23 @@ async fn smoke_app_state_defaults_to_unconfigured_repositories() {
         state.repositories.is_none(),
         "placeholder state should not have repositories configured"
     );
+}
+
+#[tokio::test]
+async fn explicit_default_state_matches_the_public_router_for_every_route() {
+    let default = api_router();
+    let explicit = tjarvis_api::api_router_with_state(AppState::default());
+    let actions = action_routes();
+    for route in OPENAPI_ROUTE_MATRIX {
+        let path = render_path(route.path_template);
+        let payload = actions
+            .iter()
+            .find(|action| {
+                action.method == route.method && action.path_template == route.path_template
+            })
+            .and_then(|action| action.payload.as_ref());
+        let expected = send_request(&default, route.method.clone(), &path, payload).await;
+        let actual = send_request(&explicit, route.method.clone(), &path, payload).await;
+        assert_eq!(actual, expected, "{} {path}", route.method);
+    }
 }

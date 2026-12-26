@@ -10,3 +10,6 @@ sha2 = { version = "0.10" }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tokio-postgres = { version = "0.7" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "time"] }

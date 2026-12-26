@@ -258,6 +258,17 @@ fn repository_traits_are_implemented_for_contract_repo() {
     assert_all_repository_traits(&repo);
 }
 
+#[test]
+fn postgres_audit_repository_accepts_an_existing_shared_client() {
+    use std::sync::Arc;
+    use tjarvis_db::PostgresAuditLogRepository;
+
+    fn assert_audit_repository<T: AuditLogRepository + Send + Sync>() {}
+    assert_audit_repository::<PostgresAuditLogRepository>();
+    let _: fn(Arc<tokio_postgres::Client>) -> PostgresAuditLogRepository =
+        PostgresAuditLogRepository::new;
+}
+
 #[tokio::test]
 async fn repository_traits_are_async_for_contract_repo() {
     let repo = ContractRepo;
@@ -361,4 +372,40 @@ fn connection_modules_compile() {
     let _ = connect;
     let _ = wait_connection;
     assert_eq!(config.redacted_url(), "postgres://***@127.0.0.1:5432/db");
+}
+
+#[test]
+fn db_diagnostics_omit_parameters_and_ambiguous_authorities() {
+    for url in [
+        "postgres://fixture:marker@db.example.invalid/demo?user=marker",
+        "postgresql://db.example.invalid/demo?application_name=marker",
+        "postgres://db.example.invalid/demo#marker",
+        "postgresql://fixture:example@marker@db.example.invalid/demo",
+        "db=fixture application_name=marker",
+        "marker://db.example.invalid/demo",
+        "postgres://fixture:marker",
+        "postgres://password=marker",
+        "postgres://db.example.invalid/db/marker",
+        "postgres://fixture@db.example.invalid:marker/demo",
+        "postgres://fixture@db.example.invalid:99999/marker",
+        "postgres://fixture@[marker]/demo",
+        "postgres://db.example.invalid/demo\nmarker",
+    ] {
+        let config = DbConfig::from_url(url);
+        assert_eq!(config.redacted_url(), "<redacted-database-url>");
+        assert!(!format!("{config:?}").contains("marker"));
+    }
+}
+
+#[test]
+fn simple_db_diagnostics_keep_the_endpoint_only() {
+    for scheme in ["postgres", "postgresql"] {
+        let endpoint = format!("{scheme}://[::1]:5432/demo");
+        assert_eq!(DbConfig::from_url(&endpoint).redacted_url(), endpoint);
+        let masked = DbConfig::from_url(format!("{scheme}://fixture:marker@[::1]:5432/demo"));
+        assert_eq!(
+            masked.redacted_url(),
+            format!("{scheme}://***@[::1]:5432/demo")
+        );
+    }
 }

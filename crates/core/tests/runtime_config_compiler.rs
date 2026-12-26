@@ -77,8 +77,8 @@ fn compile_marks_entitlement_locked_modules() {
         compiled.entitlement_locked_modules,
         vec!["events".to_string()]
     );
-    assert_eq!(compiled.compiled_modules[0].enabled, false);
-    assert_eq!(compiled.compiled_modules[0].locked_by_entitlement, true);
+    assert!(!compiled.compiled_modules[0].enabled);
+    assert!(compiled.compiled_modules[0].locked_by_entitlement);
 }
 
 #[test]
@@ -162,4 +162,69 @@ fn compile_produces_sorted_event_routes() {
             .unwrap_or_default(),
         vec!["server-management-and-automation"]
     );
+}
+
+#[test]
+fn database_states_are_ascii_case_insensitive_and_unknown_values_stay_inactive() {
+    use tjarvis_core::EntitlementState;
+
+    for (value, expected) in [
+        ("AcTiVe", EntitlementState::Active),
+        ("TRIAL", EntitlementState::Trial),
+        ("expired", EntitlementState::Expired),
+        ("revoked", EntitlementState::Revoked),
+        (" TRIAL", EntitlementState::Unknown(" trial".into())),
+        ("", EntitlementState::Unknown(String::new())),
+    ] {
+        let state = EntitlementState::from(value);
+        assert_eq!(state, expected);
+        assert_eq!(
+            state.allows_module_access(),
+            matches!(value, "AcTiVe" | "TRIAL")
+        );
+    }
+
+    for (value, expected) in [
+        ("LiVe", ModuleDeploymentState::Live),
+        ("DRAFT", ModuleDeploymentState::Draft),
+        ("disabled", ModuleDeploymentState::Disabled),
+        ("Live ", ModuleDeploymentState::Unknown("live ".into())),
+        ("", ModuleDeploymentState::Unknown(String::new())),
+    ] {
+        let state = ModuleDeploymentState::from(value);
+        assert_eq!(state, expected);
+        assert_eq!(state.is_active_for_dispatch(), value == "LiVe");
+    }
+}
+
+#[test]
+fn direct_compilation_cannot_mix_guilds_even_for_inactive_modules() {
+    for state in [
+        ModuleDeploymentState::Live,
+        ModuleDeploymentState::Draft,
+        ModuleDeploymentState::Disabled,
+    ] {
+        let input = RawCompilerInput {
+            guild_id: "fixture-a".into(),
+            version: 1,
+            guild_modules: vec![
+                GuildModuleInput {
+                    guild_id: "fixture-a".into(),
+                    module_id: "events".into(),
+                    state: ModuleDeploymentState::Live,
+                },
+                GuildModuleInput {
+                    guild_id: "fixture-b".into(),
+                    module_id: "tickets-and-transcripts".into(),
+                    state,
+                },
+            ],
+            module_settings: vec![],
+            entitlements: vec![],
+        };
+        assert_eq!(
+            RuntimeConfigCompiler.compile(input),
+            Err(RuntimeConfigError::GuildMismatch)
+        );
+    }
 }

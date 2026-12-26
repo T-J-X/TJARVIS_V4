@@ -65,14 +65,53 @@ impl fmt::Debug for DbConfig {
 }
 
 fn redact_database_url(database_url: &str) -> String {
-    let trimmed = database_url.trim();
-    let Some((scheme, remainder)) = trimmed.split_once("://") else {
-        return "<redacted-database-url>".to_string();
+    const REDACTED: &str = "<redacted-database-url>";
+    let Some((scheme, address)) = database_url.trim().split_once("://") else {
+        return REDACTED.to_owned();
     };
 
-    if let Some((_credentials, host_part)) = remainder.split_once('@') {
-        return format!("{scheme}://***@{host_part}");
+    // Only show simple endpoints. Options can contain credentials and an
+    // ambiguous authority cannot be safely redacted by splitting at '@'.
+    if !matches!(scheme, "postgres" | "postgresql")
+        || address.is_empty()
+        || address.contains(['?', '#'])
+        || address.chars().any(|c| c.is_whitespace() || c.is_control())
+        || address.matches('@').count() > 1
+    {
+        return REDACTED.to_owned();
     }
 
-    format!("{scheme}://{remainder}")
+    let (mask, endpoint) = match address.split_once('@') {
+        Some((_, endpoint)) => ("***@", endpoint),
+        None => ("", address),
+    };
+    let (authority, database) = endpoint.split_once('/').unwrap_or((endpoint, ""));
+    let simple_name = |value: &str| {
+        value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    };
+    // Display a single simple host or bracketed IPv6 address and, when
+    // present, a numeric port. Anything more complex stays fully opaque.
+    let valid_host = if authority.starts_with('[') {
+        authority.parse::<std::net::SocketAddrV6>().is_ok()
+            || authority
+                .strip_prefix('[')
+                .and_then(|s| s.strip_suffix(']'))
+                .is_some_and(|ip| ip.parse::<std::net::Ipv6Addr>().is_ok())
+    } else {
+        let (host, port) = match authority.split_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (authority, None),
+        };
+        !host.is_empty()
+            && simple_name(host)
+            && port.is_none_or(|port| {
+                port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok()
+            })
+    };
+    if !valid_host || !simple_name(database) {
+        return REDACTED.to_owned();
+    }
+    format!("{scheme}://{mask}{endpoint}")
 }

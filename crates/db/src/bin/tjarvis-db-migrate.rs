@@ -75,7 +75,7 @@ async fn apply_migration_file(
 
     match existing_checksum {
         Some(stored) if stored == checksum => Ok(MigrationResult::Skipped),
-        Some(_) => Err(format!("checksum mismatch (recorded checksum differs)").into()),
+        Some(_) => Err("checksum mismatch (recorded checksum differs)".into()),
         None => {
             let tx = client.transaction().await?;
             tx.batch_execute(&sql).await?;

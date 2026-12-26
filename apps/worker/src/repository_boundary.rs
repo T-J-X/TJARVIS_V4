@@ -7,15 +7,9 @@ pub trait WorkerRepositoryProvider: Send + Sync {
     fn runtime_config_publish_repo(&self) -> &(dyn RuntimeConfigPublishRepository + Send + Sync);
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct WorkerState {
     pub repositories: Option<Arc<dyn WorkerRepositoryProvider + Send + Sync>>,
-}
-
-impl Default for WorkerState {
-    fn default() -> Self {
-        Self { repositories: None }
-    }
 }
 
 #[cfg(test)]

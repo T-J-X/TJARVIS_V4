@@ -11,8 +11,8 @@ pub enum EntitlementState {
     Unknown(String),
 }
 
-impl EntitlementState {
-    pub fn from_str(value: &str) -> Self {
+impl From<&str> for EntitlementState {
+    fn from(value: &str) -> Self {
         match value.to_ascii_lowercase().as_str() {
             "active" => Self::Active,
             "trial" => Self::Trial,
@@ -21,7 +21,9 @@ impl EntitlementState {
             other => Self::Unknown(other.to_string()),
         }
     }
+}
 
+impl EntitlementState {
     pub fn allows_module_access(&self) -> bool {
         matches!(self, Self::Active | Self::Trial)
     }
@@ -97,8 +99,8 @@ pub enum ModuleDeploymentState {
     Unknown(String),
 }
 
-impl ModuleDeploymentState {
-    pub fn from_str(value: &str) -> Self {
+impl From<&str> for ModuleDeploymentState {
+    fn from(value: &str) -> Self {
         match value.to_ascii_lowercase().as_str() {
             "live" => Self::Live,
             "draft" => Self::Draft,
@@ -106,7 +108,9 @@ impl ModuleDeploymentState {
             other => Self::Unknown(other.to_string()),
         }
     }
+}
 
+impl ModuleDeploymentState {
     pub fn is_active_for_dispatch(&self) -> bool {
         matches!(self, Self::Live)
     }
@@ -152,6 +156,7 @@ pub struct ModuleSummary {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeConfigError {
     MissingGuildId,
+    GuildMismatch,
     DuplicateModule(String),
     InvalidVersion,
 }
@@ -168,6 +173,14 @@ impl RuntimeConfigCompiler {
         }
         if input.version == 0 {
             return Err(RuntimeConfigError::InvalidVersion);
+        }
+
+        if input
+            .guild_modules
+            .iter()
+            .any(|row| row.guild_id != input.guild_id)
+        {
+            return Err(RuntimeConfigError::GuildMismatch);
         }
 
         let mut seen_modules = BTreeSet::new();
@@ -298,7 +311,7 @@ impl RuntimeConfigCompiler {
     fn index_entitlements(entitlements: &[EntitlementInput]) -> BTreeMap<String, bool> {
         let mut output = BTreeMap::new();
         for entitlement in entitlements {
-            let active = EntitlementState::from_str(&entitlement.state).allows_module_access();
+            let active = EntitlementState::from(entitlement.state.as_str()).allows_module_access();
             output.insert(entitlement.module_id.clone(), active);
         }
         output

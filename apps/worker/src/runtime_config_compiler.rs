@@ -64,12 +64,37 @@ where
     }
 
     pub fn plan(&self, guild_id: &str) -> Result<PublishPlan, RuntimeConfigWorkerError> {
+        if guild_id.trim().is_empty() {
+            return Err(RuntimeConfigInputError::MissingGuildId.into());
+        }
         let inputs = self.input_repo.load_inputs(guild_id)?;
+        // The compiler indexes settings and entitlements by module alone.
+        // Verify their tenant while these rows still carry the guild key.
+        if inputs.guild_id != guild_id
+            || inputs
+                .guild_modules
+                .iter()
+                .any(|row| row.guild_id != guild_id)
+            || inputs
+                .module_settings
+                .iter()
+                .any(|row| row.guild_id != guild_id)
+            || inputs
+                .entitlements
+                .iter()
+                .any(|row| row.guild_id != guild_id)
+        {
+            return Err(RuntimeConfigInputError::Internal(
+                "inconsistent runtime input scope".into(),
+            )
+            .into());
+        }
 
         let compiler_input = to_raw_input(inputs)?;
         let compiled = self.compiler.compile(compiler_input)?;
 
-        let version = i64::try_from(compiled.version).unwrap_or(i64::MAX);
+        let version =
+            i64::try_from(compiled.version).map_err(|_| RuntimeConfigError::InvalidVersion)?;
         let serialized = serde_json::to_string_pretty(&compiled).map_err(|err| {
             RuntimeConfigWorkerError::Publish(RuntimeConfigPublishError::Internal(err.to_string()))
         })?;
@@ -91,7 +116,6 @@ where
         let result = self.publish_repo.publish(&plan)?;
 
         // TODO: emit cache invalidation event once Redis integration is approved.
-        let _ = result;
         self.publish_repo.publish_invalidation_marker();
         Ok(result)
     }
@@ -111,7 +135,7 @@ fn to_raw_input(
         guild_modules.push(GuildModuleInput {
             guild_id: module.guild_id,
             module_id: module.module_id,
-            state: ModuleDeploymentState::from_str(&module.state),
+            state: ModuleDeploymentState::from(module.state.as_str()),
         });
     }
 
@@ -136,9 +160,11 @@ fn to_raw_input(
 
     let version = inputs
         .current_runtime_config_version
-        .filter(|value| *value >= 0)
-        .and_then(|value| u64::try_from(value + 1).ok())
-        .unwrap_or(1);
+        .unwrap_or(0)
+        .max(0)
+        .checked_add(1)
+        .ok_or(RuntimeConfigError::InvalidVersion)?;
+    let version = u64::try_from(version).map_err(|_| RuntimeConfigError::InvalidVersion)?;
 
     Ok(RawCompilerInput {
         guild_id: inputs.guild_id,

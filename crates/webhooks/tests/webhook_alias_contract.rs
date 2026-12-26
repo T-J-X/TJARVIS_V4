@@ -1,5 +1,6 @@
 use tjarvis_webhooks::alias::{
-    AliasScopeFilter, SecretRef, WebhookAlias, WebhookAliasId, WebhookAliasScope, WebhookTokenRef,
+    AliasScopeFilter, SecretRef, WebhookAlias, WebhookAliasId, WebhookAliasPublic,
+    WebhookAliasScope, WebhookTokenRef,
 };
 use tjarvis_webhooks::audit::{WebhookAuditEvent, WebhookAuditEventKind, WEBHOOK_ALIAS_CREATED};
 
@@ -27,6 +28,48 @@ fn public_projection_never_exposes_raw_secret_refs() {
     assert!(!public_projection.contains("ultra-secret-webhook-token"));
     assert!(!internal_projection.contains("super-secret-token-value"));
     assert!(!internal_projection.contains("ultra-secret-webhook-token"));
+    assert_eq!(alias.secret_ref.as_ref().unwrap().to_string(), "[redacted]");
+    assert_eq!(alias.token_ref.as_ref().unwrap().to_string(), "[redacted]");
+}
+
+#[test]
+fn public_projection_reports_each_reference_independently() {
+    let mut alias = WebhookAlias::new(
+        WebhookAliasId::new("alias-2"),
+        "guild-2",
+        "Ticket Updates",
+        "provider-2",
+        "channel-2",
+        WebhookAliasScope::with_module_and_channel("tickets", "channel-2"),
+        false,
+    );
+    // Presence checks string length only. They do not validate a reference.
+    let cases = [
+        (None, false),
+        (Some(""), false),
+        (Some(" "), true),
+        (Some("synthetic-reference"), true),
+    ];
+    for (secret, has_secret_ref) in cases {
+        alias.secret_ref = secret.map(SecretRef::new);
+        for (token, has_token_ref) in cases {
+            alias.token_ref = token.map(WebhookTokenRef::new);
+            assert_eq!(
+                alias.to_public(),
+                WebhookAliasPublic {
+                    id: alias.id.clone(),
+                    guild_id: alias.guild_id.clone(),
+                    alias_name: alias.alias_name.clone(),
+                    provider_ref_id: alias.provider_ref_id.clone(),
+                    target_channel_id: alias.target_channel_id.clone(),
+                    scope: alias.scope.clone(),
+                    enabled: alias.enabled,
+                    has_secret_ref,
+                    has_token_ref,
+                }
+            );
+        }
+    }
 }
 
 #[test]

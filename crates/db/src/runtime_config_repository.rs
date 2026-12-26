@@ -160,6 +160,10 @@ impl RuntimeConfigRepository for PostgresRuntimeConfigRepository {
             return Err(RepositoryError::InvalidInput { field: "version" });
         }
 
+        // Consume the deactivation CTE before writing the next active row.
+        // Match both identifiers. A conflicting ID from a different guild
+        // must fail the primary key check and roll back the whole statement,
+        // including any deactivation, rather than moving or skipping a row.
         let row = self
             .client
             .query_one(
@@ -173,23 +177,31 @@ impl RuntimeConfigRepository for PostgresRuntimeConfigRepository {
     AND runtime_config_id <> $1
   RETURNING runtime_config_id
 )
-INSERT INTO runtime_config_versions
+MERGE INTO runtime_config_versions AS target
+USING (
+  SELECT $1::text AS runtime_config_id, $2::text AS guild_id,
+         $3::bigint AS version, $4::text::jsonb AS compiled_config,
+         $5::text AS config_hash, $6::boolean AS active
+  FROM (SELECT count(*) FROM deactivate_previous) AS completed
+) AS incoming
+ON target.runtime_config_id = incoming.runtime_config_id
+   AND target.guild_id = incoming.guild_id
+WHEN MATCHED THEN UPDATE
+  SET version = incoming.version,
+      compiled_config = incoming.compiled_config,
+      config_hash = incoming.config_hash,
+      active = incoming.active,
+      updated_at = now()
+WHEN NOT MATCHED THEN INSERT
   (runtime_config_id, guild_id, version, compiled_config, config_hash, active)
-VALUES
-  ($1, $2, $3, $4::jsonb, $5, $6)
-ON CONFLICT (runtime_config_id) DO UPDATE
-SET guild_id = EXCLUDED.guild_id,
-    version = EXCLUDED.version,
-    compiled_config = EXCLUDED.compiled_config,
-    config_hash = EXCLUDED.config_hash,
-    active = EXCLUDED.active,
-    updated_at = now()
-RETURNING runtime_config_id,
-          guild_id,
-          version,
-          compiled_config::text AS compiled_config,
-          config_hash,
-          active",
+  VALUES (incoming.runtime_config_id, incoming.guild_id, incoming.version,
+          incoming.compiled_config, incoming.config_hash, incoming.active)
+RETURNING target.runtime_config_id,
+          target.guild_id,
+          target.version,
+          target.compiled_config::text AS compiled_config,
+          target.config_hash,
+          target.active",
                 &[
                     &state.runtime_config_id,
                     &state.guild_id,

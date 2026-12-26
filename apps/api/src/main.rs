@@ -1,23 +1,12 @@
-mod app;
-mod contracts;
-mod routes;
-mod telemetry_context;
-
-use app::AppState;
 use axum::serve;
-use routes::router;
-use telemetry_context::ApiTelemetry;
+use tjarvis_api::{api_router_with_state, AppState};
 
 #[tokio::main]
 async fn main() {
-    let telemetry = ApiTelemetry::new();
+    let state = AppState::default();
+    let telemetry = state.telemetry.clone();
     telemetry.emit_bootstrap_started();
-
-    let app = router(AppState {
-        telemetry: telemetry.clone(),
-        ..Default::default()
-    });
-
+    let app = api_router_with_state(state);
     telemetry.emit_bootstrap_completed();
 
     let listener = match tokio::net::TcpListener::bind("0.0.0.0:8080").await {

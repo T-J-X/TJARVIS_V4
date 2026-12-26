@@ -97,7 +97,7 @@ impl NormalizedGatewayEvent {
         let dedupe_key = build_dedupe_key(&event_type, raw.sequence, guild_id.as_deref());
 
         Ok(Self {
-            source_shard: raw.shard.and_then(|shard_ids| shard_ids.get(0).copied()),
+            source_shard: raw.shard.map(|[shard_id, _]| shard_id),
             source_op: raw.op,
             event_type,
             sequence: raw.sequence,
@@ -127,10 +127,8 @@ impl NormalizedGatewayEvent {
 
 fn extract_guild_id(event_type: &NormalizedGatewayEventType, payload: &Value) -> Option<String> {
     match event_type {
-        NormalizedGatewayEventType::Ready => payload
-            .get("guilds")
-            .and_then(|guilds| guilds.as_array())
-            .and_then(|_| None),
+        // READY describes a session even when it lists only one guild.
+        NormalizedGatewayEventType::Ready => None,
         NormalizedGatewayEventType::GuildCreate | NormalizedGatewayEventType::GuildUpdate => {
             payload
                 .get("id")
@@ -174,9 +172,84 @@ fn build_dedupe_key(
 ) -> String {
     let sequence_part = sequence.unwrap_or(0);
     let guild_part = guild_id.unwrap_or("noguild");
-    format!(
-        "{}:{}",
-        event_type.as_str(),
-        format!("{guild_part}:{sequence_part}")
-    )
+    format!("{}:{guild_part}:{sequence_part}", event_type.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+
+    use super::{NormalizedGatewayEvent, NormalizedGatewayEventType as EventType, RawGatewayEvent};
+
+    fn normalize(input: Value) -> NormalizedGatewayEvent {
+        let raw = RawGatewayEvent::from_json_str(&input.to_string()).unwrap();
+        NormalizedGatewayEvent::from_raw(raw).unwrap()
+    }
+
+    #[test]
+    fn ready_never_selects_a_single_guild() {
+        for payload in [
+            json!({}),
+            json!({"guilds": []}),
+            json!({"guilds": [{"id": "a"}]}),
+            json!({"guilds": [{"id": "a"}, {"id": "b"}]}),
+            json!({"guilds": null, "guild_id": "a", "id": "b"}),
+        ] {
+            let event = normalize(json!({"op": 0, "t": "READY", "s": 42, "d": payload}));
+            assert_eq!(event.event_type, EventType::Ready);
+            assert_eq!(event.guild_id, None);
+            assert_eq!(event.dedupe_key, "READY:noguild:42");
+            assert_eq!(event.payload, payload);
+        }
+    }
+
+    #[test]
+    fn shard_id_and_count_do_not_change_a_guild_event_key() {
+        for shard in [[0, 2], [3, 8]] {
+            let event = normalize(json!({
+                "op": 0, "t": "GUILD_UPDATE", "s": 17, "shard": shard,
+                "d": {"id": "primary", "guild_id": "fallback"}
+            }));
+            assert_eq!(event.source_shard, Some(shard[0]));
+            assert_eq!(event.event_type, EventType::GuildUpdate);
+            assert_eq!(event.guild_id.as_deref(), Some("primary"));
+            assert_eq!(event.dedupe_key, "GUILD_UPDATE:primary:17");
+        }
+    }
+
+    #[test]
+    fn absent_sequence_uses_zero_only_in_the_key() {
+        let mut input = json!({
+            "op": 0, "t": "CHANNEL_UPDATE", "d": {"id": "channel", "guild_id": "a"}
+        });
+        let event = normalize(input.clone());
+        assert_eq!(event.source_shard, None);
+        assert_eq!(event.sequence, None);
+        assert_eq!(event.guild_id.as_deref(), Some("a"));
+        assert_eq!(event.dedupe_key, "CHANNEL_UPDATE:a:0");
+
+        input["s"] = json!(0);
+        let zero = normalize(input);
+        assert_eq!(zero.sequence, Some(0));
+        assert_eq!(zero.dedupe_key, event.dedupe_key);
+    }
+
+    #[test]
+    fn unknown_event_preserves_its_name_and_uses_only_explicit_guild_scope() {
+        for (payload, guild, key) in [
+            (json!({"id": "other"}), None, "GUILD_TEST:noguild:9"),
+            (json!({"guild_id": "a"}), Some("a"), "GUILD_TEST:a:9"),
+        ] {
+            let event = normalize(json!({"op": 0, "t": "GUILD_TEST", "s": 9, "d": payload}));
+            assert_eq!(event.event_type, EventType::Unknown("GUILD_TEST".into()));
+            assert_eq!(event.guild_id.as_deref(), guild);
+            assert_eq!(event.dedupe_key, key);
+        }
+    }
+
+    #[test]
+    fn malformed_shard_pair_is_rejected_before_normalization() {
+        let input = r#"{"op":0,"t":"READY","shard":[1],"d":{}}"#;
+        assert!(RawGatewayEvent::from_json_str(input).is_err());
+    }
 }
