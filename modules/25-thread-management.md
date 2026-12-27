@@ -59,3 +59,22 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · thread index
+
+The [thread observer](../apps/bot/src/threads.rs) compares a routed
+create, update or delete with one known index entry. A create requires
+confirmed absence. A delete ends the entry. Updates require an existing
+thread and a Boolean [archive flag](../docs/gateway-normalization.md#thread-metadata)
+from an unambiguous frame. The output contains only a changed state.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Visibility | Run `cargo test --locked -p tjarvis-bot --lib threads::`. Resolve parent access and private thread visibility separately. Withhold evidence on intent loss, a sync gap or uncertain ordering. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch thread_index`. Replay updates and deletion after refreshing the index. Check tenant isolation and late updates. |
+| Revocation | No observation grants read access. Hide existing entries on access loss and reconcile stale state before reuse. |
+
+The caller must verify shard and session continuity. Live synchronization,
+index storage, dashboard visibility and writes with current
+[`discord.threads.manage`](../implementation/03-discord-capability-policy.md)
+and idempotent delivery remain open.

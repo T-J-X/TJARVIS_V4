@@ -42,6 +42,8 @@ mod private_watchlist;
 mod relay_consent;
 #[path = "fixtures/sticky_repost.rs"]
 mod sticky_repost;
+#[path = "fixtures/thread_index.rs"]
+mod thread_index;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
 #[path = "fixtures/vanity_route.rs"]
