@@ -59,3 +59,23 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · rename cadence
+
+The [rename selector](../crates/modules/src/dynamic_channels.rs) compares an
+already rendered name with the synced channel and the last successful
+render. Keep at least **600 elapsed seconds** between updates, even across
+window boundaries. Longer configured intervals still apply. No change
+means no candidate.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Cadence | Run `cargo test --locked -p tjarvis-modules dynamic_channels::`. Check elapsed time, template and channel identity, freshness, prior names and ambiguous keys. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch channel_rename`. Require the typed channel capability and target permission. A channel update must refresh sync without triggering a rename. |
+| Delivery | A selection returns only the [duplicate key](../implementation/04-rate-limit-idempotency-contract.md). The platform supplies the current template hash, window and rate-limit clearance. Recheck under a per-channel guard before any future send. |
+
+Supply both prior values only from a successful update. Two absent values
+assert a confirmed first update. If history is incomplete, withhold the
+template or mark it stale. No template engine, external fetch, storage,
+scheduling or rename runs here. The [preview](../implementation/high-risk-schemas/dynamic-channel-names-schema.md),
+actual reset handling and atomic queue claim remain open.
