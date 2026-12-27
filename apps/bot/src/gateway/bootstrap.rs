@@ -1,10 +1,10 @@
 use tjarvis_discord::gateway::{
-    build_plan,
     dispatch::{dispatch_with_noop, NoopDispatcher},
     event::{NormalizedGatewayEvent, RawGatewayEvent},
+    incremental_plan,
     reconnect::ReconnectPolicy,
     shard::{GuildShardRouting, ShardLifecycleState},
-    GatewayConfig, SyncMode,
+    GatewayConfig,
 };
 
 #[derive(Debug)]
@@ -54,11 +54,7 @@ pub fn bootstrap_gateway() -> BootstrapResult {
     )
     .expect("valid sync fixture");
     let sync_event = NormalizedGatewayEvent::from_raw(sync_raw).expect("normalize sync event");
-    let sync_plan = build_plan(
-        sync_event.guild_id.unwrap_or_else(|| "unknown".to_string()),
-        &sync_event.event_type,
-        SyncMode::Incremental,
-    );
+    let sync_plan = incremental_plan("1111", &sync_event).expect("scoped sync fixture");
     let sample_sync_target = sync_plan
         .targets
         .iter()

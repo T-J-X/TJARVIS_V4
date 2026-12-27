@@ -94,6 +94,17 @@ fn mismatched_plans_contexts_and_frames_cannot_consult_a_handler() {
 }
 
 #[test]
+fn scheduled_event_deletion_is_sync_only_even_with_a_compiled_route() {
+    let wire = "GUILD_SCHEDULED_EVENT_DELETE";
+    let config = runtime("events", wire);
+    assert_eq!(config.event_routes[wire], ["events"]);
+    let (event, context) = frame(wire);
+    assert!(tjarvis_discord::incremental_plan("guild-a", &event).is_some());
+    let result = dispatch_compiled(&config, &Rejected(None), &event, &context);
+    assert!(matches!(result, DispatchResult::Ignored));
+}
+
+#[test]
 fn only_declared_discord_events_with_exact_subscriptions_reach_module_checks() {
     for (module, wire, subscription) in [
         ("utilities", "MESSAGE_UPDATE", "MESSAGE_UPDATE"),

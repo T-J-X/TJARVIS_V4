@@ -15,7 +15,7 @@ pub use crate::gateway::event::{NormalizedGatewayEvent, NormalizedGatewayEventTy
 pub use crate::gateway::reconnect::{ReconnectPolicy, ReconnectPolicyDecision, ReconnectTrigger};
 pub use crate::gateway::shard::{GuildShardRouting, ShardLifecycleState, ShardState};
 pub use crate::gateway::sync::{
-    build_plan, module_health_report_summary, required_capabilities, GuildSyncPlan,
-    GuildSyncTarget, HealthSeverity, ModuleHealthEntry, ModuleHealthState, PermissionHealthCheck,
-    SyncMode, SyncState,
+    build_plan, incremental_plan, module_health_report_summary, required_capabilities,
+    GuildSyncPlan, GuildSyncTarget, HealthSeverity, ModuleHealthEntry, ModuleHealthState,
+    PermissionHealthCheck, SyncMode, SyncState,
 };

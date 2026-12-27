@@ -1,5 +1,7 @@
 use crate::gateway::capability::Capability;
-use crate::gateway::event::{NormalizedGatewayEvent, NormalizedGatewayEventType as Kind};
+use crate::gateway::event::{
+    valid_key, NormalizedGatewayEvent, NormalizedGatewayEventType as Kind,
+};
 
 #[derive(Debug)]
 pub struct DispatchContext {
@@ -44,39 +46,6 @@ impl Dispatcher for NoopDispatcher {
     }
 }
 
-fn valid_key(value: &str) -> bool {
-    !value.is_empty() && value.trim() == value && !value.chars().any(char::is_control)
-}
-
-fn has_matching_guild(event: &NormalizedGatewayEvent, context: &DispatchContext) -> bool {
-    let Some(guild) = event.guild_id.as_deref() else {
-        return false;
-    };
-    if !valid_key(guild) || context.guild_id.as_deref() != Some(guild) {
-        return false;
-    }
-
-    // A normalized event can also be constructed directly. Recheck the payload
-    // without treating a channel, message or role ID as a tenant identifier.
-    let guild_id = event.payload.get("guild_id");
-    match &event.event_type {
-        Kind::GuildCreate | Kind::GuildUpdate | Kind::GuildDelete => {
-            let id = event.payload.get("id");
-            (id.is_some() || guild_id.is_some())
-                && [id, guild_id]
-                    .into_iter()
-                    .flatten()
-                    .all(|value| value.as_str() == Some(guild))
-        }
-        Kind::Unknown(name)
-            if name == "none" || !valid_key(name) || Kind::known(name).is_some() =>
-        {
-            false
-        }
-        _ => guild_id.and_then(serde_json::Value::as_str) == Some(guild),
-    }
-}
-
 /// Check tenant consistency before consulting a module. The caller must still
 /// select a subscribed, enabled handler and supply this guild's capabilities.
 pub fn dispatch_with_noop(
@@ -98,7 +67,11 @@ pub fn dispatch_if_subscribed(
     if event.event_type == Kind::Ready {
         return DispatchResult::Ignored;
     }
-    if !has_matching_guild(event, context) {
+    if !context
+        .guild_id
+        .as_deref()
+        .is_some_and(|guild| event.matches_guild(guild))
+    {
         return DispatchResult::Error("invalid guild event scope".into());
     }
 
