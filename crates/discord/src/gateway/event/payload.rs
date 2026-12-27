@@ -23,7 +23,19 @@ impl<'de> de::Visitor<'de> for Payload {
         // before insertion while leaving nested resource objects untouched.
         let mut object = Map::new();
         while let Some(key) = fields.next_key::<String>()? {
-            if matches!(key.as_str(), "id" | "guild_id" | "shard") && object.contains_key(&key) {
+            // A later null channel must never turn a conflicting voice update
+            // into a departure. Compare decoded names before reading the value.
+            if matches!(
+                key.as_str(),
+                "id" | "guild_id"
+                    | "shard"
+                    | "channel_id"
+                    | "message_id"
+                    | "parent_id"
+                    | "user_id"
+                    | "session_id"
+            ) && object.contains_key(&key)
+            {
                 return Err(de::Error::custom("duplicate gateway payload identifier"));
             }
             object.insert(key, fields.next_value()?);

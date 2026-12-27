@@ -1,15 +1,22 @@
 # Gateway event normalization
 
+## Raw payload identifiers
+
 Decode the original JSON frame directly into `RawGatewayEvent`. Use
 `RawGatewayEvent::from_json_str` for text or deserialize into that type from
 bytes or a reader. Converting a frame to `serde_json::Value` first can erase
 earlier copies of a key. Normalization and dispatch cannot recover them.
 
-The decoder rejects a second `id`, `guild_id` or `shard` in the outer object of
-`d` before building the normalized event. It compares decoded keys, so
-escaped spellings count. Repetition fails even for equal values or a null
-first value. The duplicate error contains no payload values. Nested objects
-and unrelated keys retain the existing JSON behavior.
+The decoder rejects a second `id`, `guild_id`, `shard`, `channel_id`,
+`message_id`, `parent_id`, `user_id` or `session_id` directly inside any
+object-valued `d`, including READY and unknown frames. It compares decoded
+keys, so escaped spellings count. Even equal values or an initial null fail.
+The duplicate error contains no key or value.
+
+A second null cannot overwrite a voice channel ID. A single null remains
+distinct from an absent field. Nested objects, array elements and other keys
+retain ordinary JSON behavior. A consumer that needs unique nested metadata
+must establish it from the original frame before relying on that metadata.
 
 A single resource ID and a single guild ID can coexist. The existing
 [guild checks](gateway-dispatch-scope.md) still enforce agreement for guild
@@ -51,6 +58,7 @@ The tests need no Discord connection, gateway session or persistence.
 
 ```sh
 cargo test --locked --offline -p tjarvis-discord
+cargo test --locked --offline -p tjarvis-discord --test gateway_duplicate_scope
 cargo test --locked --offline -p tjarvis-bot --test gateway_event_fixtures --test compiled_scope
 cargo clippy --locked --offline -p tjarvis-discord --all-targets --no-deps -- -D warnings
 ```

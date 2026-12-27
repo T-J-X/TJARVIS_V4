@@ -162,3 +162,88 @@ fn ready_and_control_payloads_keep_their_shape_without_acquiring_guild_scope() {
         }
     }
 }
+
+fn reject_repeated_resource(kind: &str, key: &str) {
+    let escaped = key.replace('_', r"\u005f");
+    let guild = r#""guild_id":"tenant-alpha""#;
+    for members in [
+        format!(r#""{key}":"resource-gamma","{key}":"tenant-beta",{guild}"#),
+        format!(r#"{guild},"{key}":"resource-gamma","{key}":"resource-gamma""#),
+        format!(r#""{escaped}":"resource-gamma",{guild},"{key}":null"#),
+        format!(r#""{key}":null,{guild},"{escaped}":"resource-gamma""#),
+        format!(r#"{guild},"{key}":null,"{key}":null"#),
+        format!(r#""{key}":7423579,"{key}":{{"id":"resource-gamma"}},{guild}"#),
+    ] {
+        reject_duplicate(kind, &members);
+    }
+}
+
+#[test]
+fn repeated_channel_id_is_ambiguous_for_messages_and_voice() {
+    for kind in ["MESSAGE_CREATE", "VOICE_STATE_UPDATE"] {
+        reject_repeated_resource(kind, "channel_id");
+    }
+}
+
+#[test]
+fn repeated_user_id_is_ambiguous_for_voice_and_reactions() {
+    for kind in ["VOICE_STATE_UPDATE", "MESSAGE_REACTION_ADD"] {
+        reject_repeated_resource(kind, "user_id");
+    }
+}
+
+#[test]
+fn repeated_message_id_is_ambiguous_for_reactions() {
+    reject_repeated_resource("MESSAGE_REACTION_ADD", "message_id");
+}
+
+#[test]
+fn repeated_parent_id_is_ambiguous_for_threads() {
+    for kind in ["THREAD_CREATE", "THREAD_UPDATE", "THREAD_DELETE"] {
+        reject_repeated_resource(kind, "parent_id");
+    }
+}
+
+#[test]
+fn single_resource_keys_preserve_opaque_nested_objects() {
+    for frame in [
+        r#"{"op":0,"t":"MESSAGE_REACTION_ADD","d":{
+            "channel_id":"channel","guild_id":"tenant-alpha",
+            "user\u005fid":"user","message_id":"message",
+            "opaque":{"user_id":"one","user_id":"two",
+                      "message_id":"one","message_id":"two"},
+            "items":[{"channel_id":"one","channel_id":"two"}]
+        }}"#,
+        r#"{"op":0,"t":"THREAD_CREATE","d":{
+            "id":"thread","parent\u005fid":"parent","guild_id":"tenant-alpha",
+            "opaque":{"parent_id":"one","parent_id":"two"}
+        }}"#,
+    ] {
+        let expected: Value = serde_json::from_str(frame).unwrap();
+        for result in parse_both(frame) {
+            let event = NormalizedGatewayEvent::from_raw(result.unwrap()).unwrap();
+            assert_eq!(event.guild_id.as_deref(), Some("tenant-alpha"));
+            assert_eq!(event.payload, expected["d"]);
+        }
+    }
+}
+
+#[test]
+fn normalized_voice_state_distinguishes_a_null_channel_from_an_absent_field() {
+    for channel in [None, Some(Value::Null), Some(json!("channel"))] {
+        let mut payload = json!({"guild_id":"tenant-alpha","user_id":"user"});
+        if let Some(value) = &channel {
+            payload["channel_id"] = value.clone();
+        }
+        let frame = json!({"op":0,"t":"VOICE_STATE_UPDATE","d":payload}).to_string();
+        for result in parse_both(&frame) {
+            let event = NormalizedGatewayEvent::from_raw(result.unwrap()).unwrap();
+            assert_eq!(event.payload.get("channel_id"), channel.as_ref());
+        }
+    }
+}
+
+#[test]
+fn repeated_voice_session_id_cannot_select_a_source_session() {
+    reject_repeated_resource("VOICE_STATE_UPDATE", "session_id");
+}
