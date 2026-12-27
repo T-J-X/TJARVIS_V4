@@ -49,6 +49,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Target-specific ban checks and case retries |
 | [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | Synced welcome roles, intent and hierarchy |
 | [Events](modules/07-events.md#local-acceptance--reminder-selection) | Due reminders, cancellation and rescheduling |
+| [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Guild-scoped mesh destinations, mapping reuse and echo suppression |
 
 ## Module assignment and review
 

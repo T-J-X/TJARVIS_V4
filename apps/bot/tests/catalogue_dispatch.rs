@@ -18,6 +18,8 @@ use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
+#[path = "fixtures/mesh_create.rs"]
+mod mesh_create;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
 #[path = "fixtures/welcome_role.rs"]
