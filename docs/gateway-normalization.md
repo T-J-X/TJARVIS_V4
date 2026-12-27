@@ -1,24 +1,56 @@
 # Gateway event normalization
 
-This change simplifies shard extraction, READY handling and key formatting
-in `NormalizedGatewayEvent::from_raw`. The same synthetic inputs passed
-before and after the change.
+Decode the original JSON frame directly into `RawGatewayEvent`. Use
+`RawGatewayEvent::from_json_str` for text or deserialize into that type from
+bytes or a reader. Converting a frame to `serde_json::Value` first can erase
+earlier copies of a key. Normalization and dispatch cannot recover them.
+
+The decoder rejects a second `id`, `guild_id` or `shard` in the outer object of
+`d` before building the normalized event. It compares decoded keys, so
+escaped spellings count. Repetition fails even for equal values or a null
+first value. The duplicate error contains no payload values. Nested objects
+and unrelated keys retain the existing JSON behavior.
+
+A single resource ID and a single guild ID can coexist. The existing
+[guild checks](gateway-dispatch-scope.md) still enforce agreement for guild
+lifecycle events. A resource ID alone cannot establish guild scope on a
+message. The decoder makes no permission or capability decisions.
+
+## Shard metadata
+
+A frame can carry a top-level `shard` pair. READY can also carry `d.shard`,
+as in the [bot fixture](../apps/bot/tests/fixtures/gateway_events/ready.json).
+If both are present, the shard ID and count must agree. Pairs contain
+two unsigned 32-bit integers with `id < count`. The optional envelope
+treats JSON null as absent. A present READY payload field must be a pair.
+Other event payloads cannot set the source shard.
+
+Normalization checks the range and agreement even for directly constructed
+raw events. A valid pair identifies the reported source. It cannot establish
+shard ownership or grant permission. See the
+[sharding contract](../implementation/02-gateway-sharding-contract.md).
 
 ## Acceptance
 
+- [x] Conflicting, equal, escaped and mistyped repetitions fail through the
+  raw parser and direct Serde deserialization in either field order.
+- [x] An ambiguous frame cannot reach a matching compiled handler. An
+  unambiguous synthetic message reaches it exactly once.
 - [x] READY preserves its payload and always has no single guild, including
   when exactly one guild is listed. Its key remains `READY:noguild:42` for
-  sequence 42.
-- [x] The first element of a shard pair identifies the source. An absent
-  pair leaves the source unset. A malformed pair fails JSON decoding.
+  sequence 42. Control frames retain scalar, array and null payloads.
+- [x] The first element of a shard pair identifies the source. Absent
+  metadata leaves the source unset. Malformed or conflicting pairs fail
+  during decoding or normalization, before module selection.
 - [x] Known and unknown event names retain their guild scope and exact keys.
   A missing sequence stays absent on the event and uses zero in the key.
   Neither shard ID nor shard count changes that key.
-- [x] Five unit tests and three bot fixtures pass. No gateway startup,
-  Discord traffic, delivery, permission changes or persistence are involved.
+
+Run the synthetic fixtures from the workspace root with cached dependencies.
+The tests need no Discord connection, gateway session or persistence.
 
 ```sh
 cargo test --locked --offline -p tjarvis-discord
-cargo test --locked --offline -p tjarvis-bot --test gateway_event_fixtures
+cargo test --locked --offline -p tjarvis-bot --test gateway_event_fixtures --test compiled_scope
 cargo clippy --locked --offline -p tjarvis-discord --all-targets --no-deps -- -D warnings
 ```

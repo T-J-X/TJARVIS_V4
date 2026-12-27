@@ -8,6 +8,7 @@ fn ready_event_normalizes_to_no_guild_scope() {
     let normalized = NormalizedGatewayEvent::from_raw(raw).expect("normalize ready");
 
     assert_eq!(normalized.source_op, 10);
+    assert_eq!(normalized.source_shard, Some(0));
     assert_eq!(normalized.event_type.as_str(), "READY");
     assert_eq!(normalized.guild_id, None);
     assert_eq!(normalized.sequence, Some(42));

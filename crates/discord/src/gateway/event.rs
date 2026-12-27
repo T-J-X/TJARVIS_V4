@@ -2,6 +2,8 @@ use crate::gateway::shard::ShardId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+mod payload;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawGatewayEvent {
     pub op: i32,
@@ -9,14 +11,40 @@ pub struct RawGatewayEvent {
     pub event_type: Option<String>,
     #[serde(rename = "s")]
     pub sequence: Option<u64>,
+    #[serde(deserialize_with = "payload::deserialize")]
     pub d: Value,
     #[serde(default)]
     pub shard: Option<[u32; 2]>,
 }
 
 impl RawGatewayEvent {
+    /// Decode the original frame before converting to a JSON value. A
+    /// pre-parsed object may already have lost repeated payload identifiers.
     pub fn from_json_str(input: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(input)
+    }
+
+    fn source_shard(
+        &self,
+        kind: &NormalizedGatewayEventType,
+    ) -> Result<Option<ShardId>, &'static str> {
+        let mut pair = self.shard;
+        if matches!(kind, NormalizedGatewayEventType::Ready) {
+            if let Some(value) = self.d.get("shard") {
+                let ready =
+                    <[u32; 2]>::deserialize(value).map_err(|_| "invalid READY shard pair")?;
+                if pair.is_some_and(|envelope| envelope != ready) {
+                    return Err("conflicting gateway shard pairs");
+                }
+                pair = Some(ready);
+            }
+        }
+
+        match pair {
+            Some([id, count]) if id >= count => Err("invalid gateway shard range"),
+            Some([id, _]) => Ok(Some(id)),
+            None => Ok(None),
+        }
     }
 }
 
@@ -109,7 +137,7 @@ impl NormalizedGatewayEvent {
         let dedupe_key = build_dedupe_key(&event_type, raw.sequence, guild_id.as_deref());
 
         Ok(Self {
-            source_shard: raw.shard.map(|[shard_id, _]| shard_id),
+            source_shard: raw.source_shard(&event_type)?,
             source_op: raw.op,
             event_type,
             sequence: raw.sequence,

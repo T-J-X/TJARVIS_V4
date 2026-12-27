@@ -216,3 +216,39 @@ fn subscriber_route_and_flag_must_agree_in_both_views() {
     rejects(|c| c.compiled_modules[0].feature_flags.clear());
     rejects(|c| *c.compiled_modules[0].feature_flags.get_mut(FLAG).unwrap() = false);
 }
+
+#[test]
+fn ambiguous_wire_identity_cannot_reach_a_matching_compiled_handler() {
+    let config = runtime(MODULE, EVENT);
+    let dispatcher = Utilities(Cell::new(0));
+    let deliver = |members: &str| {
+        // Keep duplicate keys intact until the wire decoder sees them.
+        let input = format!(r#"{{"op":0,"t":"MESSAGE_CREATE","s":7,"d":{{{members}}}}}"#);
+        RawGatewayEvent::from_json_str(&input).map(|raw| {
+            let event = NormalizedGatewayEvent::from_raw(raw).unwrap();
+            let context = DispatchContext {
+                guild_id: Some("guild-a".into()),
+                shard_id: event.source_shard,
+                event_sequence: event.sequence,
+                capabilities: vec![Capability::DiscordMessagesSend],
+            };
+            dispatch_compiled(&config, &dispatcher, &event, &context)
+        })
+    };
+
+    for members in [
+        r#""guild_id":"guild-b","guild_id":"guild-a""#,
+        r#""guild_id":"guild-a","guild_id":"guild-b""#,
+        r#""guild_id":null,"guild\u005fid":"guild-a""#,
+        r#""id":"message-b","id":"message-a","guild_id":"guild-a""#,
+    ] {
+        let result = deliver(members);
+        assert_eq!(dispatcher.0.get(), 0);
+        assert!(result.is_err());
+    }
+    assert!(matches!(
+        deliver(r#""id":"message-a","guild_id":"guild-a""#),
+        Ok(DispatchResult::Dispatched)
+    ));
+    assert_eq!(dispatcher.0.get(), 1);
+}
