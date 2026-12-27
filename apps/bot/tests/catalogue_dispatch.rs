@@ -20,6 +20,8 @@ use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 mod application_review;
 #[path = "fixtures/auto_responder.rs"]
 mod auto_responder;
+#[path = "fixtures/boost_transition.rs"]
+mod boost_transition;
 #[path = "fixtures/channel_rename.rs"]
 mod channel_rename;
 #[path = "fixtures/currency_check.rs"]

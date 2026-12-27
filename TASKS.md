@@ -60,6 +60,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | Elapsed time, unchanged names and per-window duplicate keys |
 | [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment |
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
+| [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |
 
 ## Module assignment and review
 
