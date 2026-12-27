@@ -1,15 +1,27 @@
 use std::fmt;
 
 use serde::de::{
-    self, value::SeqAccessDeserializer, Deserialize, Deserializer, MapAccess, SeqAccess,
+    self, value::SeqAccessDeserializer, Deserialize, DeserializeSeed, Deserializer, MapAccess,
+    SeqAccess,
 };
 use serde_json::{Map, Value};
 
 pub(super) fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<Value, D::Error> {
-    input.deserialize_any(Payload)
+    input.deserialize_any(Payload::Root)
 }
 
-struct Payload;
+enum Payload {
+    Root,
+    ThreadMetadata,
+}
+
+impl<'de> DeserializeSeed<'de> for Payload {
+    type Value = Value;
+
+    fn deserialize<D: Deserializer<'de>>(self, input: D) -> Result<Value, D::Error> {
+        input.deserialize_any(self)
+    }
+}
 
 impl<'de> de::Visitor<'de> for Payload {
     type Value = Value;
@@ -19,26 +31,30 @@ impl<'de> de::Visitor<'de> for Payload {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<Value, A::Error> {
-        // A Value alone keeps only the last occurrence. Check decoded keys
-        // before insertion while leaving nested resource objects untouched.
+        // A Value alone keeps only the last occurrence. Inspect just the
+        // decoded keys used by consumers, at the level where they matter.
         let mut object = Map::new();
         while let Some(key) = fields.next_key::<String>()? {
-            // A later null channel must never turn a conflicting voice update
-            // into a departure. Compare decoded names before reading the value.
-            if matches!(
-                key.as_str(),
-                "id" | "guild_id"
-                    | "shard"
-                    | "channel_id"
-                    | "message_id"
-                    | "parent_id"
-                    | "user_id"
-                    | "session_id"
-            ) && object.contains_key(&key)
-            {
-                return Err(de::Error::custom("duplicate gateway payload identifier"));
-            }
-            object.insert(key, fields.next_value()?);
+            let value = match (&self, key.as_str()) {
+                (Payload::Root, "thread_metadata") => {
+                    if object.contains_key(&key) {
+                        return Err(de::Error::custom("duplicate thread metadata"));
+                    }
+                    fields.next_value_seed(Payload::ThreadMetadata)?
+                }
+                (Payload::ThreadMetadata, "archived") if object.contains_key(&key) => {
+                    return Err(de::Error::custom("duplicate thread archive state"));
+                }
+                (
+                    Payload::Root,
+                    "id" | "guild_id" | "shard" | "channel_id" | "message_id" | "parent_id"
+                    | "user_id" | "session_id",
+                ) if object.contains_key(&key) => {
+                    return Err(de::Error::custom("duplicate gateway payload identifier"));
+                }
+                _ => fields.next_value()?,
+            };
+            object.insert(key, value);
         }
         Ok(Value::Object(object))
     }

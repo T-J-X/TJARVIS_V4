@@ -14,14 +14,25 @@ keys, so escaped spellings count. Even equal values or an initial null fail.
 The duplicate error contains no key or value.
 
 A second null cannot overwrite a voice channel ID. A single null remains
-distinct from an absent field. Nested objects, array elements and other keys
-retain ordinary JSON behavior. A consumer that needs unique nested metadata
-must establish it from the original frame before relying on that metadata.
+distinct from an absent field. The only nested field checked for duplicates
+is the archive flag described below.
 
 A single resource ID and a single guild ID can coexist. The existing
 [guild checks](gateway-dispatch-scope.md) still enforce agreement for guild
 lifecycle events. A resource ID alone cannot establish guild scope on a
 message. The decoder makes no permission or capability decisions.
+
+## Thread metadata
+
+The decoder also rejects repeated `d.thread_metadata` and repeated
+`d.thread_metadata.archived` in the original frame. This prevents a later
+object or flag from replacing an earlier archive state. The rule applies to
+every event name, including when the payload precedes the name.
+
+Other paths, including deeper nested keys and array elements, retain ordinary
+JSON behavior. A single metadata value passes through unchanged. A consumer
+still needs a Boolean archive flag to classify a thread as live or archived.
+Decoding establishes neither visibility nor event order.
 
 ## Shard metadata
 

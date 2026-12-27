@@ -247,3 +247,93 @@ fn normalized_voice_state_distinguishes_a_null_channel_from_an_absent_field() {
 fn repeated_voice_session_id_cannot_select_a_source_session() {
     reject_repeated_resource("VOICE_STATE_UPDATE", "session_id");
 }
+
+fn reject_archive_duplicates(members: &str) {
+    // The payload can precede the wire name. Rejection belongs to decoding.
+    for kind in [
+        "THREAD_CREATE",
+        "THREAD_UPDATE",
+        "THREAD_DELETE",
+        "MESSAGE_CREATE",
+    ] {
+        reject_duplicate(kind, members);
+    }
+}
+
+#[test]
+fn repeated_thread_metadata_cannot_replace_archive_state() {
+    for members in [
+        r#""thread_metadata":{"archived":false},"thread_metadata":{"archived":true}"#,
+        r#""thread_metadata":{"archived":true},"guild_id":"tenant-alpha","thread\u005fmetadata":{"archived":false}"#,
+        r#""\u0074hread_metadata":{"archived":true},"thread_metadata":{"archived":true}"#,
+        r#""guild_id":"tenant-alpha","thread_metadata":null,"thread_metadata":{"archived":false}"#,
+        r#""thread_metadata":{"archived":true},"thread_metadata":null,"guild_id":"tenant-alpha""#,
+        r#""thread_metadata":null,"thread_metadata":null"#,
+        r#""thread_metadata":7423579,"thread_metadata":["resource-gamma"]"#,
+    ] {
+        reject_archive_duplicates(members);
+    }
+}
+
+#[test]
+fn repeated_archived_cannot_select_thread_state() {
+    for members in [
+        r#""thread_metadata":{"archived":false,"archived":true}"#,
+        r#""thread\u005fmetadata":{"archived":true,"extra":"resource-gamma","archiv\u0065d":false}"#,
+        r#""thread_metadata":{"\u0061rchived":true,"archived":true},"guild_id":"tenant-alpha""#,
+        r#""guild_id":"tenant-alpha","thread_metadata":{"archived":null,"archived":false}"#,
+        r#""thread_metadata":{"archived":true,"archived":null}"#,
+        r#""thread_metadata":{"archived":null,"archived":null}"#,
+        r#""thread_metadata":{"archived":"resource-gamma","archived":7423579}"#,
+        r#""thread_metadata":{"archived":{},"archived":[]}"#,
+    ] {
+        reject_archive_duplicates(members);
+    }
+}
+
+#[test]
+fn archive_duplicate_checks_are_limited_to_the_exact_payload_paths() {
+    for frame in [
+        r#"{"d":{
+            "guild_id":"tenant-alpha","archived":true,"archived":false,
+            "thread\u005fmetadata":{
+                "archiv\u0065d":true,"extra":1,"extra":2,"id":"a","id":"b",
+                "nested":{"archived":false,"archived":true},
+                "items":[{"archived":true,"archived":false}]
+            },
+            "opaque":{"thread_metadata":null,"thread_metadata":{"archived":true,"archived":false}}
+        },"s":17,"op":0,"t":"THREAD_UPDATE"}"#,
+        r#"{"op":0,"t":"THREAD_CREATE","d":{"thread_metadata":[{"archived":true,"archived":false}]}}"#,
+        r#"{"op":1,"d":[{"thread_metadata":{},"thread_metadata":{"archived":true,"archived":false}}]}"#,
+    ] {
+        let expected: Value = serde_json::from_str(frame).unwrap();
+        for result in parse_both(frame) {
+            let event = NormalizedGatewayEvent::from_raw(result.unwrap()).unwrap();
+            assert_eq!(event.payload, expected["d"]);
+        }
+    }
+}
+
+#[test]
+fn single_metadata_values_reach_the_consumer_without_coercion() {
+    // The consumer decides whether a single value supplies a usable state.
+    for value in [
+        Value::Null,
+        json!(false),
+        json!("synthetic"),
+        json!(-1),
+        json!(u64::MAX),
+        json!(1.25),
+        json!([]),
+        json!({}),
+    ] {
+        for metadata in [value.clone(), json!({"archived":value})] {
+            let data = json!({"guild_id":"tenant-alpha","thread_metadata":metadata});
+            let frame = json!({"op":0,"t":"THREAD_UPDATE","d":data}).to_string();
+            for result in parse_both(&frame) {
+                let event = NormalizedGatewayEvent::from_raw(result.unwrap()).unwrap();
+                assert_eq!(event.payload, data);
+            }
+        }
+    }
+}
