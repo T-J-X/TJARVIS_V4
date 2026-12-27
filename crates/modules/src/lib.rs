@@ -2,6 +2,7 @@ pub mod events;
 pub mod moderation;
 pub mod tickets;
 pub mod translations;
+pub mod verification;
 
 // Contract 04 joins opaque identifiers with colons. Reject ambiguous
 // segments instead of trimming them into another operation's key.

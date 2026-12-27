@@ -50,6 +50,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | Synced welcome roles, intent and hierarchy |
 | [Events](modules/07-events.md#local-acceptance--reminder-selection) | Due reminders, cancellation and rescheduling |
 | [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Guild-scoped mesh destinations, mapping reuse and echo suppression |
+| [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Join thresholds, member intent and per-guild sampling windows |
 
 ## Module assignment and review
 
