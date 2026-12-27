@@ -7,6 +7,7 @@ import { RoleSelect } from "@/app/components/role-select";
 import { WebhookAliasSelect } from "@/app/components/webhook-alias-select";
 import { PermissionHealthPanel } from "@/app/components/permission-health-panel";
 import { EmptyState } from "@/app/components/empty-state";
+import { AuditNotificationPreview } from "@/app/components/audit-notification-preview";
 
 export default function ModuleDetailPage({
   params,
@@ -51,6 +52,9 @@ export default function ModuleDetailPage({
           <PermissionHealthPanel checks={health.checks} moduleName={name} />
         </>
       )}
+      {moduleId === "activity-and-audit-logging" && launchStatus === "Launch" && objects && moduleData.status ? (
+        <AuditNotificationPreview />
+      ) : null}
       <Link href={`/server/${guild.id}/modules`} className="inline-flex min-h-11 items-center text-sm text-cyan-200 underline">
         Back to modules
       </Link>

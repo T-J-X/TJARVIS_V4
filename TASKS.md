@@ -33,8 +33,10 @@ owner signing, integration and live qualification outstanding.
   disagree on a commercial label. Neither label grants access. Absent
   or ambiguous grants stay locked.
 - **Module work.** After foundation acceptance, follow the
-  [locked build order](README.md#build-order-lock) starting with Activity
-  and Audit Logging. Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
+  [locked build order](README.md#build-order-lock).
+  The first [Activity and Audit Logging review](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples)
+  covers synthetic notifications and anonymous history isolation only.
+  Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
 
 ## Module assignment and review

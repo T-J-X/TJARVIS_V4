@@ -153,3 +153,33 @@ async fn static_catalogue_never_reads_guild_repositories() {
         tjarvis_modules::all_modules().len()
     );
 }
+
+#[tokio::test]
+async fn anonymous_audit_history_stays_empty_with_or_without_repositories() {
+    use tjarvis_api::{api_router_with_state, AppState};
+
+    let mut state = AppState::with_repositories(std::sync::Arc::new(UnusedRepositories));
+    let configured = api_router_with_state(state.clone());
+    state.placeholder_mode = false;
+    let routers = [
+        ("default", api_router()),
+        ("configured", configured),
+        ("placeholder mode off", api_router_with_state(state)),
+    ];
+
+    for guild in GUILDS {
+        let expected = serde_json::json!({
+            "placeholder": true,
+            "placeholder_reason": PLACEHOLDER_REASON,
+            "guild_id": guild,
+            "records": [],
+        });
+        for (provider, app) in &routers {
+            assert_eq!(
+                placeholder(app, guild, "audit-logs").await,
+                expected,
+                "{provider} {guild}"
+            );
+        }
+    }
+}

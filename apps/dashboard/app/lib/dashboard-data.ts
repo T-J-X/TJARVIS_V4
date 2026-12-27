@@ -1242,36 +1242,6 @@ const moduleHealthSeed: Record<string, ModuleHealth> = {
   },
 };
 
-export const auditLogSeed: AuditLogRecord[] = [
-  {
-    id: "log-1",
-    at: "2026-07-05T08:10:00Z",
-    actor: "System",
-    action: "sync_completed",
-    target: "guild-1111",
-    level: "info",
-    details: "Initial sync state imported for channels and roles.",
-  },
-  {
-    id: "log-2",
-    at: "2026-07-05T08:22:00Z",
-    actor: "Operator",
-    action: "module_published",
-    target: "events",
-    level: "info",
-    details: "Events module published successfully.",
-  },
-  {
-    id: "log-3",
-    at: "2026-07-05T08:40:00Z",
-    actor: "System",
-    action: "permission_health_check",
-    target: "translations-and-language-mesh",
-    level: "warning",
-    details: "Missing webhook alias for translations route.",
-  },
-];
-
 const moduleFeatureSeed: Record<string, ModuleFeature[]> = {
   events: [
     { id: "publish", label: "Auto-publish events to configured webhooks", enabled: true },
@@ -1602,7 +1572,7 @@ export const getGuildContext = (guildId: string): DashboardContext | undefined =
     modules: preview?.modules ?? catalogue,
     moduleHealth: preview?.moduleHealth ?? {},
     moduleFeatures: preview?.moduleFeatures ?? {},
-    // Unscoped audit samples cannot establish guild membership.
+    // A fixture is never authority to read a server's audit history.
     auditLogs: [],
   };
 };

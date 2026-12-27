@@ -1,6 +1,7 @@
 // Run against the production build of the synthetic dashboard on loopback.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const { checkAuditPreview } = require("./audit-preview.cjs");
 
 const target = new URL(process.argv[2] || process.env.DASHBOARD_URL || "http://127.0.0.1:3000");
 assert.equal(target.protocol, "http:");
@@ -33,13 +34,31 @@ async function checkViewport(browser, width, height) {
   const blocked = [];
   const errors = [];
   try {
-    await context.route("**/*", (route) => {
+    await context.routeWebSocket("**/*", (socket) => {
+      blocked.push("websocket");
+      return socket.close();
+    });
+    await context.route("**/*", async (route) => {
       const request = route.request();
-      if (new URL(request.url()).origin === target.origin && request.method() === "GET") {
-        return route.continue();
+      const url = new URL(request.url());
+      const local = ["/", "/favicon.ico"].includes(url.pathname) ||
+        url.pathname.startsWith("/_next/static/") ||
+        /^\/server\/[^/]+(?:\/(?:setup|access|analytics|modules(?:\/[^/]+)?))?$/.test(url.pathname);
+      if (!local || url.origin !== target.origin || url.username || url.password || request.method() !== "GET") {
+        blocked.push(request.resourceType());
+        return route.abort();
       }
-      blocked.push(request.resourceType());
-      return route.abort();
+      // Do not follow a redirect outside the fixture or allow API calls.
+      const response = await route.fetch({ maxRedirects: 0 });
+      try {
+        if (response.status() >= 300 && response.status() < 400) {
+          blocked.push("redirect");
+          return await route.abort();
+        }
+        await route.fulfill({ response });
+      } finally {
+        await response.dispose();
+      }
     });
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
@@ -160,6 +179,7 @@ async function checkViewport(browser, width, height) {
       }
     }
 
+    await checkAuditPreview({ page, first, second, visit, flight, fits, width });
     await visit(first + "/modules");
     for (const [id, alias, excluded, expected] of [
       ["events", "primary-events", "translations-forward", "Active"],
@@ -215,7 +235,7 @@ async function checkViewport(browser, width, height) {
     await switchServer(first);
     assert.deepEqual(blocked, [], "Unexpected external request or write");
     assert.deepEqual(errors, [], "Unexpected browser exceptions");
-    console.log(width + "x" + height + " passed: 18 unknown guild paths, 12 valid, 6 missing modules, HTML, RSC, scoped previews and switching");
+    console.log(width + "x" + height + " passed: guild and module isolation, HTML, RSC, switching and audit notification examples");
   } finally {
     await context.close();
   }
