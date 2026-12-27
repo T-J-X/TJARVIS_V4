@@ -36,6 +36,8 @@ mod mesh_create;
 mod private_watchlist;
 #[path = "fixtures/relay_consent.rs"]
 mod relay_consent;
+#[path = "fixtures/sticky_repost.rs"]
+mod sticky_repost;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
 #[path = "fixtures/vanity_route.rs"]

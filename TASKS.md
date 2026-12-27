@@ -59,6 +59,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds and duplicate transaction keys |
 | [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | Elapsed time, unchanged names and per-window duplicate keys |
 | [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment |
+| [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 
 ## Module assignment and review
 

@@ -7,6 +7,7 @@ pub mod events;
 pub mod invites;
 pub mod moderation;
 pub mod personalizer;
+pub mod sticky;
 pub mod tickets;
 pub mod translations;
 pub mod verification;
