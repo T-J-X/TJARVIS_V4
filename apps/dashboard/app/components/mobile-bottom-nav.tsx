@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { guildLinkItems } from "@/app/lib/dashboard-data";
+import type { guildLinkItems } from "@/app/lib/dashboard-data";
 
 interface MobileBottomNavProps {
   activeGuildId: string;
+  items: typeof guildLinkItems;
 }
 
-export function MobileBottomNav({ activeGuildId }: MobileBottomNavProps): JSX.Element {
+export function MobileBottomNav({ activeGuildId, items }: MobileBottomNavProps): JSX.Element {
   const pathname = usePathname();
   const segment = pathname.split("/").filter(Boolean);
   let activePath = segment[segment.length - 1] ?? "setup";
@@ -19,12 +20,13 @@ export function MobileBottomNav({ activeGuildId }: MobileBottomNavProps): JSX.El
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-      {guildLinkItems.map((item) => {
+      {items.map((item) => {
         const active = item.path === activePath;
         return (
           <Link
             href={`/server/${activeGuildId}/${item.path}`}
             key={item.key}
+            aria-current={active ? "page" : undefined}
             className={`mobile-bottom-link ${active ? "active" : ""}`}
           >
             {item.label}

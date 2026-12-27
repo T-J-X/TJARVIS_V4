@@ -1,57 +1,33 @@
-import type { ModuleManifest, ModuleHealth } from "@/app/lib/dashboard-data";
+import type { ModuleListing, ModuleHealth } from "@/app/lib/dashboard-data";
 import { ModuleCard } from "@/app/components/module-card";
 import { ExpandedModuleCard } from "@/app/components/expanded-module-card";
 
-type ModuleSelection = (moduleId: string) => void;
-
 interface ModuleControlCentreProps {
-  modules: ModuleManifest[];
+  guildId: string;
+  modules: ModuleListing[];
   moduleHealth: Record<string, ModuleHealth>;
-  onPickModule?: ModuleSelection;
   expandedModuleId?: string;
 }
 
 export function ModuleControlCentre({
+  guildId,
   modules,
   moduleHealth,
-  onPickModule,
   expandedModuleId,
 }: ModuleControlCentreProps): JSX.Element {
   return (
     <section className="app-card">
       <h2 className="section-title">Module Control Centre</h2>
-      <p className="section-subtitle">Static scaffold for module toggles and publish status.</p>
+      <p className="section-subtitle">Inspect the catalogue and available setup previews.</p>
       <div className="module-grid mt-4">
         {modules.map((module) => {
-          const health = moduleHealth[module.moduleId];
-          if (!health) {
-            return (
-              <ModuleCard
-                key={module.moduleId}
-                module={module}
-                onSelect={() => onPickModule?.(module.moduleId)}
-              />
-            );
-          }
-
-          if (expandedModuleId === module.moduleId) {
-            return (
-              <ExpandedModuleCard
-                key={module.moduleId}
-                module={module}
-                health={health}
-                onSelect={() => onPickModule?.(module.moduleId)}
-              />
-            );
-          }
-
-          return (
-            <ModuleCard
-              key={module.moduleId}
-              module={module}
-              health={health}
-              onSelect={() => onPickModule?.(module.moduleId)}
-            />
+          const candidate = moduleHealth[module.moduleId];
+          const health = candidate?.moduleId === module.moduleId ? candidate : undefined;
+          const props = { guildId, module };
+          return health && module.status && module.launchStatus === "Launch" && expandedModuleId === module.moduleId ? (
+            <ExpandedModuleCard key={module.moduleId} {...props} status={module.status} health={health} />
+          ) : (
+            <ModuleCard key={module.moduleId} {...props} health={health} />
           );
         })}
       </div>
