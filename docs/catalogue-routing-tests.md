@@ -41,9 +41,23 @@ decisions about missing and ambiguous inputs.
   delivery, rate limits, idempotency, retention, persistence or UI.
   Database migrations, live delivery and device testing are out of scope.
 
+## Static catalogue
+
+`GET /v1/modules/catalog` projects the [Rust registry](../crates/modules/src/lib.rs)
+in manifest order. Its [public response](../apps/api/openapi/openapi.yaml)
+has 16 fields per entry. The response remains a placeholder. It includes
+the 34 launch targets and Music with `launch_status: roadmap`. A launch label
+does not indicate a running handler, published commands or an enabled module.
+
+The registry's category, launch and pricing labels use lowercase snake case
+on this route. Pricing labels are provisional metadata. They confer no grant
+and do not resolve differences between module briefs and dashboard fixtures.
+The endpoint does not read guild repositories. Guild module state, customer
+linkage and access decisions remain separate.
+
 ## What remains unverified
 
-The catalogue API returns sample entries. Access summaries include sample
+The catalogue API mirrors registry metadata. Access summaries include sample
 permission rows. Neither is a source of authenticated access. The permission
 evaluator receives a prefiltered context without actor or guild identity.
 The capability gate receives a supplied set and does not resolve grants.

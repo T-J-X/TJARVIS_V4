@@ -133,3 +133,23 @@ async fn repository_presence_grants_no_authority_or_reads() {
         }
     }
 }
+
+#[tokio::test]
+async fn static_catalogue_never_reads_guild_repositories() {
+    let state = tjarvis_api::AppState::with_repositories(std::sync::Arc::new(UnusedRepositories));
+    let response = tjarvis_api::api_router_with_state(state)
+        .oneshot(
+            Request::get("/v1/modules/catalog")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        body["modules"].as_array().unwrap().len(),
+        tjarvis_modules::all_modules().len()
+    );
+}

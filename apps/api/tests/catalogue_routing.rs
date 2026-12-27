@@ -129,7 +129,7 @@ async fn identity_and_access_placeholders_ignore_self_asserted_grants() {
                         );
                     }
                 }
-                assert!(!seen.is_empty());
+                assert_eq!(seen.len(), catalogue::LAUNCH.len() + 1);
             }
             "/v1/guilds/guild-a/access-summary" => {
                 assert_eq!(body["access_tier"], "placeholder");
@@ -183,5 +183,103 @@ async fn self_asserted_admin_cannot_change_an_existing_access_rule() {
         let (status, body) = request(&app, method, &path, payload, true).await;
         assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
         assert_eq!(body["error"]["code"], "NOT_IMPLEMENTED");
+    }
+}
+
+// Independent wire expectations. Registry labels describe metadata only.
+fn public_catalogue_item(module: &tjarvis_modules::ModuleDefinition) -> Value {
+    let category = format!("{:?}", module.category).to_ascii_lowercase();
+    let launch_status = if module.module_id == "music" {
+        "roadmap"
+    } else {
+        "launch"
+    };
+    let pricing_class = match module.pricing_class {
+        tjarvis_modules::PricingClass::RoadmapOnly => "roadmap_only".to_owned(),
+        class => format!("{class:?}").to_ascii_lowercase(),
+    };
+    json!({
+        "module_id": module.module_id,
+        "name": module.name,
+        "summary": module.summary,
+        "category": category,
+        "launch_status": launch_status,
+        "pricing_class": pricing_class,
+        "required_permissions": module.required_permissions,
+        "required_intents": module.required_intents,
+        "optional_intents": module.optional_intents,
+        "webhooks_requested": module.webhooks_requested,
+        "aliases_supported": module.aliases_supported,
+        "docs_slug": module.docs_slug,
+        "events_consumed": module.events_consumed,
+        "commands_registered": module.commands_registered,
+        "settings_schema_version": module.settings_schema_version,
+        "retention_policy": module.retention_policy,
+    })
+}
+
+#[tokio::test]
+async fn catalogue_exposes_exactly_the_public_registry_without_guild_authority() {
+    let app = api_router();
+    let (status, body) = request(&app, Method::GET, "/v1/modules/catalog", None, true).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body.as_object().unwrap().len(), 3);
+    assert_eq!(body["placeholder"], true);
+    assert_eq!(
+        body["placeholder_reason"],
+        tjarvis_api::contracts::PLACEHOLDER_REASON
+    );
+    let items = body["modules"].as_array().unwrap();
+    let registry = tjarvis_modules::all_modules();
+    assert_eq!(items.len(), registry.len());
+    for (item, module) in items.iter().zip(registry) {
+        assert_eq!(item, &public_catalogue_item(module), "{}", module.module_id);
+    }
+
+    // Pin both modules independently of the registry and its API projection.
+    let by_id = |id: &str| items.iter().find(|item| item["module_id"] == id).unwrap();
+    let events = by_id("events");
+    assert_eq!(
+        events["required_permissions"],
+        json!(["CREATE_EVENTS", "MANAGE_EVENTS"])
+    );
+    assert_eq!(
+        events["required_intents"],
+        json!(["GUILD_MESSAGES", "GUILD_SCHEDULED_EVENTS"])
+    );
+    assert_eq!(events["optional_intents"], json!(["GUILD_MEMBERS"]));
+    assert_eq!(
+        events["events_consumed"],
+        json!([
+            "guild_scheduled_event_create",
+            "guild_scheduled_event_update"
+        ])
+    );
+    let translations = by_id("translations-and-language-mesh");
+    assert_eq!(
+        translations["required_permissions"],
+        json!(["MANAGE_MESSAGES"])
+    );
+    assert_eq!(translations["required_intents"], json!(["GUILD_MESSAGES"]));
+    assert_eq!(translations["optional_intents"], json!(["MESSAGE_CONTENT"]));
+    assert_eq!(
+        translations["events_consumed"],
+        json!(["message_create", "message_update", "message_delete"])
+    );
+
+    for row in [events, translations] {
+        assert_eq!(row["webhooks_requested"], true);
+        assert_eq!(row["aliases_supported"], true);
+    }
+
+    // A catalogue read with asserted claims cannot enroll or enable a module.
+    // The existing all-ID action matrix separately checks grant, save, publish and test.
+    for (path, key) in [
+        ("/v1/me/guilds", "guilds"),
+        ("/v1/guilds/guild-a/modules", "modules"),
+    ] {
+        let (status, data) = request(&app, Method::GET, path, None, true).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(data[key], json!([]), "{path}");
     }
 }
