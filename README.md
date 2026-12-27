@@ -1,158 +1,194 @@
-# TJARVIS Architecture Pack v0.5 — Implementation Operating Model
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/readme-assets/tjarvis-narrow.svg">
+  <img src="docs/readme-assets/tjarvis-wide.svg" width="100%" alt="">
+</picture>
 
-This pack is the source of truth for building TJARVIS as a premium, modular Discord control plane.
+<h1 align="center">TJARVIS V4</h1>
 
-v0.5 includes all v0.2 architecture and implementation-hardening files, plus the operating model required for safe Codex/contractor execution:
+<p align="center">
+  <strong>A modular Discord bot by TJX</strong><br>
+  Rust · Axum · Next.js
+</p>
 
-- One module = one branch = one PR.
-- No giant "build all modules" prompts.
-- Separate Codex prompts by platform foundation, repo foundation, and module.
-- Ubuntu 26.04 clean-server reset guide and scripts.
-- MCP/tool access policy.
-- Architecture compliance reviewer prompt.
-- Universal module acceptance checklist.
-- Test, CI/CD, secrets, release, incident, and local-dev contracts.
+<p align="center">
+  <a href="#dashboard-preview">Preview</a> ·
+  <a href="#module-catalogue">Modules</a> ·
+  <a href="#how-access-works">Access</a> ·
+  <a href="#run-locally">Setup</a>
+</p>
 
-## Locked product bar
+TJARVIS is designed for communities that want to choose and pay for
+individual modules. A server could add **Translations** and keep its
+existing tools for events, moderation and support.
 
-1. First-time setup is smoother than every competitor.
-2. No ID-pasting for normal users.
-3. Channels, roles, events, and webhooks sync cleanly.
-4. Module cards are beautiful and not cluttered.
-5. Mobile/iPad configuration is genuinely good.
-6. Events feels like a specialist event product.
-7. Translations Mesh feels unique and premium.
-8. Tickets is not shallow.
-9. Moderation is reliable, fast, and safe.
-10. Free tier is competitive enough to spread.
+## Development status
 
-## How to use this pack
+You can run the dashboard and disconnected bot locally with synthetic data.
+Public bot installation and checkout are unavailable in this build.
+See the [build order](#build-order-lock) for the planned rollout.
 
-Start with:
+| Area | What you can verify |
+| --- | --- |
+| [Bot](apps/bot) | A disconnected bootstrap and [routing tests](docs/compiled-gateway.md) use synthetic Discord events. The live gateway loop is pending. |
+| [Worker](apps/worker) | A [configuration compiler](apps/worker/src/runtime_config_compiler.rs) builds per-server plans. The CLI does not start a publisher. |
+| [API](apps/api) | The [OpenAPI contract](apps/api/openapi/openapi.yaml) describes the scaffold. Anonymous setup stays blocked. The seven action routes return HTTP 501. |
+| [Dashboard](apps/dashboard) | A read-only Next.js preview. The screenshots show the server-selection review build. Real sign-in, settings changes and publishing are pending. |
 
-1. `codex-prompts/00-operating-rules/00-master-codex-operating-model.md`
-2. `ops/ubuntu-26.04-clean-reset/README.md`
-3. `implementation/10-local-dev-environment.md`
-4. `implementation/15-module-acceptance-checklist.md`
-5. One module prompt from `codex-prompts/modules/`
+## Dashboard preview
 
-Do not ask Codex to build multiple modules in one task. Use the module-specific prompt and acceptance checklist.
+The Module Control Centre shows a read-only demo server. All names,
+access labels and module states in these captures are synthetic.
 
----
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/images/modules-mobile.png">
+  <img src="docs/images/modules-desktop.png" width="100%" alt="TJARVIS Module Control Centre in the Acme Operations demo server, with module cards and links to inspect each preview.">
+</picture>
 
-## v0.2 base notes retained
+<p align="center">
+  <a href="docs/images/modules-desktop.png">Desktop preview</a> ·
+  <a href="docs/images/modules-mobile.png">Mobile preview</a>
+</p>
 
-# TJARVIS Architecture Pack v0.2 — Contractor-Grade Implementation Baseline
+## Module catalogue
 
-This pack upgrades v0.1 from product architecture into an implementation baseline suitable for staged builds and separate contractor/Codex tasks.
+**35 entries · 34 launch targets · 1 roadmap entry.** These links describe
+planned features. Registration alone does not mean a feature is available.
 
-## Locked product standard
+- **[Events](modules/07-events.md)** — Plan recurring events, reminders,
+  signups and waitlists around a shared calendar.
+- **[Translations & Language Mesh](modules/08-translations-and-language-mesh.md)**
+  — Connect channels across languages and keep replies and edits in sync.
+- **[Tickets & Transcripts](modules/02-tickets-and-transcripts.md)** — Route
+  requests to staff, assign an owner and keep private notes separate.
+- **[Moderation & Auto-Mod](modules/04-moderation-and-auto-mod.md)** — Review
+  actions with permission and role hierarchy checks.
 
-1. First-time setup is smoother than every competitor.
-2. No ID-pasting for normal users.
-3. Channels, roles, events, and webhooks sync cleanly.
-4. Module cards are beautiful and not cluttered.
-5. Mobile/iPad configuration is genuinely good.
-6. Events feels like a specialist event product.
-7. Translations Mesh feels unique and premium.
-8. Tickets is not shallow.
-9. Moderation is reliable, fast, and safe.
-10. Free tier is competitive enough to spread.
+<details>
+<summary><strong>Explore the other 30 launch targets</strong></summary>
 
-## v0.2 hardening additions
+**Server setup and automation**
 
-- Real database schema contracts and migration rules.
-- Gateway sharding strategy.
-- Discord permission/capability compatibility layer.
-- Rate-limit, idempotency, retry, and dead-letter architecture.
-- Runtime config compiler contract.
-- Module-by-module implementation separation.
-- Flagship module schemas for Events, Translations, Tickets, and Moderation.
-- Founder access safety limits.
-- Cross-server alliance abuse controls.
-- Economy module renamed away from casino framing.
+- [Server Management & Automation](modules/01-server-management-and-automation.md)
+- [Onboarding, Welcome & Goodbye](modules/03-onboarding-welcome-and-goodbye.md)
+- [Utilities](modules/06-utilities.md)
+- [Bot Personalizer & Leaderboard](modules/11-bot-personalizer-and-leaderboard.md)
+- [Auto-Responder & Triggers](modules/13-auto-responder-and-triggers.md)
+- [Sticky Messages](modules/17-sticky-messages.md)
+- [Tags & Canned Responses](modules/24-tags-and-canned-responses.md)
+- [Thread Management](modules/25-thread-management.md)
+- [Dynamic Channel Names](modules/35-dynamic-channel-names.md)
 
-## Build rule
+**Trust and staff workflows**
 
-Do **not** ask Codex or contractors to "build all modules" in one prompt.
+- [Activity & Audit Logging](modules/05-activity-and-audit-logging.md)
+- [Verification & Anti-Raid](modules/12-verification-and-anti-raid.md)
+- [Suggestions & Community Reports](modules/14-suggestions-and-community-reports.md)
+- [Applications & Staff Recruitment](modules/15-applications-and-staff-recruitment.md)
+- [Confession & Anonymous Inbox](modules/18-confession-and-anonymous-inbox.md)
+- [Trust & Watchlist System](modules/28-trust-and-watchlist-system.md)
+- [Role Quiz & Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md)
 
-Each module must be implemented as its own separate work item using the specs in:
+**Community and participation**
 
-- `modules/`
-- `implementation/module-contracts/`
-- `contractor-prompts/`
+- [Engagement & Fun](modules/10-engagement-and-fun.md)
+- [Booster Perks](modules/16-booster-perks.md)
+- [Counting, Trivia & Mini-Games](modules/19-counting-trivia-and-mini-games.md)
+- [Voice Features](modules/21-voice-features.md)
+- [Community Goals & Milestones](modules/27-community-goals-and-milestones.md)
+- [Time Capsule](modules/30-time-capsule.md)
+- [Advanced Economy & Mini-Games](modules/33-advanced-economy-and-mini-games.md)
+- [Collaborative Story](modules/34-collaborative-story.md)
 
-The platform core must be implemented first, then modules can be added one at a time.
+**Growth and communication**
 
-## Launch rule
+- [Social Alerts](modules/09-social-alerts.md)
+- [Server Analytics & Insights](modules/20-server-analytics-and-insights.md)
+- [Invite Tracking & Rewards](modules/22-invite-tracking-and-rewards.md)
+- [Bump Reminders](modules/23-bump-reminders.md)
+- [Member Spotlight & Server Digest](modules/29-member-spotlight-and-server-digest.md)
+- [Cross-Server Alliance Tools](modules/32-cross-server-alliance-tools.md)
 
-All modules except Music are launch-target modules. Music remains a roadmap module because it is a separate audio infrastructure problem.
+</details>
 
+[Music](modules/26-music.md) stays on the [roadmap](architecture/15-roadmap.md).
+It has no launch access or playback. The [Rust registry](crates/modules/src/lib.rs)
+and [independent launch list](tests/fixtures/catalogue.rs) pin the roster.
 
-## v0.5 Execution-Safety Additions
+## How access works
 
-This version clarifies the launch scope and adds final contractor/Codex guardrails.
+A server can have a module without every member being allowed to edit it.
+A staff member can have permission to publish without the bot having the
+Discord capabilities to carry out the action.
 
-- **35 modules are documented.**
-- **34 modules are launch modules.**
-- **Music is roadmap-only and must not be implemented for launch unless a later ADR changes that decision.**
-- Added high-risk module schema/workflow specs.
-- Added ADR, feature flag, health check, permission health, audit taxonomy, dashboard component, data classification, command versioning, and enforcement-rule contracts.
-- Added safer Ubuntu cleanup split: TJARVIS-only cleanup vs explicit total dev-server reset.
-- Added AGENTS.md rule: do not invent architecture; document gaps and request an ADR.
+1. **Server and module.** The [compiler](docs/access-boundaries.md) requires a
+   launch ID, live configuration and one unambiguous active or trial entitlement
+   row for that server and module. Missing or conflicting grants leave it locked.
+2. **Person and action.** [Access rules](architecture/04-auth-access-rbac.md)
+   distinguish viewing, editing and publishing. The [anonymous API](docs/anonymous-api-access.md)
+   denies authority. Verified customer linkage and membership are still required.
+3. **Bot and event.** The [router](apps/bot/src/gateway/routing.rs) checks the
+   server, event subscription and required capabilities before a callback.
+   Handlers still need [rate limits and duplicate protection](implementation/04-rate-limit-idempotency-contract.md)
+   before sending anything.
 
-## Build Order Lock
+The [selective access test](apps/bot/tests/selective_dispatch.rs) changes a
+Translations grant in one synthetic server. Utilities keeps receiving events
+in both servers. The test uses supplied grants and mock handlers. It processes
+no payments or real messages.
 
-Platform foundation first:
+## Run locally
 
-1. Monorepo bootstrap
-2. Database foundation
-3. Runtime config compiler
-4. Discord gateway foundation
-5. Discord sync layer
-6. Dashboard foundation
-7. Entitlements/founder access
-8. Webhook alias manager
+Use an isolated checkout with no service credentials. These checks need
+a recent stable Rust toolchain, Node.js and the pnpm version pinned in
+[package.json](apps/dashboard/package.json). The preview was checked with
+Rust 1.96.1, Node 24 and pnpm 10.34.10.
 
-Quality-bar modules next:
+**Check the Rust workspace** from the repository root.
 
-1. Activity & Audit Logging
-2. Tickets & Transcripts
-3. Moderation & Auto-Mod
-4. Welcome/Onboarding
-5. Events
-6. Translations & Language Mesh
-7. Verification & Anti-Raid
-8. Auto-Responder & Triggers
-
-No module is accepted without the universal module acceptance checklist.
-
-
-## v0.5 frontend contract update
-
-This version adds `implementation/27-dashboard-frontend-contract.md`, a strict dashboard implementation contract that consolidates frontend rules for stack, routes, shared components, module pages, module cards, API usage, toasts, mobile/iPad behaviour, previews, and Playwright testing.
-
-The dashboard foundation Codex prompt now reads the frontend contract and must use the shared dashboard component system instead of inventing per-module UI patterns.
-
-
-## v0.6 Codex Workspace Readiness Addendum
-
-v0.6 adds the final Codex project/workspace preparation layer:
-
-- `.codex/config.toml` project-scoped placeholder configuration.
-- `.codex/requirements.toml` project tooling checklist.
-- `skills/*/SKILL.md` reusable Codex skill definitions.
-- Music prompt hardened as roadmap-only so Codex cannot accidentally implement playback.
-- High-risk module prompts now explicitly read their matching high-risk schema/workflow files.
-- `implementation/28-codex-workspace-setup.md` explaining where this pack belongs on the Ubuntu server, GitHub, and Codex CLI/UI workflows.
-
-Execution rule remains:
-
-```txt
-One module.
-One branch.
-One PR.
-One acceptance checklist.
-No production secrets.
-No production mutation without TJX approval.
+```sh
+cargo test --locked --workspace --all-features -- --test-threads=1
+cargo run --locked -p tjarvis-bot
 ```
+
+The bot prints a bootstrap summary and exits. The sample READY event
+is ignored. No Discord token, customer account or live database is needed.
+
+**Open the dashboard** in a separate shell from the repository root.
+
+```sh
+cd apps/dashboard
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run typecheck
+pnpm run lint
+pnpm run build
+pnpm run start --hostname 127.0.0.1 --port 3000
+```
+
+Visit [localhost on port 3000](http://127.0.0.1:3000) and select a sample
+server. The available views depend on your checkout. Stop the local
+server with **Ctrl+C**. The initial dependency download needs registry access. With populated caches, use the offline
+flags for Cargo and pnpm install.
+
+<details>
+<summary>Which build do the screenshots show?</summary>
+
+Both captures come from the same read-only server-selection review build.
+Its dashboard directory has Git tree `e18dc72a0896600e81b8b3d424730ecd75c01ef9`.
+Compare it with `git rev-parse HEAD:apps/dashboard` in your checkout. Earlier
+revisions can build successfully and still fail when opening Modules.
+
+</details>
+
+## Build order lock
+
+The [architecture pack](ARCHITECTURE-PACK.md#build-order-lock) puts shared
+services first. The next module work starts with audit logging, tickets,
+moderation and onboarding, then events, translations, verification and
+auto-response. Each module has its own [specification](modules/), branch,
+review and [acceptance checklist](implementation/15-module-acceptance-checklist.md).
+
+[Architecture](architecture/01-platform-architecture.md) ·
+[Development guide](implementation/28-codex-workspace-setup.md) ·
+[Testing strategy](implementation/09-test-strategy.md) ·
+[Contributor instructions](AGENTS.md) ·
+[Project skills](skills/README.md)
