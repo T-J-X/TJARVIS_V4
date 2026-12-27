@@ -25,7 +25,8 @@ existing tools for events, moderation and support.
 
 You can run the dashboard and disconnected bot locally with synthetic data.
 Public bot installation and checkout are unavailable in this build.
-See the [build order](#build-order-lock) for the planned rollout.
+See the [local module checks](TASKS.md#local-module-checks) for behavior
+you can test today and the [build order](#build-order-lock) for the planned rollout.
 
 | Area | What you can verify |
 | --- | --- |

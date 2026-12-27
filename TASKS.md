@@ -34,16 +34,21 @@ owner signing, integration and live qualification outstanding.
   or ambiguous grants stay locked.
 - **Module work.** After foundation acceptance, follow the
   [locked build order](README.md#build-order-lock).
-  The first [Activity and Audit Logging review](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples)
-  covers synthetic notifications and anonymous history isolation only.
-  [Ticket intake](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake)
-  checks guild binding and replay keys with a test ledger.
-  [Ban case checks](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks)
-  require a target-specific decision and a lower role before preparing a key.
-  [Welcome role health](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health)
-  checks the current guild, synced roles, member intent and role hierarchy.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
+
+## Local module checks
+
+Each link includes the test commands and remaining acceptance work.
+These offline slices use synthetic inputs and leave live operations disabled.
+
+| Module | What the slice checks |
+| --- | --- |
+| [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Staff notification examples and anonymous history isolation |
+| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Guild and panel binding and duplicate interactions |
+| [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Target-specific ban checks and case retries |
+| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | Synced welcome roles, intent and hierarchy |
+| [Events](modules/07-events.md#local-acceptance--reminder-selection) | Due reminders, cancellation and rescheduling |
 
 ## Module assignment and review
 
