@@ -30,6 +30,8 @@ mod join_rate;
 mod mesh_create;
 #[path = "fixtures/private_watchlist.rs"]
 mod private_watchlist;
+#[path = "fixtures/relay_consent.rs"]
+mod relay_consent;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
 #[path = "fixtures/welcome_role.rs"]

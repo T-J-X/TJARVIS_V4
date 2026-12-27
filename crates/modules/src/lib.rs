@@ -1,3 +1,4 @@
+pub mod alliance;
 pub mod applications;
 pub mod auto_responder;
 pub mod events;
