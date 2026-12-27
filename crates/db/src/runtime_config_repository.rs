@@ -8,6 +8,40 @@ use crate::{
     RuntimeConfigRepository, RuntimeConfigRow, RuntimeConfigVersionRow,
 };
 
+const RUNTIME_INPUTS_SQL: &str = r#"SELECT 1 AS row_kind, guild_id, module_id, enabled,
+       NULL::text AS setting_key, NULL::text AS setting_value,
+       NULL::text AS entitlement_type, NULL::text AS state, NULL::bigint AS version
+FROM guild_modules
+WHERE guild_id = $1
+UNION ALL
+SELECT 2, ms.guild_id, ms.module_id, NULL::boolean, kv.key, kv.value,
+       NULL::text, NULL::text, NULL::bigint
+FROM module_settings ms
+CROSS JOIN LATERAL (
+    SELECT key, value
+    FROM jsonb_each_text(
+        CASE
+            WHEN ms.settings IS NULL THEN '{}'::jsonb
+            WHEN jsonb_typeof(ms.settings) = 'object' THEN ms.settings
+            ELSE '{}'::jsonb
+        END
+    )
+) AS kv(key, value)
+WHERE ms.guild_id = $1
+UNION ALL
+SELECT 3, guild_id, module_id, NULL::boolean, NULL::text, NULL::text,
+       entitlement_type, state, NULL::bigint
+FROM entitlements
+WHERE guild_id = $1
+UNION ALL
+SELECT 4, latest.guild_id, NULL::text, NULL::boolean, NULL::text, NULL::text,
+       NULL::text, NULL::text, latest.version
+FROM (
+    SELECT guild_id, version FROM runtime_config_versions
+    WHERE guild_id = $1 ORDER BY version DESC LIMIT 1
+) AS latest
+ORDER BY row_kind, module_id, setting_key, entitlement_type"#;
+
 pub struct PostgresRuntimeConfigRepository {
     client: Arc<Client>,
 }
@@ -28,77 +62,37 @@ impl RuntimeConfigRepository for PostgresRuntimeConfigRepository {
             return Err(RepositoryError::MissingGuildId);
         }
 
-        let module_rows = self
+        // One read-only statement uses one PostgreSQL MVCC snapshot, even on
+        // a shared Client at READ COMMITTED. Separate queries could mix module,
+        // setting, entitlement and version rows across a concurrent commit.
+        let rows = self
             .client
-            .query(
-                "SELECT guild_id, module_id, enabled FROM guild_modules WHERE guild_id = $1 ORDER BY module_id",
-                &[&guild_id],
-            )
+            .query(RUNTIME_INPUTS_SQL, &[&guild_id])
             .await
             .map_err(map_db_error)?;
 
-        let setting_rows = self
-            .client
-            .query(
-                "SELECT ms.guild_id, ms.module_id, kv.key AS setting_key, kv.value AS setting_value
-                 FROM module_settings ms
-                 CROSS JOIN LATERAL (
-                    SELECT key, value
-                    FROM jsonb_each_text(
-                        CASE
-                            WHEN ms.settings IS NULL THEN '{}'::jsonb
-                            WHEN jsonb_typeof(ms.settings) = 'object' THEN ms.settings
-                            ELSE '{}'::jsonb
-                        END
-                    )
-                 ) AS kv(key, value)
-                 WHERE ms.guild_id = $1
-                 ORDER BY ms.module_id, kv.key",
-                &[&guild_id],
-            )
-            .await
-            .map_err(map_db_error)?;
+        let mut guild_modules = Vec::new();
+        let mut module_settings = Vec::new();
+        let mut entitlements = Vec::new();
+        let mut current_runtime_config_version = None;
 
-        let entitlement_rows = self
-            .client
-            .query(
-                "SELECT guild_id, module_id, entitlement_type, state FROM entitlements WHERE guild_id = $1 ORDER BY guild_id, module_id, entitlement_type",
-                &[&guild_id],
-            )
-            .await
-            .map_err(map_db_error)?;
-
-        let version_rows = self
-            .client
-            .query(
-                "SELECT version FROM runtime_config_versions WHERE guild_id = $1 ORDER BY version DESC LIMIT 1",
-                &[&guild_id],
-            )
-            .await
-            .map_err(map_db_error)?;
-
-        let guild_modules = module_rows
-            .into_iter()
-            .map(map_guild_module_row)
-            .collect::<Result<Vec<_>, _>>()?;
-
-        let module_settings = setting_rows
-            .into_iter()
-            .map(map_module_setting_row)
-            .collect::<Result<Vec<_>, _>>()?;
-
-        let entitlements = entitlement_rows
-            .into_iter()
-            .map(map_entitlement_row)
-            .collect::<Result<Vec<_>, _>>()?;
-
-        let current_runtime_config_version = match version_rows.first() {
-            Some(row) => Some(
-                row.try_get::<_, i64>("version")
-                    .map_err(|_| RepositoryError::Internal)?,
-            ),
-            None => None,
-        };
+        for row in rows {
+            let kind: i32 = row
+                .try_get("row_kind")
+                .map_err(|_| RepositoryError::Internal)?;
+            match kind {
+                1 => guild_modules.push(map_guild_module_row(row)?),
+                2 => module_settings.push(map_module_setting_row(row)?),
+                3 => entitlements.push(map_entitlement_row(row)?),
+                4 if current_runtime_config_version.is_none() => {
+                    current_runtime_config_version = Some(
+                        row.try_get::<_, i64>("version")
+                            .map_err(|_| RepositoryError::Internal)?,
+                    );
+                }
+                _ => return Err(RepositoryError::Internal),
+            }
+        }
 
         Ok(RuntimeConfigInputs {
             guild_id: guild_id.to_string(),
