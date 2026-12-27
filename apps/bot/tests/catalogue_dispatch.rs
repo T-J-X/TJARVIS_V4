@@ -38,6 +38,8 @@ mod private_watchlist;
 mod relay_consent;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
+#[path = "fixtures/vanity_route.rs"]
+mod vanity_route;
 #[path = "fixtures/welcome_role.rs"]
 mod welcome_role;
 use fixtures::{DECLARED_ONLY, SUBSCRIBERS, UNROUTED};

@@ -6,6 +6,7 @@ pub mod economy;
 pub mod events;
 pub mod invites;
 pub mod moderation;
+pub mod personalizer;
 pub mod tickets;
 pub mod translations;
 pub mod verification;

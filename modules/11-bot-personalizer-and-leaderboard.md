@@ -59,3 +59,22 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · leaderboard link
+
+The [binding check](../crates/modules/src/personalizer.rs) keeps the
+original guild and leaderboard slug together across retries. The caller
+must establish the guild independently. Supply only current metadata
+matched by either unique key in the [schema](../implementation/high-risk-schemas/bot-personalizer-leaderboard-schema.md).
+Include disabled records and count a row matching both keys once.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Uniqueness | Run `cargo test --locked -p tjarvis-modules personalizer::`. Only a single enabled, exact pair qualifies. Reject incomplete or conflicting results, including a disabled duplicate. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch vanity_route`. A prior link must stop matching after reassignment. Command listings alone cannot register an interaction. |
+| Privacy | No ranks, member profiles or credentials enter this check. The result describes only the current binding and grants no access. |
+
+URL syntax, visibility, consent, aliases, credential isolation and HTTP
+routing remain open. The specification and catalogue disagree on aliases
+and pricing. This slice stores nothing, performs no lookup and publishes
+no page.
