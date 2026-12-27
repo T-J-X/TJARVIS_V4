@@ -59,3 +59,24 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · invite usage
+
+The [snapshot comparison](../crates/modules/src/invites.rs) identifies
+one code whose usage increased by one while all other counts held steady.
+The caller must confirm one join between complete reads in the same guild.
+Both reads must contain the same unique codes with unchanged, known inviters.
+A missing or contradictory row leaves the join unmatched.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Comparison | Run `cargo test --locked -p tjarvis-modules invites::`. Check row order, simultaneous changes, duplicate codes, invalid counts and foreign guilds. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch invite_delta`. The test callback requires confirmed member intent and skips removals. Replaying a join must yield the same evidence. |
+| Privacy | No joining member ID is needed. Keep the candidate, including code and inviter, out of logs and public responses. The comparison stores nothing. |
+
+This slice cannot establish attribution confidence, issue credit or grant
+rewards. The [reward workflow](../implementation/high-risk-schemas/invite-tracking-rewards-schema.md)
+still requires retention, early departure handling, fraud checks,
+verification where enabled and role hierarchy checks. Sync, duplicate
+suppression, previews and delivery remain open. Resolve the conflicting
+commercial and alias declarations before integration.

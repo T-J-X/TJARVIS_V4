@@ -22,6 +22,8 @@ mod application_review;
 mod auto_responder;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
+#[path = "fixtures/invite_delta.rs"]
+mod invite_delta;
 #[path = "fixtures/join_rate.rs"]
 mod join_rate;
 #[path = "fixtures/mesh_create.rs"]

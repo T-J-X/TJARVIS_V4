@@ -1,6 +1,7 @@
 pub mod applications;
 pub mod auto_responder;
 pub mod events;
+pub mod invites;
 pub mod moderation;
 pub mod tickets;
 pub mod translations;
