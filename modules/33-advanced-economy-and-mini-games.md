@@ -46,3 +46,23 @@ Optional alias: `Arcade Host` or `Economy Clerk`.
 ## Retention
 
 Transactions retained for anti-abuse and rollback. Aggregate balances retained while module active.
+
+## Local acceptance · simulated server currency
+
+The [transaction check](../crates/modules/src/economy.rs) validates a
+proposal for one guild and member. It requires current administrator
+opt-in, matching wallet evidence and an unused key in that guild. The
+key is shared across actors in the guild. Keep the original key across
+retries, even if the gateway sequence changes.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Arithmetic and scope | Run `cargo test --locked -p tjarvis-modules economy::`. Reject negative balances, integer overflow, mismatched users, unknown keys and lost opt-in. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch currency_check`. Reuse a key across two synthetic guilds and replay it in one. The mock checks sequential duplicates only. |
+| Safety | The sample message grants no reward. The caller supplies the permitted activity, eligibility, limits and key. No transaction, wallet or session is written. |
+
+The [schema](../implementation/high-risk-schemas/advanced-economy-mini-games-schema.md)
+requires a unique transaction for every balance change. A successful check
+does not reserve the key. Recording a unique transaction and applying a
+change to the current wallet must be atomic. Durable identity, concurrent
+retries, participation limits, retention and rollback remain open.

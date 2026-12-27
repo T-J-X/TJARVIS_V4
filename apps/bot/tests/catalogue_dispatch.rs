@@ -20,6 +20,8 @@ use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 mod application_review;
 #[path = "fixtures/auto_responder.rs"]
 mod auto_responder;
+#[path = "fixtures/currency_check.rs"]
+mod currency_check;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
 #[path = "fixtures/invite_delta.rs"]

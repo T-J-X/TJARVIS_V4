@@ -1,6 +1,7 @@
 pub mod alliance;
 pub mod applications;
 pub mod auto_responder;
+pub mod economy;
 pub mod events;
 pub mod invites;
 pub mod moderation;
