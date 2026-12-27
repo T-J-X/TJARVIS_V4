@@ -1,3 +1,4 @@
+pub mod moderation;
 pub mod tickets;
 
 // Contract 04 joins opaque identifiers with colons. Reject ambiguous

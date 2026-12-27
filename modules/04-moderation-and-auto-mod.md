@@ -59,3 +59,26 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · ban case checks
+
+The [offline check](../crates/modules/src/moderation.rs) takes an existing
+case, a trusted guild and the platform's current ban decision for the same
+target. It rejects a mismatched guild or user, ambiguous identifiers,
+missing permission and unknown, equal or higher roles. A general moderation
+capability cannot satisfy the ban check.
+
+For a matching decision and a lower role, the result identifies the
+[case retry key](../implementation/04-rate-limit-idempotency-contract.md)
+and the required [audit event](../implementation/21-audit-event-taxonomy.md#moderation).
+Reuse the case ID on retries. Keep the resulting key private because it
+contains a user identifier.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Permission and scope | Run `cargo test --locked -p tjarvis-modules moderation::` for the permission and hierarchy matrix, foreign scopes, malformed identifiers and debug output. |
+| Repeated action | Run `cargo test --locked -p tjarvis-modules --test moderation_ban`. The synthetic ledger records a case, optional infraction and audit name together. Retries cannot replace a fresh permission check. |
+| Operational limits | No records are stored or actions executed. The scanner, caller authorization, durable replay protection, audit emission and rate limits must precede enforcement. Command routing, dashboard and full module acceptance remain open. |
+
+A successful check cannot ban anyone. The existing command list and
+gateway subscriptions remain unchanged.

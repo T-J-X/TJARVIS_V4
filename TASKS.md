@@ -38,6 +38,8 @@ owner signing, integration and live qualification outstanding.
   covers synthetic notifications and anonymous history isolation only.
   [Ticket intake](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake)
   checks guild binding and replay keys with a test ledger.
+  [Ban case checks](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks)
+  require a target-specific decision and a lower role before preparing a key.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
 
