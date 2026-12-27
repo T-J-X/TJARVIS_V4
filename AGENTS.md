@@ -18,6 +18,10 @@ Do not build multiple modules in one task.
 
 Use one bounded prompt from `codex-prompts/` and one branch per module/platform slice.
 
+Start with [the V4 task board](TASKS.md) and the existing
+[project skill index](skills/README.md). Coordinate shared contracts
+before assigning disjoint module work.
+
 ## Must read
 
 - `README.md`

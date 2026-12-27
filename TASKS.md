@@ -1,0 +1,65 @@
+# V4 work queue
+
+Use the private `T-J-X/TJARVIS_V4` default branch `main` as the source
+of truth. The baseline for this review was signed commit
+`1586f6c2de88891b81e2d6222597f5b997c90490` with tree
+`cd120fad03a7d44fc32e6f71b3a5e6edbebee8b2`. Check current refs and open
+reviews before starting. A checkpoint can advance while a signature is queued.
+
+## Foundation review
+
+These are separate review candidates against that baseline. Check the
+selected branch for the named test before running it. A local pass leaves
+owner signing, integration and live qualification outstanding.
+
+| Area | Review evidence |
+| --- | --- |
+| Access | Retain [selective access](docs/access-boundaries.md), [anonymous API](docs/anonymous-api-access.md) and [compiled routing](docs/compiled-gateway.md) safeguards. |
+| Modules | [Worker-to-bot tests](docs/catalogue-routing-tests.md) cover all 35 entries. A mock callback verifies routing only. Audit and Bump Reminders have no supported Discord wire. Music stays on the roadmap. |
+| Dashboard | Run `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
+| API | Compare the catalogue with all 35 manifest entries. Run `node --test tests/api-client.test.cjs` from `apps/dashboard` for 11 anonymous reads and seven blocked actions. |
+| Gateway | Check `gateway_duplicate_scope`, `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
+| Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. Refreshing an index must not subscribe a module. |
+| Webhooks | Check [alias scope](docs/webhook-projection.md) separately from an exact delivery target. Use synthetic identifiers without sending a message. |
+
+## Next bounded tasks
+
+- **Integration.** Recheck the signed parent and candidate trees. Run
+  the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
+  in a fresh build directory, followed by the applicable browser suites.
+  Verify the README images against the rendered preview if the dashboard changes.
+- **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
+  before enabling real access. The Events catalogue and dashboard preview
+  disagree on a commercial label. Neither label grants access. Absent
+  or ambiguous grants stay locked.
+- **Module work.** After foundation acceptance, follow the
+  [locked build order](README.md#build-order-lock) starting with Activity
+  and Audit Logging. Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
+  per module. Keep unapproved wire mappings out of dispatch.
+
+## Module assignment and review
+
+The [numbered module prompt index](codex-prompts/INDEX.md#modules) assigns
+one distinct owner per entry. The owner name is `owner_` plus the numbered
+directory with hyphens changed to underscores. For example, `07-events`
+belongs to `owner_07_events`. Keep all 35 assignments. The 34 launch IDs
+are pinned in [the independent roster](tests/fixtures/catalogue.rs).
+Owner 26 verifies roadmap exclusion only. Read the matching flagship or
+high-risk schema before work.
+
+- The coordinator owns authentication, entitlements, billing, tenant scope,
+  routing, shared schemas and cross-module tests. Owners report discrepancies
+  to the coordinator. They do not change those contracts from a module branch.
+- Each owner works on a single branch and PR, or a disjoint set of private
+  test inputs during foundation review. Record the spec, relevant event
+  cases, observed results and open questions. Keep synthetic cases separate
+  from live operations.
+- Assign an independent correctness and security reviewer and an independent
+  QA engineer per module. Cover architecture and domain review explicitly.
+  Schedule small waves within the available slots. For four slots, keep one
+  coordinator and use the other three for owners or one owner and two reviewers.
+  Reuse reviewers across waves without self-review.
+- Record the tested tree, failures, acceptance status and outstanding product
+  decisions. Keep changes queued for owner signing while unrelated work proceeds.
+  Follow the [workspace guide](implementation/28-codex-workspace-setup.md)
+  and [project skills](skills/README.md).
