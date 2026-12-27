@@ -31,3 +31,49 @@ eligibility rule is introduced.
 cargo test --locked --offline -p tjarvis-api --all-features
 cargo clippy --locked --offline -p tjarvis-api --all-targets --all-features -- -D warnings
 ```
+
+## Dashboard response checks
+
+The [typed client](../apps/dashboard/app/lib/api/client.ts) validates the
+current anonymous [API contract](../apps/api/openapi/openapi.yaml) at runtime.
+Both the named wrappers and `apiRequestJson` check the method and canonical
+path before fetching. Prefer the named wrappers for their route-specific
+TypeScript types. The generic type argument alone cannot verify a response.
+
+The 11 reads require HTTP 200, JSON, the expected placeholder and the
+complete route shape. The eight server reads must identify the requested
+guild. Nested health entries and module checks must agree with their parent.
+Anonymous identity, membership, guild modules and audit history stay empty.
+Setup cannot proceed and access decisions confer no authority. The static
+catalogue can describe modules without enabling them.
+
+The seven action wrappers still submit to their existing routes. A client
+response check cannot undo a request or replace server authorization. These
+actions currently accept only their own structured HTTP 501 error. Other
+responses, unexpected fields, redirects and transport errors produce a fixed
+message without copying raw data to the caller. Requests disable caching.
+The [guards](../apps/dashboard/app/lib/api/response-guards.ts) deliberately
+require coordinated updates for new fields, authenticated reads or action
+successes. No dashboard page switches data sources in this change.
+
+### Reproduce offline
+
+With the locked dependencies cached, use Node 24 and the pinned pnpm in an
+isolated checkout with no service credentials. Run from the repository root.
+
+```sh
+cargo test --locked --offline -p tjarvis-api --test route_smoke
+cd apps/dashboard
+pnpm install --frozen-lockfile --ignore-scripts --offline
+pnpm run typecheck
+pnpm run lint
+node --test tests/api-client.test.cjs
+pnpm run build
+```
+
+The [client test](../apps/dashboard/tests/api-client.test.cjs) compiles the
+actual client in a temporary directory and starts the existing Axum route
+smoke test with `TJARVIS_PRINT_CLIENT_FIXTURES=1` for that child process only.
+The smoke test uses an in-process router. The client receives those synthetic
+responses and deliberate mutations through a mock transport. No server,
+external endpoint, account or database is needed.

@@ -1,4 +1,4 @@
-import {
+import type {
   AccessRuleCreate,
   AccessRuleUpdate,
   AccessRulesResponse,
@@ -16,8 +16,9 @@ import {
   SetupResponse,
   SyncResult,
   SyncStateResponse,
-} from "@/app/lib/api/types";
-import { toApiErrorEnvelope } from "@/app/lib/api/errors";
+} from "./types";
+import { isApiErrorEnvelope, toApiErrorEnvelope } from "./errors";
+import { responseContract, routeSegment } from "./response-guards";
 
 type ApiResponse<T> = T | ApiErrorEnvelope;
 type ApiRoute = `/v1${string}`;
@@ -40,7 +41,7 @@ const API_BASE_PATH = "";
 export const apiRoutes = {
   me: (): "/v1/me" => "/v1/me",
   meGuilds: (): "/v1/me/guilds" => "/v1/me/guilds",
-  guild: (guildId: string): GuildRoute => `/v1/guilds/${encodeURIComponent(guildId)}` as GuildRoute,
+  guild: (guildId: string): GuildRoute => `/v1/guilds/${routeSegment(guildId)}` as GuildRoute,
   sync: (guildId: string): `${GuildRoute}/sync` => `${apiRoutes.guild(guildId)}/sync` as `${GuildRoute}/sync`,
   syncState: (guildId: string): `${GuildRoute}/sync-state` =>
     `${apiRoutes.guild(guildId)}/sync-state` as `${GuildRoute}/sync-state`,
@@ -48,7 +49,7 @@ export const apiRoutes = {
     `${apiRoutes.guild(guildId)}/modules` as GuildModulesRoute,
   modules: (): "/v1/modules/catalog" => "/v1/modules/catalog",
   moduleConfig: (guildId: string, moduleId: string): GuildModuleRoute =>
-    `${apiRoutes.guildModules(guildId)}/${encodeURIComponent(moduleId)}` as GuildModuleRoute,
+    `${apiRoutes.guildModules(guildId)}/${routeSegment(moduleId)}` as GuildModuleRoute,
   modulePublish: (guildId: string, moduleId: string): `${GuildModuleRoute}/publish` =>
     `${apiRoutes.moduleConfig(guildId, moduleId)}/publish` as `${GuildModuleRoute}/publish`,
   moduleTest: (guildId: string, moduleId: string): `${GuildModuleRoute}/test` =>
@@ -58,7 +59,7 @@ export const apiRoutes = {
   accessRules: (guildId: string): GuildAccessRulesRoute =>
     `${apiRoutes.guild(guildId)}/access-rules` as GuildAccessRulesRoute,
   accessRule: (guildId: string, ruleId: string): `${GuildAccessRulesRoute}/${string}` =>
-    `${apiRoutes.accessRules(guildId)}/${encodeURIComponent(ruleId)}` as `${GuildAccessRulesRoute}/${string}`,
+    `${apiRoutes.accessRules(guildId)}/${routeSegment(ruleId)}` as `${GuildAccessRulesRoute}/${string}`,
   auditLogs: (guildId: string): `${GuildRoute}/audit-logs` =>
     `${apiRoutes.guild(guildId)}/audit-logs` as `${GuildRoute}/audit-logs`,
   health: (guildId: string): `${GuildRoute}/health` => `${apiRoutes.guild(guildId)}/health` as `${GuildRoute}/health`,
@@ -66,46 +67,41 @@ export const apiRoutes = {
 } as const;
 
 async function requestJson<T>(path: ApiRoute, options: ApiRequestInit = {}): Promise<ApiResponse<T>> {
-  const headers = new Headers(options.headers ?? {});
-
-  const method = (options.method ?? "GET") as RequestMethod;
-  const requestBody = options.body as BodyPayload | undefined;
-  const hasBody = requestBody !== undefined;
-
-  if (hasBody && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const init: RequestInit = {
-    ...options,
-    method,
-    headers,
-    body: hasBody ? JSON.stringify(requestBody) : undefined,
-  };
-
   try {
-    const response = await fetch(`${API_BASE_PATH}${path}`, init);
-    let payload: unknown = null;
+    const method = options.method ?? "GET";
+    const contract = responseContract(method, path);
+    if (!contract || (method === "GET" && options.body !== undefined)) return toApiErrorEnvelope(null);
 
-    if (response.headers.get("content-type")?.includes("application/json")) {
-      payload = await response.json();
-    } else if (response.status === 204) {
-      payload = null;
-    } else {
-      payload = await response.text();
+    const headers = new Headers(options.headers);
+    if (options.body !== undefined && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
     }
+    const response = await fetch(`${API_BASE_PATH}${path}`, {
+      ...options,
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      redirect: "error",
+      cache: "no-store",
+    });
+    const mediaType = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+    if (response.redirected || mediaType !== "application/json") return toApiErrorEnvelope(null);
 
-    if (!response.ok) {
-      return toApiErrorEnvelope(payload);
+    const payload: unknown = await response.json();
+    if ("action" in contract) {
+      // Only surface the documented error for this method and route.
+      if (response.status === 501 && isApiErrorEnvelope(payload) &&
+          payload.error.code === "NOT_IMPLEMENTED" &&
+          payload.error.message === "Route is scaffold-only in this API foundation slice" &&
+          payload.error.details === contract.action + " is intentionally placeholder") {
+        return toApiErrorEnvelope(payload);
+      }
+      return toApiErrorEnvelope(null);
     }
-
-    if (payload === null) {
-      return {} as T;
-    }
-
+    if (response.status !== 200 || !contract.read(payload)) return toApiErrorEnvelope(null);
     return payload as T;
-  } catch (error) {
-    return toApiErrorEnvelope(error);
+  } catch {
+    return toApiErrorEnvelope(null);
   }
 }
 
