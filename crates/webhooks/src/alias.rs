@@ -296,8 +296,41 @@ impl WebhookAlias {
         }
     }
 
+    /// Partial discovery filter. This does not bind a guild, alias or destination.
     pub fn matches_filter(&self, filter: &AliasScopeFilter) -> bool {
         self.scope.matches_filter(filter) && self.enabled
+    }
+
+    /// Check a concrete request against this enabled alias and both allowlists.
+    /// Use a fully resolved scope. Missing scope data must not default to global.
+    /// A match does not verify permissions, entitlements or delivery readiness.
+    #[must_use]
+    pub fn matches_delivery_scope(
+        &self,
+        guild_id: &str,
+        alias_id: &str,
+        module_id: &str,
+        target_channel_id: &str,
+    ) -> bool {
+        fn concrete(id: &str) -> bool {
+            !id.is_empty()
+                && id != ALL_SCOPE_MARKER
+                && id.trim() == id
+                && !id.chars().any(char::is_control)
+        }
+
+        self.enabled
+            && self.guild_id == guild_id
+            && self.id.as_str() == alias_id
+            && self.target_channel_id == target_channel_id
+            && [guild_id, alias_id, module_id, target_channel_id]
+                .into_iter()
+                .all(concrete)
+            && (self.scope.allows_all_module() || self.scope.module_scope.contains(module_id))
+            && (self.scope.allows_all_channels()
+                || self.scope.channel_scope.contains(target_channel_id))
+            // Never silently discard a malformed restriction from a mixed list.
+            && self.scope.module_scope.iter().chain(&self.scope.channel_scope).all(|id| concrete(id))
     }
 
     pub fn scope_projection(&self) -> WebhookAliasScopeProjection {
@@ -330,6 +363,7 @@ impl WebhookAliasScopeRule {
         }
     }
 
+    /// Optional discovery dimensions cannot authorize a concrete delivery.
     pub fn is_match(&self, module_id: Option<&str>, channel_id: Option<&str>) -> bool {
         let filter = AliasScopeFilter {
             module_id: module_id.map(ToString::to_string),
