@@ -26,6 +26,24 @@ not authenticate users, choose paid features, establish shard ownership,
 or validate all Discord protocol fields. No new subscription, bot
 permission, persistence, delivery or network operation is added.
 
+## Shard count and routing
+
+`GuildShardRouting::new(count)` and `GatewayConfig::shard_plan()` now
+return `Option`. A zero count yields `None`. Callers must handle it
+before planning or routing and recompile against these Rust signatures.
+The disconnected bootstrap checks its fixed development count. The
+serialized configuration and successful plan shapes are unchanged.
+
+For a positive count, routing still uses `(guild_id >> 22) % count`.
+Planning produces the same ordered shard IDs and configured owner as before.
+Use a trusted, capacity-checked count when materializing the entire plan.
+These helpers neither contact Discord for a recommendation nor verify
+ownership of a live shard.
+
+Run `cargo test --locked --offline -p tjarvis-discord --test shard_routing`
+to check zero counts, the wire round trip, formula boundaries and agreement
+between routing and plans for all three count sources.
+
 ## Acceptance checks
 
 - [x] Reject missing and conflicting scope before invoking module code.

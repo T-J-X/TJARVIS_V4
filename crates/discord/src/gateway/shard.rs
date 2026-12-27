@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use serde::{Deserialize, Serialize};
 
 pub type ShardId = u32;
@@ -26,15 +28,18 @@ pub struct ShardState {
 
 #[derive(Debug, Clone, Copy)]
 pub struct GuildShardRouting {
-    shard_count: u32,
+    shard_count: NonZeroU32,
 }
 
 impl GuildShardRouting {
-    pub fn new(shard_count: u32) -> Self {
-        Self { shard_count }
+    /// A zero count has no valid destination for any guild.
+    pub fn new(shard_count: u32) -> Option<Self> {
+        Some(Self {
+            shard_count: NonZeroU32::new(shard_count)?,
+        })
     }
 
     pub fn guild_to_shard(&self, guild_id: u64) -> ShardId {
-        ((guild_id >> 22) % u64::from(self.shard_count)) as ShardId
+        ((guild_id >> 22) % u64::from(self.shard_count.get())) as ShardId
     }
 }

@@ -50,7 +50,12 @@ impl GatewayConfig {
         }
     }
 
-    pub fn shard_plan(&self) -> ShardPlan {
+    /// Build the configured plan only when at least one shard can receive events.
+    pub fn shard_plan(&self) -> Option<ShardPlan> {
+        if self.shard_count == 0 {
+            return None;
+        }
+
         let planned_shards = (0..self.shard_count)
             .map(|shard_id| ShardSpec {
                 shard_id,
@@ -59,10 +64,10 @@ impl GatewayConfig {
             })
             .collect();
 
-        ShardPlan {
+        Some(ShardPlan {
             shard_count: self.shard_count,
             source: self.shard_count_source.clone(),
             planned_shards,
-        }
+        })
     }
 }

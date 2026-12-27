@@ -31,6 +31,8 @@ impl BootstrapResult {
 
 pub fn bootstrap_gateway() -> BootstrapResult {
     let shard_config = GatewayConfig::for_development();
+    let _routing = GuildShardRouting::new(shard_config.shard_count)
+        .expect("development gateway has a positive shard count");
     let lifecycle = ShardLifecycleState::Idle;
     let reconnect_policy = ReconnectPolicy::default();
 
@@ -61,8 +63,6 @@ pub fn bootstrap_gateway() -> BootstrapResult {
         .map(|target| target.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-
-    let _ = GuildShardRouting::new(shard_config.shard_count);
 
     BootstrapResult {
         shard_config,
