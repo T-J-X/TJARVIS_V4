@@ -59,3 +59,31 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · welcome role health
+
+The [welcome role diagnostic](../apps/bot/src/onboarding.rs) checks one
+configured role against the current guild's dispatch context and synced
+role list. It returns a [health state](../implementation/20-module-health-check-contract.md).
+It never assigns a role or sends a message.
+
+| Result | What to check |
+| --- | --- |
+| `broken_reference` | Check the guild and selected role. The default role and missing or duplicate matches cannot be used. |
+| `sync_required` | Refresh the role list and both positions. Supply only current roles eligible for manual assignment. |
+| `intent_required` | Confirm the member intent is available for this bot. |
+| `missing_permission` | Verify that the platform resolved the typed role management capability for this guild. |
+| `role_hierarchy_failed` | Select a role strictly below the bot's highest role. Recheck after role changes. |
+| `ready` | The role diagnostic passed. Caller authority, safe role eligibility and module access still require independent checks. |
+
+For [acceptance](../implementation/15-module-acceptance-checklist.md), run
+`cargo test --locked -p tjarvis-bot --lib onboarding::` and
+`cargo test --locked -p tjarvis-bot --test catalogue_dispatch welcome_role`.
+The synthetic join test reuses member and role IDs across two guilds and
+checks that evidence stays with its own guild. Removal and role feedback
+cannot trigger a welcome through that callback.
+
+No state is stored. The platform still needs to exclude managed and unsafe
+roles, verify fresh permissions and membership at execution time, and
+coordinate delayed retries. Delivery, role assignment, the visual editor,
+Studio access decisions and full module acceptance remain open.

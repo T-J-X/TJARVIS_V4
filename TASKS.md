@@ -40,6 +40,8 @@ owner signing, integration and live qualification outstanding.
   checks guild binding and replay keys with a test ledger.
   [Ban case checks](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks)
   require a target-specific decision and a lower role before preparing a key.
+  [Welcome role health](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health)
+  checks the current guild, synced roles, member intent and role hierarchy.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
 

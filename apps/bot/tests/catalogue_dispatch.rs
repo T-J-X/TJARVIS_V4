@@ -20,6 +20,8 @@ use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 mod fixtures;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
+#[path = "fixtures/welcome_role.rs"]
+mod welcome_role;
 use fixtures::{DECLARED_ONLY, SUBSCRIBERS, UNROUTED};
 
 fn wire_names() -> BTreeSet<&'static str> {
