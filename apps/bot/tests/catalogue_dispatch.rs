@@ -18,6 +18,8 @@ use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
+#[path = "fixtures/ticket_intake.rs"]
+mod ticket_intake;
 use fixtures::{DECLARED_ONLY, SUBSCRIBERS, UNROUTED};
 
 fn wire_names() -> BTreeSet<&'static str> {

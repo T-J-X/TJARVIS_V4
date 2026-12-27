@@ -1,3 +1,14 @@
+pub mod tickets;
+
+// Contract 04 joins opaque identifiers with colons. Reject ambiguous
+// segments instead of trimming them into another operation's key.
+fn valid_key_segment(value: &str) -> bool {
+    !value.is_empty()
+        && !value
+            .chars()
+            .any(|c| c == ':' || c.is_whitespace() || c.is_control())
+}
+
 pub const PACKAGE_NAME: &str = "modules";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
