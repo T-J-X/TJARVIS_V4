@@ -34,6 +34,8 @@ mod invite_delta;
 mod join_rate;
 #[path = "fixtures/mesh_create.rs"]
 mod mesh_create;
+#[path = "fixtures/message_batch.rs"]
+mod message_batch;
 #[path = "fixtures/private_watchlist.rs"]
 mod private_watchlist;
 #[path = "fixtures/relay_consent.rs"]

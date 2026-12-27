@@ -59,3 +59,21 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · message count
+
+The [message counter](../crates/modules/src/analytics.rs) counts distinct
+message IDs within one caller-bounded batch of creates. It needs no
+content or user IDs and retains no identifiers after the call. A confirmed
+empty batch yields zero. A missing feed or mixed guilds yield no total.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Coverage | Run `cargo test --locked -p tjarvis-modules analytics::`. Require complete coverage for the exact guild and batch, including intent and uninterrupted collection. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch message_batch`. Check replay and shared sequence numbers. Even an explicit request in both plan views cannot subscribe this module to departures. |
+| Interpretation | Never sum overlapping batches. Member joins alone cannot establish net growth. This count supplies no export or access authority. |
+
+The [gateway](../implementation/02-gateway-sharding-contract.md) can shed
+analytics work under load. The caller must mark such coverage incomplete.
+Historical aggregation, retention, export permissions and dashboard
+integration remain open.
