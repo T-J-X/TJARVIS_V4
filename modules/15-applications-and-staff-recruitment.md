@@ -59,3 +59,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · private review
+
+The [destination check](../crates/modules/src/applications.rs) handles the
+first review post for a pending submission to a live form. It compares the
+trusted guild, form, submission and applicant with the original interaction.
+It accepts only the original review channel with current evidence of privacy
+and posting capability. It never takes answers or reviewer notes as input.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Destination | Run `cargo test --locked -p tjarvis-modules applications::`. Lost privacy, a channel change or an ineligible state must block selection. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch application_review`. Replaying one interaction under a new gateway sequence must keep the same interaction key. |
+| Confidentiality | Withhold the post if the original binding or a current check is missing. A private channel alone cannot establish reviewer authority. Keep record identifiers and keys out of logs. |
+
+The [schema](../implementation/high-risk-schemas/applications-staff-recruitment-schema.md)
+keeps the review channel on the mutable form. A retry cannot recover the
+original binding by rereading that form. The platform must authenticate
+intake and preserve the binding. The key makes no reservation and two
+different interactions for one submission have different keys.
+
+This slice stores and sends nothing. Reviewer access, retention, durable
+duplicate suppression, role checks, decisions, notifications and the form
+editor remain open. The specification and catalogue disagree on pricing.
+Neither grants access.

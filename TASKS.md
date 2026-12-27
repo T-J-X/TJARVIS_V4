@@ -52,6 +52,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Guild-scoped mesh destinations, mapping reuse and echo suppression |
 | [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Join thresholds, member intent and per-guild sampling windows |
 | [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules and content access on eligible creates and edits |
+| [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and interaction replay |
 
 ## Module assignment and review
 
