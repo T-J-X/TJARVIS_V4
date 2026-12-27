@@ -16,6 +16,8 @@ use tjarvis_discord::gateway::{
 use tjarvis_modules::all_modules;
 use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 
+#[path = "fixtures/auto_responder.rs"]
+mod auto_responder;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
 #[path = "fixtures/join_rate.rs"]

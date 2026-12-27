@@ -59,3 +59,27 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · grouped literal triggers
+
+The [literal matcher](../crates/modules/src/auto_responder.rs) compares an
+eligible message with a single enabled rule in a resolved group. It supports
+exact, contains, starts-with and ends-with comparisons on the supplied
+strings, preserving capitalization and whitespace. It reads at most once,
+stores nothing and returns only an outcome.
+
+For an automatic trigger, verify the guild, module, group and rule. Confirm
+the event is a complete create or edit from a verified human source.
+Unconfirmed message content intent produces `intent_required` for eligible
+rules. Never substitute a prior body for a partial edit.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Matching | Run `cargo test --locked -p tjarvis-modules auto_responder::`. Invalid bindings, empty patterns, regex and unsupported response types must skip the body reader. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch auto_responder`. Check both message events, excluded routes, disabled groups, unknown origin, partial edits and missing intent. |
+| Safety | DM and delete require a positive configured cooldown. All negative durations are rejected. The matcher cannot enforce elapsed cooldowns or authorize responses. |
+
+The caller must resolve access, conditions and origin independently. This
+slice excludes ungrouped rules, bot and webhook responses, regex execution,
+slash fallback, storage and delivery. [Timeout protection, cooldowns](../implementation/high-risk-schemas/auto-responder-triggers-schema.md),
+idempotency, the editor and full module acceptance remain open.

@@ -1,3 +1,4 @@
+pub mod auto_responder;
 pub mod events;
 pub mod moderation;
 pub mod tickets;
