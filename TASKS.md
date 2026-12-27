@@ -62,6 +62,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 | [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |
 | [Server Analytics](modules/20-server-analytics-and-insights.md#local-acceptance--message-count) | Distinct messages in one complete guild batch |
+| [Voice Features](modules/21-voice-features.md#local-acceptance--voice-observations) | Session continuity, explicit departures and cross-guild replay |
 
 ## Module assignment and review
 

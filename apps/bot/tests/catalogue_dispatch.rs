@@ -46,6 +46,8 @@ mod sticky_repost;
 mod ticket_intake;
 #[path = "fixtures/vanity_route.rs"]
 mod vanity_route;
+#[path = "fixtures/voice_observation.rs"]
+mod voice_observation;
 #[path = "fixtures/welcome_role.rs"]
 mod welcome_role;
 use fixtures::{DECLARED_ONLY, SUBSCRIBERS, UNROUTED};
