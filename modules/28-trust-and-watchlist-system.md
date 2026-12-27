@@ -59,3 +59,25 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · restricted watchlist check
+
+The [passive check](../crates/modules/src/watchlist.rs) evaluates a member
+update for one authenticated viewer. The platform must independently confirm
+an authorised watchlist role for that viewer in the same guild. An active
+subscription, founder label or ordinary module access cannot supply this
+evidence. Missing or stale authority stops the lookup. The test caller
+also withholds evaluation unless the [central flag](../implementation/19-feature-flag-contract.md)
+`trust_watchlist.enabled` is confirmed on.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Private evaluation | Run `cargo test --locked -p tjarvis-modules watchlist::`. The current role and entry must be valid for the same evaluation time. Require a unique active record with a known future expiry. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch private_watchlist`. Replay a member update after revocation and use the same subject in two guilds. The callback must acknowledge a match and a miss identically. |
+| Confidentiality | A match is sensitive. Keep it out of public responses, logs and metrics. No reasons, trust signals or scores enter this check. It stores and sends nothing. |
+
+The [schema](../implementation/high-risk-schemas/trust-watchlist-schema.md)
+allows multiple entries and a null expiry. Until those cases are defined,
+return no record for an ambiguous lookup and withhold a match for an
+unknown expiry. Role resolution, retention, audit routing and human review
+remain open. This check cannot authorise enforcement or score a member.

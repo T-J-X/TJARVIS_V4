@@ -28,6 +28,8 @@ mod invite_delta;
 mod join_rate;
 #[path = "fixtures/mesh_create.rs"]
 mod mesh_create;
+#[path = "fixtures/private_watchlist.rs"]
+mod private_watchlist;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
 #[path = "fixtures/welcome_role.rs"]
