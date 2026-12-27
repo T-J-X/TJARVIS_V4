@@ -59,3 +59,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · join rate
+
+The [offline diagnostic](../crates/modules/src/verification.rs) compares a
+trusted, current join count with the configured threshold for the same
+guild and time window. It never increments the count. The threshold is
+exceeded only when the supplied count is strictly greater. At a threshold
+of ten, the eleventh join exceeds it.
+
+- An unavailable member intent stops automatic checks with
+  `intent_required`. Manual panels are a separate path.
+- A missing, stale, partial or mismatched count cannot stand in for zero.
+  Refresh the aggregate after changing the window.
+- Nonpositive settings produce no comparison. Their operational meaning
+  remains undecided.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Threshold | Run `cargo test --locked -p tjarvis-modules verification::` for exact boundaries, large counts, disabled settings, unknown intent and stale evidence. |
+| Tenant isolation | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch join_rate` with the same synthetic member in two guilds. Updates cannot trigger a join comparison. |
+| Privacy and enforcement | The diagnostic stores nothing and accepts no member identity or challenge content. Neither outcome grants a role, rejects a member or activates lockdown. |
+
+The [verification workflow](../implementation/high-risk-schemas/verification-anti-raid-schema.md)
+still requires a trusted counter, per-user and per-guild throttles, audited
+decisions, a fresh role hierarchy check, owner controls and dashboard tests.

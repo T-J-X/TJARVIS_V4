@@ -1,2 +1,5 @@
-//! Gateway bootstrap and dispatch entry points. Importing these starts no sessions.
+//! Gateway entry points and offline diagnostics. Importing these starts no sessions.
 pub mod gateway;
+pub mod onboarding;
+pub mod threads;
+pub mod voice;

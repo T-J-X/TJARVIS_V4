@@ -1,4 +1,7 @@
-use crate::gateway::{capability::Capability, event::NormalizedGatewayEventType};
+use crate::gateway::{
+    capability::Capability,
+    event::{NormalizedGatewayEvent, NormalizedGatewayEventType},
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,12 +161,32 @@ pub fn sync_targets_for_event(
         | NormalizedGatewayEventType::ChannelUpdate
         | NormalizedGatewayEventType::ChannelDelete => &[GuildSyncTarget::Channels],
         NormalizedGatewayEventType::ScheduledEventCreate
-        | NormalizedGatewayEventType::ScheduledEventUpdate => &[GuildSyncTarget::ScheduledEvents],
+        | NormalizedGatewayEventType::ScheduledEventUpdate
+        | NormalizedGatewayEventType::ScheduledEventDelete => &[GuildSyncTarget::ScheduledEvents],
         NormalizedGatewayEventType::WebhooksUpdate => &[GuildSyncTarget::Webhooks],
         NormalizedGatewayEventType::Ready | NormalizedGatewayEventType::Unknown(_) => &[],
     }
 }
 
+/// Plan work only for a dispatch frame belonging to the caller's selected guild.
+/// This checks scope and targets. It performs no sync or permission checks.
+pub fn incremental_plan(guild_id: &str, event: &NormalizedGatewayEvent) -> Option<GuildSyncPlan> {
+    // Skip unrelated traffic before inspecting the payload or allocating a plan.
+    if event.source_op != 0
+        || sync_targets_for_event(&event.event_type).is_empty()
+        || !event.matches_guild(guild_id)
+    {
+        return None;
+    }
+    Some(build_plan(
+        guild_id,
+        &event.event_type,
+        SyncMode::Incremental,
+    ))
+}
+
+/// Map a trusted event kind to targets. Use [`incremental_plan`] for gateway
+/// frames so the raw payload and the caller's guild are verified together.
 pub fn build_plan(
     guild_id: impl Into<String>,
     event_type: &NormalizedGatewayEventType,

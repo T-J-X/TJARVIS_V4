@@ -5,12 +5,13 @@ interface ModuleHealthBadgeProps {
 }
 
 export function ModuleHealthBadge({ state, healthState, hasWarnings }: ModuleHealthBadgeProps): JSX.Element {
-  const label = hasWarnings || state === "needs_setup" || healthState !== "ready" ? "Attention" : "Active";
-  const tone = hasWarnings || healthState === "missing_permission" ? "warning" : "ready";
+  const needsAttention = hasWarnings || state === "needs_setup" || healthState !== "ready";
+  const label = state === "disabled" ? "Disabled" : needsAttention ? "Attention" : "Active";
+  const tone = state === "disabled" ? "disabled" : needsAttention ? "warning" : "ready";
 
   return (
     <span className={`module-status-badge module-status-${tone}`}>
-      {label} ({state})
+      {label}
     </span>
   );
 }

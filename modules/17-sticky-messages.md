@@ -59,3 +59,22 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · repost window
+
+The [repost selector](../crates/modules/src/sticky.rs) checks the original
+message, sticky, current channel and due window in one guild. The caller
+must establish the message origin and schedule separately. Keep the
+original window across retries and recheck pause state, cooldown and
+channel access each time.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Selection | Run `cargo test --locked -p tjarvis-modules sticky::`. Reject early or stale windows, echoes and unknown origins without reading a message body. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch sticky_repost`. The same window yields one observed key per guild across gateway sequences. Check the typed send capability and current target. |
+| Delivery | The [window key](../implementation/04-rate-limit-idempotency-contract.md) groups eligible triggers for one sticky. The platform must enforce limits and atomically claim the key before delivery. |
+
+No message is stored, sent or deleted here. The scheduler, editor, logs
+and preview remain open. Confirm the commercial and alias settings before
+integration. Any future removal requires separate permission and proof that
+the target is the tracked bot-owned sticky.

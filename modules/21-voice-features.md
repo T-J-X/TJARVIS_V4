@@ -59,3 +59,22 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · voice observations
+
+The [observer](../apps/bot/src/voice.rs) compares a routed
+`VOICE_STATE_UPDATE` with independently verified state for one member.
+It returns only a join, move or leave. Unknown prior state, stale sync or
+an absent channel cannot establish a change. Only an explicit null channel
+can end a known connection. Decode [original frames](../docs/gateway-normalization.md)
+before inspecting the channel or session.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Observations | Run `cargo test --locked -p tjarvis-bot --lib voice::`. Supply current intent, matching guild, member, shard and voice session, plus verified ordering within the gateway session. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch voice_observation`. Replay a departure after a rejoin. Verify that a second guild needs its own evidence. |
+| Cleanup | A departure proves neither room ownership nor vacancy. Require both checks, current channel permissions and idempotent delivery before any cleanup. |
+
+The caller must refresh evidence after each accepted change and withhold
+it across unknown gaps. Live session tracking, retention, XP, dashboard
+controls and all Discord operations remain open.

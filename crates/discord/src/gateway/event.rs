@@ -2,6 +2,8 @@ use crate::gateway::shard::ShardId;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+mod payload;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawGatewayEvent {
     pub op: i32,
@@ -9,14 +11,40 @@ pub struct RawGatewayEvent {
     pub event_type: Option<String>,
     #[serde(rename = "s")]
     pub sequence: Option<u64>,
+    #[serde(deserialize_with = "payload::deserialize")]
     pub d: Value,
     #[serde(default)]
     pub shard: Option<[u32; 2]>,
 }
 
 impl RawGatewayEvent {
+    /// Decode the original frame before converting to a JSON value. A
+    /// pre-parsed object may already have lost repeated payload identifiers.
     pub fn from_json_str(input: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(input)
+    }
+
+    fn source_shard(
+        &self,
+        kind: &NormalizedGatewayEventType,
+    ) -> Result<Option<ShardId>, &'static str> {
+        let mut pair = self.shard;
+        if matches!(kind, NormalizedGatewayEventType::Ready) {
+            if let Some(value) = self.d.get("shard") {
+                let ready =
+                    <[u32; 2]>::deserialize(value).map_err(|_| "invalid READY shard pair")?;
+                if pair.is_some_and(|envelope| envelope != ready) {
+                    return Err("conflicting gateway shard pairs");
+                }
+                pair = Some(ready);
+            }
+        }
+
+        match pair {
+            Some([id, count]) if id >= count => Err("invalid gateway shard range"),
+            Some([id, _]) => Ok(Some(id)),
+            None => Ok(None),
+        }
     }
 }
 
@@ -34,6 +62,7 @@ pub enum NormalizedGatewayEventType {
     ChannelDelete,
     ScheduledEventCreate,
     ScheduledEventUpdate,
+    ScheduledEventDelete,
     WebhooksUpdate,
     Unknown(String),
 }
@@ -59,6 +88,7 @@ impl NormalizedGatewayEventType {
             "CHANNEL_DELETE" => Self::ChannelDelete,
             "GUILD_SCHEDULED_EVENT_CREATE" => Self::ScheduledEventCreate,
             "GUILD_SCHEDULED_EVENT_UPDATE" => Self::ScheduledEventUpdate,
+            "GUILD_SCHEDULED_EVENT_DELETE" => Self::ScheduledEventDelete,
             "WEBHOOKS_UPDATE" => Self::WebhooksUpdate,
             _ => return None,
         })
@@ -78,6 +108,7 @@ impl NormalizedGatewayEventType {
             Self::ChannelDelete => "CHANNEL_DELETE",
             Self::ScheduledEventCreate => "GUILD_SCHEDULED_EVENT_CREATE",
             Self::ScheduledEventUpdate => "GUILD_SCHEDULED_EVENT_UPDATE",
+            Self::ScheduledEventDelete => "GUILD_SCHEDULED_EVENT_DELETE",
             Self::WebhooksUpdate => "WEBHOOKS_UPDATE",
             Self::Unknown(other) => other,
         }
@@ -95,6 +126,10 @@ pub struct NormalizedGatewayEvent {
     pub payload: Value,
 }
 
+pub(super) fn valid_key(value: &str) -> bool {
+    !value.is_empty() && value.trim() == value && !value.chars().any(char::is_control)
+}
+
 impl NormalizedGatewayEvent {
     pub fn from_raw(raw: RawGatewayEvent) -> Result<Self, String> {
         let event_type = NormalizedGatewayEventType::from_raw(raw.event_type.as_deref());
@@ -102,7 +137,7 @@ impl NormalizedGatewayEvent {
         let dedupe_key = build_dedupe_key(&event_type, raw.sequence, guild_id.as_deref());
 
         Ok(Self {
-            source_shard: raw.shard.map(|[shard_id, _]| shard_id),
+            source_shard: raw.source_shard(&event_type)?,
             source_op: raw.op,
             event_type,
             sequence: raw.sequence,
@@ -110,6 +145,37 @@ impl NormalizedGatewayEvent {
             dedupe_key,
             payload: raw.d,
         })
+    }
+
+    /// Check the caller's expected guild against both the normalized scope
+    /// and the original payload before dispatch or incremental sync.
+    pub(super) fn matches_guild(&self, guild: &str) -> bool {
+        use NormalizedGatewayEventType as Kind;
+
+        if !valid_key(guild) || self.guild_id.as_deref() != Some(guild) {
+            return false;
+        }
+
+        // A normalized event can also be constructed directly. Recheck the payload
+        // without treating a channel, message or role ID as a tenant identifier.
+        let guild_id = self.payload.get("guild_id");
+        match &self.event_type {
+            Kind::Ready => false,
+            Kind::GuildCreate | Kind::GuildUpdate | Kind::GuildDelete => {
+                let id = self.payload.get("id");
+                (id.is_some() || guild_id.is_some())
+                    && [id, guild_id]
+                        .into_iter()
+                        .flatten()
+                        .all(|value| value.as_str() == Some(guild))
+            }
+            Kind::Unknown(name)
+                if name == "none" || !valid_key(name) || Kind::known(name).is_some() =>
+            {
+                false
+            }
+            _ => guild_id.and_then(serde_json::Value::as_str) == Some(guild),
+        }
     }
 
     pub fn sample_ready() -> Self {
@@ -149,6 +215,7 @@ fn extract_guild_id(event_type: &NormalizedGatewayEventType, payload: &Value) ->
         | NormalizedGatewayEventType::ChannelDelete
         | NormalizedGatewayEventType::ScheduledEventCreate
         | NormalizedGatewayEventType::ScheduledEventUpdate
+        | NormalizedGatewayEventType::ScheduledEventDelete
         | NormalizedGatewayEventType::WebhooksUpdate => payload
             .get("guild_id")
             .and_then(|id| id.as_str())

@@ -1,3 +1,29 @@
+pub mod alliance;
+pub mod analytics;
+pub mod applications;
+pub mod auto_responder;
+pub mod boosters;
+pub mod dynamic_channels;
+pub mod economy;
+pub mod events;
+pub mod invites;
+pub mod moderation;
+pub mod personalizer;
+pub mod sticky;
+pub mod tickets;
+pub mod translations;
+pub mod verification;
+pub mod watchlist;
+
+// Contract 04 joins opaque identifiers with colons. Reject ambiguous
+// segments instead of trimming them into another operation's key.
+fn valid_key_segment(value: &str) -> bool {
+    !value.is_empty()
+        && !value
+            .chars()
+            .any(|c| c == ':' || c.is_whitespace() || c.is_control())
+}
+
 pub const PACKAGE_NAME: &str = "modules";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

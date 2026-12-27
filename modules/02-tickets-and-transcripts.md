@@ -59,3 +59,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · panel intake
+
+The [intake check](../crates/modules/src/tickets.rs) compares an enabled
+panel and a resolved interaction with an independently supplied guild.
+It rejects missing, ambiguous or mismatched identifiers before preparing
+two keys. A disabled or foreign panel produces no keys.
+
+- The [interaction key](../implementation/25-discord-command-versioning-contract.md#duplicate-interaction-handling)
+  follows the Discord interaction across gateway deliveries.
+- The [ticket creation key](../implementation/flagship-schemas/tickets-schema.md#idempotency)
+  includes the guild, panel and opener. Its final segment uses the same
+  interaction ID, even when the gateway sequence changes.
+
+Keep both keys out of logs. A successful check supplies neither proof of
+identity nor a reservation. The production caller must authenticate the
+opener, verify the signed component and its source, resolve permissions
+and entitlements, and enforce [duplicate handling and rate limits](../implementation/04-rate-limit-idempotency-contract.md).
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Keys and scope | Run `cargo test --locked -p tjarvis-modules tickets::` for exact bindings, invalid segments, retry identity and debug redaction. |
+| Compiled dispatch | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch ticket_intake`. The fixture rejects foreign, disabled, unentitled, incapable and malformed inputs. Replaying a synthetic interaction reserves one entry in a test-only ledger. |
+| Privacy and storage | Nothing is stored. Keep transcripts and staff notes inaccessible until tenant binding, export authority and retention are resolved. |
+| Remaining work | This slice cannot open a real ticket. Signed commands, durable reservations, the panel and form builder, staff workflow, audit emission, delivery and device checks remain open. |

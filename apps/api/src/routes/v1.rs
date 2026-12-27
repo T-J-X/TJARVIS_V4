@@ -1,6 +1,6 @@
-use axum::extract::State;
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
+use tjarvis_modules::{all_modules, LaunchStatus, ModuleCategory, ModuleDefinition, PricingClass};
 
 use crate::app::AppState;
 use crate::contracts::{ApiResult, ModuleCatalogItem, ModuleCatalogResponse};
@@ -54,49 +54,61 @@ pub fn router() -> Router<AppState> {
         .route("/modules/catalog", get(get_modules_catalog))
 }
 
-pub async fn get_modules_catalog(
-    State(_state): State<AppState>,
-) -> ApiResult<ModuleCatalogResponse> {
+// This is a static manifest projection. It must not resolve guild state or grants.
+pub async fn get_modules_catalog() -> ApiResult<ModuleCatalogResponse> {
     Ok(Json(ModuleCatalogResponse {
         placeholder: true,
-        placeholder_reason: crate::contracts::PLACEHOLDER_REASON.to_string(),
-        modules: vec![
-            ModuleCatalogItem {
-                module_id: "events".to_string(),
-                name: "Events".to_string(),
-                summary: "Placeholder events module catalogue entry.".to_string(),
-                category: "core".to_string(),
-                launch_status: "scaffold".to_string(),
-                pricing_class: "free".to_string(),
-                required_permissions: vec!["module:events".to_string()],
-                required_intents: vec!["GUILD_MESSAGES".to_string()],
-                optional_intents: vec![],
-                webhooks_requested: false,
-                aliases_supported: false,
-                docs_slug: "events".to_string(),
-                events_consumed: vec!["message_create".to_string()],
-                commands_registered: vec!["/events status".to_string()],
-                settings_schema_version: 1,
-                retention_policy: "stateless".to_string(),
-            },
-            ModuleCatalogItem {
-                module_id: "translations-and-language-mesh".to_string(),
-                name: "Translations".to_string(),
-                summary: "Placeholder translation catalogue entry.".to_string(),
-                category: "utility".to_string(),
-                launch_status: "scaffold".to_string(),
-                pricing_class: "free".to_string(),
-                required_permissions: vec!["module:translations-and-language-mesh".to_string()],
-                required_intents: vec!["MESSAGE_CONTENT".to_string()],
-                optional_intents: vec!["GUILD_MEMBERS".to_string()],
-                webhooks_requested: false,
-                aliases_supported: true,
-                docs_slug: "translations".to_string(),
-                events_consumed: vec!["guild_update".to_string()],
-                commands_registered: vec!["/translate".to_string()],
-                settings_schema_version: 1,
-                retention_policy: "config-only".to_string(),
-            },
-        ],
+        placeholder_reason: crate::contracts::PLACEHOLDER_REASON.to_owned(),
+        modules: all_modules().iter().map(catalog_item).collect(),
     }))
+}
+
+fn catalog_item(module: &ModuleDefinition) -> ModuleCatalogItem {
+    fn labels(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    let category = match module.category {
+        ModuleCategory::Core => "core",
+        ModuleCategory::Moderation => "moderation",
+        ModuleCategory::Community => "community",
+        ModuleCategory::Automation => "automation",
+        ModuleCategory::Events => "events",
+        ModuleCategory::Voice => "voice",
+        ModuleCategory::Analytics => "analytics",
+        ModuleCategory::Economy => "economy",
+        ModuleCategory::Engagement => "engagement",
+        ModuleCategory::Social => "social",
+        ModuleCategory::Roadmap => "roadmap",
+    };
+    let launch_status = match module.launch_status {
+        LaunchStatus::Launch => "launch",
+        LaunchStatus::Roadmap => "roadmap",
+    };
+    let pricing_class = match module.pricing_class {
+        PricingClass::Free => "free",
+        PricingClass::Pro => "pro",
+        PricingClass::Mixed => "mixed",
+        PricingClass::Founder => "founder",
+        PricingClass::RoadmapOnly => "roadmap_only",
+    };
+
+    ModuleCatalogItem {
+        module_id: module.module_id.to_owned(),
+        name: module.name.to_owned(),
+        summary: module.summary.to_owned(),
+        category: category.to_owned(),
+        launch_status: launch_status.to_owned(),
+        pricing_class: pricing_class.to_owned(),
+        required_permissions: labels(module.required_permissions),
+        required_intents: labels(module.required_intents),
+        optional_intents: labels(module.optional_intents),
+        webhooks_requested: module.webhooks_requested,
+        aliases_supported: module.aliases_supported,
+        docs_slug: module.docs_slug.to_owned(),
+        events_consumed: labels(module.events_consumed),
+        commands_registered: labels(module.commands_registered),
+        settings_schema_version: module.settings_schema_version,
+        retention_policy: module.retention_policy.to_owned(),
+    }
 }

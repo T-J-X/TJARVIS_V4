@@ -1,16 +1,19 @@
-import type { ModuleManifest, ModuleHealth } from "@/app/lib/dashboard-data";
+import Link from "next/link";
+import type { ModuleListing, ModuleHealth } from "@/app/lib/dashboard-data";
 import { ModuleHealthBadge } from "@/app/components/module-health-badge";
 
 interface ExpandedModuleCardProps {
-  module: ModuleManifest;
+  module: ModuleListing;
   health: ModuleHealth;
-  onSelect?: () => void;
+  guildId: string;
+  status: NonNullable<ModuleListing["status"]>;
 }
 
 export function ExpandedModuleCard({
   module,
   health,
-  onSelect,
+  guildId,
+  status,
 }: ExpandedModuleCardProps): JSX.Element {
   return (
     <article className="module-card module-card-expanded">
@@ -19,7 +22,7 @@ export function ExpandedModuleCard({
           <h3 className="font-semibold">{module.name}</h3>
           <p className="text-xs text-slate-300">{module.summary}</p>
         </div>
-        <ModuleHealthBadge state={module.state} healthState={module.healthState} hasWarnings={module.hasWarnings} />
+        <ModuleHealthBadge state={status.state} healthState={status.healthState} hasWarnings={status.hasWarnings} />
       </header>
 
       <p className="mt-3 text-sm">{health.details}</p>
@@ -32,16 +35,14 @@ export function ExpandedModuleCard({
       </ul>
 
       <footer className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            onSelect?.();
-          }}
-          className="inline-flex rounded bg-cyan-500 px-3 py-1 text-xs font-semibold text-slate-950"
+        <span className="text-xs text-slate-300">{module.featureCount} features</span>
+        <Link
+          href={`/server/${guildId}/modules/${module.moduleId}`}
+          aria-label={`Inspect ${module.name}`}
+          className="inline-flex min-h-11 items-center rounded bg-cyan-400 px-3 text-sm font-semibold text-slate-950"
         >
-          Open Config
-        </button>
-        <p className="text-xs text-slate-300">Module ID: {module.moduleId}</p>
+          Inspect
+        </Link>
       </footer>
     </article>
   );

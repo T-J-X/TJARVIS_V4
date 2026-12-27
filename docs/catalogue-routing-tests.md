@@ -22,6 +22,17 @@ decisions about missing and ambiguous inputs.
 - [x] Pass a synthetic gateway event through `dispatch_with_noop` for all
   256 required sets against all 256 available sets of the eight built-in
   capabilities. Check callback counts and distinct custom keys.
+- [x] Request every tested event for every catalogue entry in synthetic
+  worker rows. Deserialize the plan and verify handler selection, capability
+  checks and callback counts through the [bot router](compiled-gateway.md).
+  The [independent fixture](../apps/bot/tests/fixtures/catalogue_subscriptions.rs)
+  lists accepted wires per entry and events with no recipients. Audit and
+  Bump Reminders have no supported Discord wire today. Music is roadmap-only.
+- [x] Check two guilds, conflicting payload keys, partial frames, control
+  traffic, missing and repeated grants, a duplicated receiver and a stale
+  plan falsely enabling Music. Revoking Translations must leave other edit
+  handlers and the other guild alone. A custom key matching the display name
+  of a required typed capability must still be denied.
 - [x] Exercise the default Axum router in process. Compare anonymous reads
   with self-asserted user, customer, guild, founder and access claims.
   Check billing identity labels and fixture markers. Module and grant
@@ -30,13 +41,29 @@ decisions about missing and ambiguous inputs.
   delivery, rate limits, idempotency, retention, persistence or UI.
   Database migrations, live delivery and device testing are out of scope.
 
+## Static catalogue
+
+`GET /v1/modules/catalog` projects the [Rust registry](../crates/modules/src/lib.rs)
+in manifest order. Its [public response](../apps/api/openapi/openapi.yaml)
+has 16 fields per entry. The response remains a placeholder. It includes
+the 34 launch targets and Music with `launch_status: roadmap`. A launch label
+does not indicate a running handler, published commands or an enabled module.
+
+The registry's category, launch and pricing labels use lowercase snake case
+on this route. Pricing labels are provisional metadata. They confer no grant
+and do not resolve differences between module briefs and dashboard fixtures.
+The endpoint does not read guild repositories. Guild module state, customer
+linkage and access decisions remain separate.
+
 ## What remains unverified
 
-The catalogue API returns sample entries. Access summaries include sample
+The catalogue API mirrors registry metadata. Access summaries include sample
 permission rows. Neither is a source of authenticated access. The permission
 evaluator receives a prefiltered context without actor or guild identity.
 The capability gate receives a supplied set and does not resolve grants.
-These tests cannot establish end-to-end identity binding or bot dispatch.
+The bot checks use a synthetic capability and a recorder. They cover
+routing to a callback. Customer identity, real permission lookup, privileged
+intents, handler effects, replay protection and delivery remain unverified.
 
 Missing or repeated entitlement rows now leave the module locked.
 Unknown founder levels are inactive. This defensive behavior does not
@@ -51,6 +78,7 @@ Run from the workspace root.
 
 ```sh
 cargo test --locked --offline --workspace --all-features --test catalogue_routing
+cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch
 cargo test --locked --offline --workspace --all-features -- --test-threads=1
 cargo fmt --all -- --check
 cargo clippy --locked --offline --workspace --all-targets --all-features -- -D warnings

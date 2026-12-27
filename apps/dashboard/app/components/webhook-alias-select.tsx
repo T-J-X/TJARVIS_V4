@@ -1,23 +1,25 @@
-import { getWebhookAliasesForScope } from "@/app/lib/dashboard-data";
+import { getWebhookAliasesForScope, type WebhookAliasPublic } from "@/app/lib/dashboard-data";
 import { DiscordObjectSelect } from "@/app/components/discord-object-select";
 
 interface WebhookAliasSelectProps {
   selectedId?: string;
-  moduleId?: string;
+  aliases: WebhookAliasPublic[];
+  moduleId: string;
   channelId?: string;
 }
 
 export function WebhookAliasSelect({
+  aliases,
   selectedId,
   moduleId,
   channelId,
 }: WebhookAliasSelectProps): JSX.Element {
-  const aliases = getWebhookAliasesForScope({ moduleId, channelId });
+  const matches = getWebhookAliasesForScope(aliases, { moduleId, channelId });
 
   return (
     <DiscordObjectSelect
       label="Webhook alias"
-      options={aliases.map((alias) => ({ id: alias.id, name: alias.name }))}
+      options={matches.map((alias) => ({ id: alias.id, name: alias.name }))}
       selectedId={selectedId}
     />
   );

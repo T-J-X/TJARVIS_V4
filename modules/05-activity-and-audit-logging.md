@@ -59,3 +59,26 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · staff notification examples
+
+In the [local dashboard](../README.md#run-locally), open **Acme Operations**
+and choose **Modules → Activity & Audit Logging → Inspect**. Select a
+configuration publication, missing permission or closed ticket. The card
+shows a [standard event name](../implementation/21-audit-event-taxonomy.md)
+and an illustrative severity. Reload to return to the first example.
+
+The examples contain no actors, targets or messages. Selection stays in
+memory and sends nothing. **Disabled** and **Configuration unavailable**
+are expected. Creator Hub has no matching configuration snapshot and
+shows no example. Unknown servers return a missing page.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Boundary for this slice |
+| --- | --- |
+| Dashboard | Run `pnpm run test:guild-scope` against the loopback production build. Check keyboard and touch selection, disabled status, narrow phone, tablet, desktop and server isolation. |
+| API and privacy | Run `cargo test --locked -p tjarvis-api --test anonymous_access`. Anonymous and self-asserted roles see empty records in both fixtures, including with repositories configured. |
+| Storage | No history reads, writes, migration or logging of interactions. [Retention, deletion and holds](../docs/adr/2026-12-26-audit-log-mapping.md#consequences-and-impacted-areas) remain open. |
+| Operational work | The [router](../docs/compiled-gateway.md) has no approved audit dispatch. Keep delivery off. Real output requires authenticated guild access, approved permission and entitlement checks, synced draft data, alias support, rate limits and duplicate protection. |
+
+This example leaves the full module checklist open. It cannot test Discord
+delivery, grant access, publish settings or verify a server's permissions.

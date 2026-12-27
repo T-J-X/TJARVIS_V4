@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { getGuildContext } from "@/app/lib/dashboard-data";
+import { requireGuildContext } from "@/app/lib/server-context";
 import { AppShell } from "@/app/components/app-shell";
 
 interface ServerGuildLayoutProps {
@@ -10,10 +10,10 @@ interface ServerGuildLayoutProps {
 }
 
 export default function ServerGuildLayout({ children, params }: ServerGuildLayoutProps): JSX.Element {
-  const context = getGuildContext(params.guild_id);
+  const context = requireGuildContext(params.guild_id);
 
   return (
-    <AppShell activeGuildId={context.guild.id} title={`${context.guild.name} · Dashboard`}>
+    <AppShell guild={context.guild} title={`${context.guild.name} · Dashboard`}>
       {children}
     </AppShell>
   );

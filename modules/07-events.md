@@ -59,3 +59,26 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · reminder selection
+
+The [reminder selector](../crates/modules/src/events.rs) uses the current
+[event instance and reminder](../implementation/flagship-schemas/events-schema.md)
+from a trusted guild. Both must be scheduled. A candidate must be due,
+unsent and bound to the exact instance and stored
+[retry key](../implementation/04-rate-limit-idempotency-contract.md).
+The stored timestamp determines when a reminder becomes due. The offset
+identifies it within that occurrence.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Selection | Run `cargo test --locked -p tjarvis-modules events::` for exact time boundaries, malformed and stale keys, unknown states, cancellation and guild isolation. |
+| Retry | Run `cargo test --locked -p tjarvis-modules --test event_reminders`. The mock consumer rereads changed rows after interruption and distinguishes repeat attempts, offsets and occurrences. |
+| Data | No messages, calendar credentials or attendee records enter the selector. It stores nothing. The caller must establish tenant ownership through a trusted instance lookup. |
+| Delivery | Recheck current state, permission, access, throttles and target before an atomic claim. Only a confirmed delivery can emit `event.reminder_sent`. |
+
+If a reminder disappears, check the current instance, cancellation status,
+new due time and prior delivery before retrying. A sync refresh for a
+deleted Discord event does not establish cancellation on its own.
+The scheduler, late-delivery policy, recurrence, editor, calendar sync and
+actual sends remain outside this review.

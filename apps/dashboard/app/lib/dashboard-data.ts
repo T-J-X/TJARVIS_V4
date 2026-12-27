@@ -16,24 +16,6 @@ export interface FounderAccessSummary {
   isActive: boolean;
 }
 
-export interface FounderUser {
-  guildId: string;
-  userId: string;
-  username: string;
-  discordUserId: string;
-  grantedAt: string;
-}
-
-export interface FounderGrant {
-  guildId: string;
-  moduleId: string;
-  entitlementType: string;
-  grantedBy: string;
-  source: string;
-  state: "active" | "pending" | "revoked";
-  note: string;
-}
-
 export interface GuildSummary {
   id: string;
   name: string;
@@ -110,9 +92,19 @@ export interface AuditLogRecord {
   details: string;
 }
 
+export type ModuleListing = Pick<
+  ModuleManifest,
+  "moduleId" | "name" | "summary" | "featureCount" | "launchStatus"
+> & {
+  status?: Pick<ModuleManifest, "state" | "healthState" | "hasWarnings" | "lastUpdated">;
+};
+
 export interface DashboardContext {
   guild: GuildSummary;
-  modules: ModuleManifest[];
+  modules: ModuleListing[];
+  setup?: GuildSetupState;
+  objects?: typeof serverObjectsSeed;
+  metrics?: { title: string; value: string }[];
   moduleHealth: Record<string, ModuleHealth>;
   auditLogs: AuditLogRecord[];
   moduleFeatures: Record<string, ModuleFeature[]>;
@@ -288,9 +280,11 @@ export interface AccessCheck {
   softWarning?: boolean;
 }
 
+const operationsGuildId = "guild-1111";
+
 export const guilds: GuildSummary[] = [
   {
-    id: "guild-1111",
+    id: operationsGuildId,
     name: "Acme Operations",
     icon: "AO",
     selected: true,
@@ -301,7 +295,7 @@ export const guilds: GuildSummary[] = [
       state: "lifetime",
       isActive: true,
     },
-    healthSummary: "Ready · 3/4 checks passed",
+    healthSummary: "Setup blocked pending server verification",
     onlineMembers: 420,
     syncedChannels: 16,
   },
@@ -317,7 +311,7 @@ export const guilds: GuildSummary[] = [
       state: "none",
       isActive: false,
     },
-    healthSummary: "Ready · 2/4 checks passed",
+    healthSummary: "Setup status unavailable",
     onlineMembers: 130,
     syncedChannels: 9,
   },
@@ -1203,7 +1197,7 @@ const moduleCatalogueSeed: ModuleManifest[] = [
 
 export const modulesSeed: ModuleManifest[] = moduleCatalogueSeed;
 
-export const moduleHealthSeed: Record<string, ModuleHealth> = {
+const moduleHealthSeed: Record<string, ModuleHealth> = {
   events: {
     moduleId: "events",
     state: "ready",
@@ -1248,37 +1242,7 @@ export const moduleHealthSeed: Record<string, ModuleHealth> = {
   },
 };
 
-export const auditLogSeed: AuditLogRecord[] = [
-  {
-    id: "log-1",
-    at: "2026-07-05T08:10:00Z",
-    actor: "System",
-    action: "sync_completed",
-    target: "guild-1111",
-    level: "info",
-    details: "Initial sync state imported for channels and roles.",
-  },
-  {
-    id: "log-2",
-    at: "2026-07-05T08:22:00Z",
-    actor: "Operator",
-    action: "module_published",
-    target: "events",
-    level: "info",
-    details: "Events module published successfully.",
-  },
-  {
-    id: "log-3",
-    at: "2026-07-05T08:40:00Z",
-    actor: "System",
-    action: "permission_health_check",
-    target: "translations-and-language-mesh",
-    level: "warning",
-    details: "Missing webhook alias for translations route.",
-  },
-];
-
-export const moduleFeatureSeed: Record<string, ModuleFeature[]> = {
+const moduleFeatureSeed: Record<string, ModuleFeature[]> = {
   events: [
     { id: "publish", label: "Auto-publish events to configured webhooks", enabled: true },
     { id: "moderation", label: "Moderation event forwarding", enabled: false },
@@ -1291,9 +1255,9 @@ export const moduleFeatureSeed: Record<string, ModuleFeature[]> = {
   ],
 };
 
-const setupStateSeed: Record<string, GuildSetupState> = {
-  "guild-1111": {
-    guildId: "guild-1111",
+const setupStateSeed: GuildSetupState[] = [
+  {
+    guildId: operationsGuildId,
     placeholder: true,
     placeholderReason: "Setup contract scaffold placeholder.",
     firstRun: true,
@@ -1309,17 +1273,17 @@ const setupStateSeed: Record<string, GuildSetupState> = {
       {
         id: "authority_gate",
         title: "Server authority",
-        state: "ready",
-        blocking: false,
-        message: "Owner/Admin access is represented by static authorization snapshot.",
-        actionHint: "Keep authority snapshot aligned with dashboard access controls.",
+        state: "blocked",
+        blocking: true,
+        message: "Guild authority has not been verified.",
+        actionHint: "Verify guild access before continuing setup.",
       },
       {
         id: "bot_install",
         title: "Bot install / invite",
-        state: "in_progress",
-        blocking: false,
-        message: "Bot install remains a placeholder in setup scaffold.",
+        state: "blocked",
+        blocking: true,
+        message: "Installation is unavailable in this preview.",
         actionHint: "Invite flow is not wired in this slice.",
       },
       {
@@ -1364,16 +1328,16 @@ const setupStateSeed: Record<string, GuildSetupState> = {
       },
     ],
     authorityGate: {
-      state: "ready",
-      owner: true,
+      state: "blocked",
+      owner: false,
       administrator: false,
-      manageGuildOnly: true,
-      message: "Owner/Admin scope is represented as static scaffold state.",
-      canContinue: true,
-      blockingReason: null,
+      manageGuildOnly: false,
+      message: "Guild authority has not been verified.",
+      canContinue: false,
+      blockingReason: "Setup requires verified guild authority.",
     },
     botInstall: {
-      state: "ready_to_authorize",
+      state: "blocked",
       installed: false,
       inviteLinkAvailable: false,
       message: "Bot invite flow is intentionally static and non-interactive.",
@@ -1381,7 +1345,7 @@ const setupStateSeed: Record<string, GuildSetupState> = {
         requiredScopes: ["bot", "applications.commands"],
         optionalScopes: ["applications.commands.permissions.update"],
         missingScopes: ["bot"],
-        prompt: "Authorize the placeholder bot using static contract scopes.",
+        prompt: "Installation is unavailable in this preview.",
       },
       permissionContracts: [
         {
@@ -1415,7 +1379,7 @@ const setupStateSeed: Record<string, GuildSetupState> = {
       },
     },
     permissionSnapshot: {
-      state: "ready",
+      state: "blocked",
       publishReady: false,
       testReady: false,
       checks: [
@@ -1445,17 +1409,20 @@ const setupStateSeed: Record<string, GuildSetupState> = {
       state: "blocked",
       canPublish: false,
       canTest: false,
-      blockers: ["bot_install", "permission_health"],
-      message: "Cannot publish/test in scaffold mode.",
+      blockers: ["authority_gate", "bot_install", "permission_health"],
+      message: "Publishing and testing are unavailable in this preview.",
     },
     completion: {
       state: "not_started",
       completed: false,
       completedAt: null,
-      nextStepId: "permission_health",
+      nextStepId: "authority_gate",
     },
   },
-};
+];
+
+export const getGuildSetupState = (guildId: string): GuildSetupState | undefined =>
+  setupStateSeed.find((setup) => setup.guildId === guildId);
 
 export const accessChecksSeed: AccessCheck[] = [
   {
@@ -1499,7 +1466,7 @@ export const accessChecksSeed: AccessCheck[] = [
   },
 ];
 
-export const serverObjectsSeed = {
+const serverObjectsSeed = {
   roles: [
     { id: "r-1", name: "Admin" },
     { id: "r-2", name: "Moderator" },
@@ -1542,8 +1509,11 @@ const scopeAllows = (candidate: readonly string[], requested: string | undefined
   return requested === undefined || candidate.length === 0 || candidate.includes(requested);
 };
 
-export const getWebhookAliasesForScope = (filter: WebhookAliasScopeFilter = {}): WebhookAliasSeed[] => {
-  return serverObjectsSeed.webhookAliases.filter((alias) => {
+export const getWebhookAliasesForScope = (
+  aliases: WebhookAliasPublic[],
+  filter: WebhookAliasScopeFilter,
+): WebhookAliasPublic[] => {
+  return aliases.filter((alias) => {
     if (!alias.enabled) {
       return false;
     }
@@ -1555,44 +1525,6 @@ export const getWebhookAliasesForScope = (filter: WebhookAliasScopeFilter = {}):
   });
 };
 
-export const founderUsersSeed: FounderUser[] = [
-  {
-    guildId: "guild-1111",
-    userId: "u-found-1",
-    username: "System Founder",
-    discordUserId: "111111111111111111",
-    grantedAt: "2026-06-01T10:00:00Z",
-  },
-  {
-    guildId: "guild-1111",
-    userId: "u-found-2",
-    username: "Co-Owner",
-    discordUserId: "222222222222222222",
-    grantedAt: "2026-06-02T13:15:00Z",
-  },
-];
-
-export const founderGrantSeed: FounderGrant[] = [
-  {
-    guildId: "guild-1111",
-    moduleId: "events",
-    entitlementType: "founder_lifetime",
-    grantedBy: "System Founder",
-    source: "platform",
-    state: "active",
-    note: "Initial bootstrap founder entitlement for Events.",
-  },
-  {
-    guildId: "guild-1111",
-    moduleId: "translations-and-language-mesh",
-    entitlementType: "founder_grant",
-    grantedBy: "System Founder",
-    source: "support",
-    state: "active",
-    note: "Manual placeholder grant for translations.",
-  },
-];
-
 export const getGuildFounderAccess = (guildId: string): FounderAccessSummary => {
   return guilds.find((item) => item.id === guildId)?.founderAccess ?? {
     isFounder: false,
@@ -1602,21 +1534,46 @@ export const getGuildFounderAccess = (guildId: string): FounderAccessSummary => 
   };
 };
 
-export const getGuildFounderUsers = (guildId: string): FounderUser[] =>
-  founderUsersSeed.filter((item) => item.guildId === guildId);
+// The catalogue is shared. Only this explicit synthetic workspace has a
+// setup snapshot, status, feature settings and synced object previews.
+function listing({ moduleId, name, summary, featureCount, launchStatus }: ModuleManifest): ModuleListing {
+  return { moduleId, name, summary, featureCount, launchStatus };
+}
 
-export const getGuildFounderGrants = (guildId: string): FounderGrant[] =>
-  founderGrantSeed.filter((item) => item.guildId === guildId);
+const catalogue = modulesSeed.map(listing);
 
-export const getGuildContext = (guildId: string): DashboardContext => {
-  const guild = guilds.find((item) => item.id === guildId) ?? guilds[0];
+const workspacePreview = {
+  guildId: operationsGuildId,
+  objects: serverObjectsSeed,
+  metrics: [
+    { title: "Events published", value: "128" },
+    { title: "Webhook calls", value: "902" },
+    { title: "Success ratio", value: "98.7%" },
+    { title: "Avg latency", value: "120ms" },
+  ],
+  modules: modulesSeed.map((module) => {
+    const { state, healthState, hasWarnings, lastUpdated } = module;
+    return { ...listing(module), status: { state, healthState, hasWarnings, lastUpdated } };
+  }),
+  moduleHealth: moduleHealthSeed,
+  moduleFeatures: moduleFeatureSeed,
+};
 
+export const getGuildContext = (guildId: string): DashboardContext | undefined => {
+  const guild = guilds.find((item) => item.id === guildId);
+  if (!guild) return undefined;
+
+  const preview = workspacePreview.guildId === guild.id ? workspacePreview : undefined;
   return {
     guild,
-    modules: modulesSeed,
-    moduleHealth: moduleHealthSeed,
-    auditLogs: auditLogSeed,
-    moduleFeatures: moduleFeatureSeed,
+    setup: getGuildSetupState(guild.id),
+    objects: preview?.objects,
+    metrics: preview?.metrics,
+    modules: preview?.modules ?? catalogue,
+    moduleHealth: preview?.moduleHealth ?? {},
+    moduleFeatures: preview?.moduleFeatures ?? {},
+    // A fixture is never authority to read a server's audit history.
+    auditLogs: [],
   };
 };
 
@@ -1627,87 +1584,3 @@ export const guildLinkItems = [
   // Add Logs when an authorized audit-history route is implemented.
   { key: "analytics", label: "Analytics", path: "analytics" },
 ] as const;
-
-export const getGuildSetupState = (guildId: string): GuildSetupState => {
-  return (
-    setupStateSeed[guildId] ??
-    setupStateSeed["guild-1111"] ??
-    {
-      guildId,
-      placeholder: true,
-      placeholderReason: "Setup fallback scaffold state.",
-      firstRun: true,
-      steps: [],
-      authorityGate: {
-        state: "not_started",
-        owner: false,
-        administrator: false,
-        manageGuildOnly: false,
-        message: "No setup seed found for this guild.",
-        canContinue: false,
-        blockingReason: "guild_setup_seed_missing",
-      },
-      botInstall: {
-        state: "not_started",
-        installed: false,
-        inviteLinkAvailable: false,
-        message: "No setup seed found for this guild.",
-        scopes: {
-          requiredScopes: [],
-          optionalScopes: [],
-          missingScopes: [],
-          prompt: "No setup seed install scope details are available.",
-        },
-        permissionContracts: [],
-        invitePlaceholder: {
-          url: "https://discord.com/oauth2/authorize?client_id=placeholder&scope=bot%20applications.commands",
-          available: false,
-          placeholder: true,
-          placeholderReason: "No setup seed found for this guild.",
-        },
-      },
-      discordSync: {
-        state: "not_started",
-        channelsSynced: false,
-        rolesSynced: false,
-        lastSyncedAt: null,
-        message: "No setup seed found for this guild.",
-        readiness: {
-          state: "not_started",
-          requiredTargets: [],
-          completedTargets: [],
-          blockedTargets: ["guild_seed_missing"],
-          readyForPublish: false,
-          message: "No setup seed found for this guild.",
-        },
-      },
-      permissionSnapshot: {
-        state: "not_started",
-        checks: [],
-        publishReady: false,
-        testReady: false,
-        note: "No setup seed found for this guild.",
-      },
-      starterModules: {
-        state: "not_started",
-        requiredIds: [],
-        starterIds: [],
-        selectedIds: [],
-        minimumRequired: 1,
-      },
-      publishReadiness: {
-        state: "not_started",
-        canPublish: false,
-        canTest: false,
-        blockers: ["guild_setup_seed_missing"],
-        message: "No setup seed found for this guild.",
-      },
-      completion: {
-        state: "not_started",
-        completed: false,
-        completedAt: null,
-        nextStepId: null,
-      },
-    }
-  );
-};

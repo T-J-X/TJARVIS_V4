@@ -59,3 +59,20 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · boost transitions
+
+The [transition check](../crates/modules/src/boosters.rs) compares two
+verified observations of one member in one guild. It reports a start or
+end only when the state changes and member intent is confirmed. A badge,
+role change, missing field or guild count cannot establish that transition.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Evidence | Run `cargo test --locked -p tjarvis-modules boosters::`. Reject mismatched guilds and members, conflicting evidence and stale snapshots. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch boost_transition`. A repeated pair returns the same evidence. After the caller advances the prior state, replay yields no second transition. |
+| Role safety | Check current [capability and hierarchy](../implementation/22-permission-health-check-contract.md) before any future change. Removing a perk also requires proof that this module granted that role to this member in this guild. Preserve manual grants. |
+
+The fixture supplies direct observations. Resolving their order and
+freshness, duplicate suppression, retention, alerts and perk ownership
+remain open. This slice stores no state and sends no message or role change.

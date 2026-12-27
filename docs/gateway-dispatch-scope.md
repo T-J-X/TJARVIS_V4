@@ -26,6 +26,24 @@ not authenticate users, choose paid features, establish shard ownership,
 or validate all Discord protocol fields. No new subscription, bot
 permission, persistence, delivery or network operation is added.
 
+## Shard count and routing
+
+`GuildShardRouting::new(count)` and `GatewayConfig::shard_plan()` now
+return `Option`. A zero count yields `None`. Callers must handle it
+before planning or routing and recompile against these Rust signatures.
+The disconnected bootstrap checks its fixed development count. The
+serialized configuration and successful plan shapes are unchanged.
+
+For a positive count, routing still uses `(guild_id >> 22) % count`.
+Planning produces the same ordered shard IDs and configured owner as before.
+Use a trusted, capacity-checked count when materializing the entire plan.
+These helpers neither contact Discord for a recommendation nor verify
+ownership of a live shard.
+
+Run `cargo test --locked --offline -p tjarvis-discord --test shard_routing`
+to check zero counts, the wire round trip, formula boundaries and agreement
+between routing and plans for all three count sources.
+
 ## Acceptance checks
 
 - [x] Reject missing and conflicting scope before invoking module code.
@@ -41,4 +59,29 @@ Run from the workspace root with the offline cache populated.
 ```sh
 cargo test --locked --offline -p tjarvis-discord --all-features
 cargo clippy --locked --offline -p tjarvis-discord --all-targets --all-features -- -D warnings
+```
+
+## Incremental sync
+
+The [Discord sync layer](../architecture/03-discord-sync-layer.md) also uses
+the guild check. Call `incremental_plan(expected_guild, &event)` with the guild
+selected by the caller. The event and payload must agree with that guild.
+Only dispatch frames with a known sync target produce a plan. The lower-level
+`build_plan` maps a trusted event kind to targets and cannot validate a frame.
+
+Guild lifecycle events retain all six targets. Roles, channels, scheduled
+events and webhooks refresh only their own target. In particular, scheduled
+event create, update and delete all refresh `ScheduledEvents`. Deletion does
+not subscribe an Events handler. RSVP wires have no sync target here.
+
+The [disconnected bootstrap](../apps/bot/src/gateway/bootstrap.rs) uses the
+checked planner. Replaying a frame yields the same ordered targets. This
+step does not fetch, persist, mark references broken or authorize a write.
+Executors still need the [capability policy](../implementation/03-discord-capability-policy.md)
+and [delivery safeguards](../implementation/04-rate-limit-idempotency-contract.md).
+
+```sh
+cargo test --locked --offline -p tjarvis-discord --test incremental_sync
+cargo test --locked --offline -p tjarvis-bot --test compiled_scope
+cargo run --locked --offline -p tjarvis-bot
 ```

@@ -37,6 +37,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-wrap: anywhere;
 }
 
 .app-topbar {
@@ -65,7 +66,27 @@ body {
   gap: 0.75rem;
 }
 
+@media (max-width: 767px) {
+  .dashboard-brand {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 0.75rem;
+  }
+
+  .dashboard-brand a {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .founder-chip {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
 .brand-mark {
+  flex-shrink: 0;
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.75rem;
@@ -105,7 +126,7 @@ body {
 }
 
 .dashboard-content-area {
-  padding: 1rem;
+  padding: 1rem 1rem calc(4rem + env(safe-area-inset-bottom));
   min-width: 0;
 }
 
@@ -115,6 +136,7 @@ body {
 }
 
 .nav-link {
+  min-height: 44px;
   border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: 0.625rem;
   padding: 0.6rem 0.75rem;
@@ -138,18 +160,26 @@ body {
 .module-grid {
   display: grid;
   gap: 1rem;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 
 .module-card {
+  display: flex;
+  flex-direction: column;
   background: #0b1322;
   border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 0.75rem;
   padding: 0.75rem;
 }
 
+.module-card footer {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
 .module-card-header {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
   margin-bottom: 0.65rem;
@@ -160,6 +190,7 @@ body {
 }
 
 .module-status-badge {
+  flex-shrink: 0;
   padding: 0.2rem 0.45rem;
   border-radius: 999px;
   font-size: 0.75rem;
@@ -169,6 +200,11 @@ body {
   border: 1px solid rgba(52, 211, 153, 0.4);
   color: #a7f3d0;
   background: rgba(16, 185, 129, 0.12);
+}
+
+.module-status-disabled {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
 }
 
 .module-status-warning {
@@ -183,13 +219,18 @@ body {
   left: 0;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
   background: rgba(2, 6, 23, 0.95);
   border-top: 1px solid rgba(148, 163, 184, 0.2);
 }
 
 .mobile-bottom-link {
-  padding: 0.65rem;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0.5rem 0.25rem;
   text-align: center;
   font-size: 0.75rem;
   color: #cbd5e1;
@@ -242,6 +283,7 @@ th {
 }
 
 .t-dashboard-select {
+  min-height: 44px;
   width: 100%;
   border-radius: 0.55rem;
   border: 1px solid rgba(148, 163, 184, 0.3);
@@ -267,11 +309,15 @@ th {
   }
 
   .dashboard-content-area {
-    padding: 1rem 1.5rem 4.5rem;
+    padding: 1rem 1.5rem 1.5rem;
   }
 
-  .module-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .dashboard-sidebar .app-card {
+    padding: 0.75rem;
+  }
+
+  .dashboard-sidebar .t-dashboard-select {
+    font-size: 0.875rem;
   }
 
   .app-grid {
@@ -290,14 +336,6 @@ th {
 @media (min-width: 1024px) {
   .app-main-shell {
     grid-template-columns: 250px 1fr;
-  }
-
-  .dashboard-content-area {
-    padding-bottom: 1.5rem;
-  }
-
-  .module-grid {
-    grid-template-columns: repeat(3, 1fr);
   }
 
   .content-shell {

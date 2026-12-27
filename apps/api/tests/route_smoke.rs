@@ -306,6 +306,11 @@ async fn smoke_openapi_routes_are_listed_and_covered() {
 
     let app = api_router();
     let action_route_payloads = action_routes();
+    let print_fixtures = std::env::var("TJARVIS_PRINT_CLIENT_FIXTURES").as_deref() == Ok("1");
+    if print_fixtures {
+        // Separate the first fixture from the test harness prefix under --nocapture.
+        println!();
+    }
     for route in OPENAPI_ROUTE_MATRIX {
         let path = render_path(route.path_template);
         let payload = action_route_payloads
@@ -315,12 +320,22 @@ async fn smoke_openapi_routes_are_listed_and_covered() {
             })
             .and_then(|candidate| candidate.payload.as_ref());
 
-        let (status, _) = send_request(&app, route.method.clone(), &path, payload).await;
+        let (status, response) = send_request(&app, route.method.clone(), &path, payload).await;
         assert_eq!(
             status, route.status,
             "router status mismatch for {}",
             route.path_template
         );
+        if print_fixtures {
+            let fixture = json!({
+                "method": route.method.as_str(),
+                "path": path,
+                "body": payload,
+                "status": status.as_u16(),
+                "response": response,
+            });
+            println!("AXUM_CLIENT_FIXTURE={fixture}");
+        }
     }
 }
 

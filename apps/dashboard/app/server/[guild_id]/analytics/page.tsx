@@ -1,3 +1,5 @@
+import { requireGuildContext } from "@/app/lib/server-context";
+import { EmptyState } from "@/app/components/empty-state";
 import { PublishBar } from "@/app/components/publish-bar";
 import { TabletSplitPanel } from "@/app/components/tablet-split-panel";
 
@@ -11,17 +13,19 @@ function MetricsCard({ title, value }: { title: string; value: string }): JSX.El
 }
 
 export default function AnalyticsPage({ params }: { params: { guild_id: string } }): JSX.Element {
+  const { guild, metrics } = requireGuildContext(params.guild_id);
+  if (!metrics?.length) {
+    return <EmptyState title="Analytics unavailable" detail="No metrics are available for this server." />;
+  }
+
   return (
     <div className="space-y-4">
-      <h1 className="section-title">Analytics (placeholder)</h1>
-      <PublishBar message={`Placeholder analytics view for guild ${params.guild_id}.`} />
+      <h1 className="section-title">Analytics preview</h1>
+      <PublishBar message={`Sample metrics for ${guild.name}.`} />
       <TabletSplitPanel
         primary={
           <div className="grid gap-3 sm:grid-cols-2">
-            <MetricsCard title="Events published" value="128" />
-            <MetricsCard title="Webhook calls" value="902" />
-            <MetricsCard title="Success ratio" value="98.7%" />
-            <MetricsCard title="Avg latency" value="120ms" />
+            {metrics.map((metric) => <MetricsCard key={metric.title} {...metric} />)}
           </div>
         }
         secondary={

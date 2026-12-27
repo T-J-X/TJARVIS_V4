@@ -11,22 +11,25 @@ export function PermissionHealthPanel({ checks, moduleName }: PermissionHealthPa
     <section className="app-card">
       <h2 className="section-title">Permission Health · {moduleName}</h2>
       <ul className="mt-3 space-y-2">
-        {checks.map((item) => (
-          <li key={item.capability} className="rounded border border-slate-700/70 p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm text-slate-100">{item.capability}</p>
-                <p className="text-xs text-slate-300">{item.message}</p>
+        {checks.map((item) => {
+          const blocked = item.blocking || item.hardDenied;
+          return (
+            <li key={item.capability} className="rounded border border-slate-700/70 p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm text-slate-100">{item.capability}</p>
+                  <p className="text-xs text-slate-300">{item.message}</p>
+                </div>
+                <ModuleHealthBadge
+                  state={blocked ? "disabled" : "ready"}
+                  healthState={blocked ? "missing_permission" : "ready"}
+                  hasWarnings={item.severity !== "info" || !!item.softWarning}
+                />
               </div>
-              <ModuleHealthBadge
-                state={item.blocking ? "disabled" : "ready"}
-                healthState={item.blocking ? "missing_permission" : "ready"}
-                hasWarnings={item.blocking}
-              />
-            </div>
-            <p className="mt-2 text-xs text-slate-300">Hint: {item.fixHint}</p>
-          </li>
-        ))}
+              <p className="mt-2 text-xs text-slate-300">Hint: {item.fixHint}</p>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

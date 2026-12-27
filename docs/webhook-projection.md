@@ -22,3 +22,30 @@ cargo test --offline --locked -p tjarvis-webhooks
 cargo clippy --offline --locked -p tjarvis-webhooks --all-targets --no-deps -- -D warnings
 cargo --offline --locked fmt -p tjarvis-webhooks -- --check
 ```
+
+## Checking a selected destination
+
+The [alias manager](../architecture/10-webhook-alias-manager.md) supports
+partial filters for discovery. `matches_filter` and `is_match` may succeed
+when the caller leaves a dimension out. They do not bind a specific send.
+
+Use `WebhookAlias::matches_delivery_scope` with an independently selected
+guild, alias, source module and target channel. The alias must be enabled,
+belong to that guild and still point to the selected target. Both allowlists
+must match. An explicitly empty list leaves only its own dimension open.
+Even a global scope cannot change the alias's guild or destination.
+
+The check uses exact keys. It rejects empty, padded or control-bearing keys
+and the literal `*`, including malformed entries alongside valid entries.
+A stale selection fails after an alias is retargeted, even when both channels
+are on the list. A missing scope must never be decoded as an empty one.
+
+The caller must use a trusted, fully resolved in-memory alias. It must also
+verify channel ownership, module access and permissions separately. A match
+does not validate credentials, ensure freshness or enqueue a send. Storage,
+mention safety, rate limits and idempotency remain separate
+[delivery requirements](../implementation/04-rate-limit-idempotency-contract.md).
+
+```sh
+cargo test --offline --locked -p tjarvis-webhooks --test webhook_delivery_scope
+```

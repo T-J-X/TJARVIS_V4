@@ -1,54 +1,31 @@
-import { ApiErrorEnvelope, ApiErrorPayload } from "@/app/lib/api/types";
-
-const DEFAULT_ERROR_CODE = "NETWORK_ERROR";
-const DEFAULT_ERROR_MESSAGE = "Request failed before receiving an API response.";
-
-function toStringSafe(value: unknown): string {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (value == null) {
-    return "";
-  }
-
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
+import type { ApiErrorEnvelope } from "./types";
 
 export function isApiErrorEnvelope(value: unknown): value is ApiErrorEnvelope {
-  if (!value || typeof value !== "object") {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !("error" in value)) {
     return false;
   }
-
-  const typed = value as Record<string, unknown>;
-  if (!("error" in typed) || typeof typed.error !== "object" || typed.error === null) {
+  if (Object.keys(value).length !== 1) return false;
+  const error = value.error;
+  if (!error || typeof error !== "object" || Array.isArray(error)) {
     return false;
   }
-
-  const error = typed.error as Record<string, unknown>;
-  return typeof error["code"] === "string" && typeof error["message"] === "string" && "details" in error;
+  const fields = error as Record<string, unknown>;
+  return Object.keys(fields).length === 3 && typeof fields.code === "string" &&
+    typeof fields.message === "string" && typeof fields.details === "string";
 }
 
 export function toApiErrorEnvelope(value: unknown): ApiErrorEnvelope {
   if (isApiErrorEnvelope(value)) {
-    const normalized: ApiErrorPayload = {
-      code: value.error.code,
-      message: value.error.message,
-      details: toStringSafe(value.error.details),
-    };
-
-    return { error: normalized };
+    const { code, message, details } = value.error;
+    return { error: { code, message, details } };
   }
 
+  // Never echo unrecognized JSON, raw gateway text or thrown exceptions.
   return {
     error: {
-      code: DEFAULT_ERROR_CODE,
-      message: DEFAULT_ERROR_MESSAGE,
-      details: toStringSafe(value),
+      code: "NETWORK_ERROR",
+      message: "The API response could not be verified. Refresh the page and check the server state before retrying.",
+      details: "",
     },
   };
 }

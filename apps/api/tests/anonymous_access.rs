@@ -133,3 +133,53 @@ async fn repository_presence_grants_no_authority_or_reads() {
         }
     }
 }
+
+#[tokio::test]
+async fn static_catalogue_never_reads_guild_repositories() {
+    let state = tjarvis_api::AppState::with_repositories(std::sync::Arc::new(UnusedRepositories));
+    let response = tjarvis_api::api_router_with_state(state)
+        .oneshot(
+            Request::get("/v1/modules/catalog")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        body["modules"].as_array().unwrap().len(),
+        tjarvis_modules::all_modules().len()
+    );
+}
+
+#[tokio::test]
+async fn anonymous_audit_history_stays_empty_with_or_without_repositories() {
+    use tjarvis_api::{api_router_with_state, AppState};
+
+    let mut state = AppState::with_repositories(std::sync::Arc::new(UnusedRepositories));
+    let configured = api_router_with_state(state.clone());
+    state.placeholder_mode = false;
+    let routers = [
+        ("default", api_router()),
+        ("configured", configured),
+        ("placeholder mode off", api_router_with_state(state)),
+    ];
+
+    for guild in GUILDS {
+        let expected = serde_json::json!({
+            "placeholder": true,
+            "placeholder_reason": PLACEHOLDER_REASON,
+            "guild_id": guild,
+            "records": [],
+        });
+        for (provider, app) in &routers {
+            assert_eq!(
+                placeholder(app, guild, "audit-logs").await,
+                expected,
+                "{provider} {guild}"
+            );
+        }
+    }
+}

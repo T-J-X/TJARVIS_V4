@@ -59,3 +59,31 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · automatic mesh destinations
+
+The [mesh planner](../crates/modules/src/translations.rs) selects destination
+channels and languages for a new message using metadata alone. The source
+and every node must belong to one selected guild and mesh. A disabled
+source, duplicate channel or unconfirmed message content intent stops the
+plan. No body is requested or retained.
+
+Build one mapping snapshot from the guild's complete, current rows. A
+confirmed empty snapshot is different from an unavailable one. Replace
+the snapshot after changes and withhold it if incomplete or stale. Each
+lookup checks the incoming message, its destinations and the mesh nodes.
+Mapped copies from any route or mesh cannot become new originals.
+Already mapped destinations in the selected mesh drop out of a retry.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | What to verify |
+| --- | --- |
+| Planning | Run `cargo test --locked -p tjarvis-modules translations::` for snapshot reuse, language and node checks, contradictory mappings and echo suppression. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch mesh_create`. The mock callback checks separate module grants, origin, guild, partial replay, reverse traffic and update/delete exclusion. |
+| Limits | The caller must verify source identity, available languages, fresh data, current entitlements and exact webhook scope. A candidate grants no access, reserves no quota and makes no provider call. |
+
+When no destination is selected, check the intent, source node, current
+mapping snapshot and prior copies. Never treat missing mappings as empty.
+[Loop reservation, metering and throttles](../implementation/flagship-schemas/translations-schema.md)
+still precede real delivery. A mesh-only delivery needs an agreed route ID
+for the retry key. Manual translation, editing, deletion, reactions,
+retention jobs, the visual builder and full module acceptance remain open.
