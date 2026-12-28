@@ -3,6 +3,7 @@ pub mod analytics;
 pub mod applications;
 pub mod auto_responder;
 pub mod boosters;
+pub mod bump;
 pub mod capsule;
 pub mod dynamic_channels;
 pub mod economy;

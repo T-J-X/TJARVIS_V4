@@ -50,6 +50,8 @@ mod message_batch;
 mod private_watchlist;
 #[path = "fixtures/relay_consent.rs"]
 mod relay_consent;
+#[path = "fixtures/reminder_attempt.rs"]
+mod reminder_attempt;
 #[path = "fixtures/social_triggers.rs"]
 mod social_triggers;
 #[path = "fixtures/sticky_repost.rs"]
