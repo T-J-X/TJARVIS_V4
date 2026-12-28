@@ -47,13 +47,45 @@ pub struct TagMetadata<'a> {
     pub live: bool,
 }
 
-/// Private indication for this evaluation only. Retains only the caller's
+/// Private comparison against the original tag revision. Retains only the
 /// pinned reference. It grants no authority to read, render or send a response.
 pub struct TagMatch<'a>(TagRef<'a>);
 
 impl TagMatch<'_> {
     pub fn matches(&self, target: TagRef<'_>) -> bool {
         self.0 == target
+    }
+
+    /// Recheck the original target without following a reassigned alias or
+    /// edited tag. The caller keeps the original invocation, reauthenticates
+    /// its user and repeats the platform checks required by [`resolve_tag`].
+    /// This match retains neither the invocation nor the user's identity.
+    ///
+    /// Refuse a changed grant target before reading any binding metadata.
+    /// A successful comparison applies only at this evaluation instant.
+    #[must_use]
+    pub fn recheck<'a, 'b>(
+        &self,
+        trusted_guild_id: &str,
+        authenticated_user_id: &str,
+        invocation: Invocation<'a>,
+        access: &[TagAccess<'_>],
+        as_of: SystemTime,
+        lookup: impl FnOnce(Invocation<'a>) -> &'b [TagMetadata<'b>],
+    ) -> bool {
+        let [grant] = access else {
+            return false;
+        };
+        self.matches(grant.target)
+            && resolve_tag(
+                trusted_guild_id,
+                authenticated_user_id,
+                invocation,
+                access,
+                as_of,
+                lookup,
+            )
+            .is_some()
     }
 }
 
@@ -309,14 +341,64 @@ mod tests {
     }
 
     #[test]
+    fn a_retry_cannot_follow_reassignment_or_an_edited_tag() {
+        let original = check(&[ROW]).unwrap();
+        let later = UNIX_EPOCH + Duration::from_secs(1);
+        for replacement in [
+            TagRef {
+                tag_id: "Tag-B",
+                ..TARGET
+            },
+            TagRef {
+                revision: "Revision-B",
+                ..TARGET
+            },
+        ] {
+            // The refreshed grant and binding agree with one another.
+            // Neither can change the target of the original invocation.
+            let grant = TagAccess {
+                target: replacement,
+                as_of: later,
+                ..GRANT
+            };
+            let rows = [TagMetadata {
+                target: Some(replacement),
+                as_of: later,
+                ..ROW
+            }];
+            let mut queried = false;
+            let matched =
+                original.recheck(CALL.guild_id, GRANT.user_id, CALL, &[grant], later, |_| {
+                    queried = true;
+                    &rows
+                });
+            assert!(!matched);
+            assert!(!queried);
+
+            let next = Invocation {
+                message_id: "Message-B",
+                ..CALL
+            };
+            let access = TagAccess {
+                invocation: next,
+                ..grant
+            };
+            let hit = resolve_tag(CALL.guild_id, GRANT.user_id, next, &[access], later, |_| {
+                &rows
+            });
+            assert!(hit.unwrap().matches(replacement));
+        }
+    }
+
+    #[test]
     fn retries_need_fresh_access_and_fresh_target_metadata() {
         let later = UNIX_EPOCH + Duration::from_secs(3);
+        let original = check(&[ROW]).unwrap();
         let retry = |grant, rows: &[TagMetadata<'_>]| {
-            resolve_tag(CALL.guild_id, GRANT.user_id, CALL, &[grant], later, |_| {
-                assert!(grant.as_of == later);
+            original.recheck(CALL.guild_id, GRANT.user_id, CALL, &[grant], later, |_| {
+                assert!(grant.as_of == later && grant.roles_satisfied && grant.content_available);
                 rows
             })
-            .is_some()
         };
         let renewed = TagAccess {
             as_of: later,
@@ -326,7 +408,17 @@ mod tests {
             as_of: later,
             ..ROW
         };
+        let revoked = TagAccess {
+            roles_satisfied: false,
+            ..renewed
+        };
+        let unavailable = TagAccess {
+            content_available: false,
+            ..renewed
+        };
         assert!(!retry(GRANT, &[current]));
+        assert!(!retry(revoked, &[current]));
+        assert!(!retry(unavailable, &[current]));
         assert!(!retry(renewed, &[ROW]));
         assert!(retry(renewed, &[current]));
     }

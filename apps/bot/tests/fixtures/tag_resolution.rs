@@ -60,6 +60,18 @@ enum Observation {
 use Observation::*;
 
 #[track_caller]
+fn routed<'a>(config: &CompiledRuntimeConfig, event: &'a Event) -> Invocation<'a> {
+    // A valid subscription alone never selects an alias or grants role access.
+    exercise(config, MODULE, event, &config.guild_id, Subscribed);
+    Invocation {
+        guild_id: event.guild_id.as_deref().unwrap(),
+        channel_id: event.payload["channel_id"].as_str().unwrap(),
+        message_id: event.payload["id"].as_str().unwrap(),
+        key: KEY,
+    }
+}
+
+#[track_caller]
 fn check(
     config: &CompiledRuntimeConfig,
     event: &Event,
@@ -68,14 +80,7 @@ fn check(
     bindings: &[TagMetadata<'static>],
     expected: Observation,
 ) {
-    // A valid subscription alone never selects an alias or grants role access.
-    exercise(config, MODULE, event, &config.guild_id, Subscribed);
-    let invocation = Invocation {
-        guild_id: event.guild_id.as_deref().unwrap(),
-        channel_id: event.payload["channel_id"].as_str().unwrap(),
-        message_id: event.payload["id"].as_str().unwrap(),
-        key: KEY,
-    };
+    let invocation = routed(config, event);
     check_resolution(
         &config.guild_id,
         USER,
@@ -306,4 +311,115 @@ fn revoked_access_stops_before_metadata_and_bad_aliases_never_select_a_revision(
     ] {
         check(&active, &event, UNIX_EPOCH, &[grant], bindings, NoMatch);
     }
+}
+
+#[test]
+fn a_pinned_retry_cannot_follow_a_new_revision_or_reassigned_binding() {
+    let a = plan(rows("a", 1, "live", &["active"]));
+    let first = message("a");
+    let (initial, binding) = live("a", UNIX_EPOCH);
+    let call = routed(&a, &first);
+    let original = resolve_tag(&a.guild_id, USER, call, &[initial], UNIX_EPOCH, |request| {
+        assert!(request == call);
+        std::slice::from_ref(&binding)
+    })
+    .expect("initial match");
+
+    let later = UNIX_EPOCH + Duration::from_secs(1);
+    let retry = |config: &CompiledRuntimeConfig,
+                 event: &Event,
+                 grants: &[TagAccess<'_>],
+                 rows: &[TagMetadata<'_>],
+                 expected| {
+        let invocation = routed(config, event);
+        let mut queried = false;
+        let matched = original.recheck(
+            &config.guild_id,
+            USER,
+            invocation,
+            grants,
+            later,
+            |request| {
+                assert!(request == invocation);
+                queried = true;
+                rows
+            },
+        );
+        assert!(queried == (expected != NoLookup));
+        assert!(matched == (expected == Matched));
+    };
+    let (current, refreshed) = live("a", later);
+    for blocked in [
+        initial,
+        TagAccess {
+            authorized: false,
+            ..current
+        },
+        TagAccess {
+            user_id: "another-user",
+            ..current
+        },
+        TagAccess {
+            invocation: Invocation {
+                message_id: "next",
+                ..current.invocation
+            },
+            ..current
+        },
+        TagAccess {
+            roles_satisfied: false,
+            ..current
+        },
+        TagAccess {
+            content_available: false,
+            ..current
+        },
+    ] {
+        retry(&a, &first, &[blocked], &[refreshed], NoLookup);
+    }
+    retry(&a, &first, &[], &[refreshed], NoLookup);
+    retry(&a, &first, &[current, current], &[refreshed], NoLookup);
+    retry(&a, &first, &[current], &[binding], NoMatch);
+
+    let next = frame(
+        "MESSAGE_CREATE",
+        json!({"guild_id":"a","channel_id":"board","id":"next"}),
+    );
+    for target in [
+        TagRef {
+            tag_id: "replacement",
+            ..current.target
+        },
+        TagRef {
+            revision: "edited",
+            ..current.target
+        },
+    ] {
+        let changed = TagAccess { target, ..current };
+        let replacement = TagMetadata {
+            target: Some(target),
+            ..refreshed
+        };
+        for grants in [&[changed][..], &[changed, current], &[current, changed]] {
+            retry(&a, &first, grants, &[replacement], NoLookup);
+        }
+        retry(&a, &first, &[current], &[replacement], NoMatch);
+
+        // A new invocation with its own matching grant may resolve the replacement.
+        let independent = TagAccess {
+            invocation: Invocation {
+                message_id: "next",
+                ..current.invocation
+            },
+            ..changed
+        };
+        check(&a, &next, later, &[independent], &[replacement], Matched);
+    }
+
+    let b = plan(rows("b", 1, "live", &["active"]));
+    let other = message("b");
+    let (foreign, remote) = live("b", later);
+    retry(&b, &other, &[foreign], &[remote], NoLookup);
+    check(&b, &other, later, &[foreign], &[remote], Matched);
+    retry(&a, &first, &[current], &[refreshed], Matched);
 }
