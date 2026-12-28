@@ -70,6 +70,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Time Capsule](modules/30-time-capsule.md#local-acceptance--reveal-eligibility) | Deadline, exact audience, cancellation and retry evidence |
 | [Social Alerts](modules/09-social-alerts.md#local-acceptance--feed-boundaries) | Provider reference changes, alias targets and unsupported trigger claims |
 | [Engagement and Fun](modules/10-engagement-and-fun.md#local-acceptance--giveaway-entry) | First participation, self-reactions and existing entries |
+| [Counting, Trivia and Mini-Games](modules/19-counting-trivia-and-mini-games.md#local-acceptance--counting-turns) | Accepted turns in one ordered session, redacted input and retries |
 
 ## Module assignment and review
 
