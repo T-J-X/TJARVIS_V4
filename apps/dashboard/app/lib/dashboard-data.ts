@@ -280,7 +280,7 @@ export interface AccessCheck {
   softWarning?: boolean;
 }
 
-const operationsGuildId = "guild-1111";
+export const operationsGuildId = "guild-1111";
 
 export const guilds: GuildSummary[] = [
   {
@@ -1467,6 +1467,7 @@ export const accessChecksSeed: AccessCheck[] = [
 ];
 
 const serverObjectsSeed = {
+  guildId: operationsGuildId,
   roles: [
     { id: "r-1", name: "Admin" },
     { id: "r-2", name: "Moderator" },

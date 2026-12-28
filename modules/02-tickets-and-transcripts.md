@@ -60,6 +60,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## Synthetic ticket panel preview
+
+Open **Tickets & Transcripts** in the Acme Operations fixture. Choose a
+topic and follow the panel, optional form, introduction and transcript
+summary. The preview shows labels only. It accepts no answers and reads
+no tickets, messages, staff notes or transcript files. The module stays
+disabled and configuration stays unavailable.
+
+The [sample draft](../apps/dashboard/app/lib/ticket-example.ts) belongs to
+one placeholder workspace. A unique disabled launch card and one matching
+sample channel are required. Nothing is synced or saved. The server label,
+query string and example grant no access.
+
+| Check | Run from `apps/dashboard` |
+| --- | --- |
+| Draft scope and missing evidence | `node --test tests/ticket-example.test.cjs` |
+| Keyboard, touch, eight combinations and server switching | Run `pnpm run build` and `pnpm run start --hostname 127.0.0.1 --port 3000`. In a second shell run `pnpm run test:guild-scope http://127.0.0.1:3000` with Playwright Chromium available. |
+
+Real drafts still require authenticated customer and server access,
+synced targets, a validated builder and the platform publish checks.
+The [intake checks below](#local-acceptance--panel-intake) run separately.
+
 ## Local acceptance · panel intake
 
 The [intake check](../crates/modules/src/tickets.rs) compares an enabled

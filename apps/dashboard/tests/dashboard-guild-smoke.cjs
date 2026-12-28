@@ -4,6 +4,8 @@ const { chromium } = require("playwright");
 const { checkAuditPreview } = require("./audit-preview.cjs");
 const { auditFlights, checkAuditSwitch } = require("./audit-switch.cjs");
 const { checkCatalogue } = require("./catalogue-smoke.cjs");
+const { checkTicketPreview, ticketMarkers } = require("./ticket-preview.cjs");
+const { ticketFlights, checkTicketSwitch } = require("./ticket-switch.cjs");
 
 const target = new URL(process.argv[2] || process.env.DASHBOARD_URL || "http://127.0.0.1:3000");
 assert.equal(target.protocol, "http:");
@@ -21,7 +23,7 @@ const routes = new Map([
 const viewports = [[1440, 960], [820, 1180], [390, 844], [320, 740]];
 const workspaceData = /Acme Operations|Creator Hub|Founder · Lifetime|Dispatcher healthy|First-run onboarding|Module Control Centre/;
 const primaryData = /Founder · Lifetime|Dispatcher healthy|First-run onboarding|discord.events.create|#announcements|primary-events|translations-forward|global-fallback|98[.]7%|Calendar sync|permission checks and module prerequisites|Webhook management for translations/;
-const unknownGuildData = new RegExp(workspaceData.source + "|" + primaryData.source);
+const unknownGuildData = new RegExp([workspaceData.source, primaryData.source, ticketMarkers.source].join("|"), "i");
 const moduleData = /primary-events|translations-forward|global-fallback|Feature preview|Routing and targets/;
 const notFound = /NEXT_NOT_FOUND|NEXT_HTTP_ERROR_FALLBACK/;
 
@@ -36,12 +38,13 @@ async function checkViewport(browser, width, height) {
   const blocked = [];
   const errors = [];
   const flights = auditFlights();
+  const ticketChecks = ticketFlights();
   try {
     await context.routeWebSocket("**/*", (socket) => {
       blocked.push("websocket");
       return socket.close();
     });
-    await context.route("**/*", async (route) => {
+    async function guard(route) {
       const request = route.request();
       const url = new URL(request.url());
       const local = ["/", "/favicon.ico"].includes(url.pathname) ||
@@ -59,9 +62,20 @@ async function checkViewport(browser, width, height) {
           return await route.abort();
         }
         await flights.inspect(request, response);
+        await ticketChecks.inspect(request, response);
         await route.fulfill({ response });
       } finally {
         await response.dispose();
+      }
+    }
+    const pending = new Set();
+    await context.route("**/*", async (route) => {
+      const handling = guard(route);
+      pending.add(handling);
+      try {
+        await handling;
+      } finally {
+        pending.delete(handling);
       }
     });
     const page = await context.newPage();
@@ -103,7 +117,7 @@ async function checkViewport(browser, width, height) {
     const [first, second] = [...new Set(paths)];
 
     for (const id of ["unknown-guild", "__proto__", "constructor"]) {
-      for (const suffix of routes.keys()) {
+      for (const suffix of [...routes.keys(), "/modules/tickets-and-transcripts"]) {
         const path = "/server/" + id + suffix;
         const response = await visit(path);
         assert.equal(response.status(), 404, path);
@@ -181,9 +195,24 @@ async function checkViewport(browser, width, height) {
         const path = base + "/modules/" + key;
         const response = await visit(path);
         assert.equal(response.status(), 200, path);
-        assert.doesNotMatch(await response.text(), moduleData, path);
+        const html = await response.text();
+        assert.doesNotMatch(html, moduleData, path);
         assert.match(await page.locator(".app-empty-state").innerText(),
           key === "music" ? /On the roadmap/ : /Configuration unavailable/, path);
+        if (key === "tickets-and-transcripts") {
+          await checkTicketPreview({ page, path, html, primary: base === first, width, fits, flight });
+          if (base === first) {
+            await checkTicketSwitch({ page, first, second, width, fits, switchServer, flights: ticketChecks });
+          } else {
+            const claimed = path + "?owner=true&admin=true";
+            const result = await visit(claimed);
+            assert.equal(result.status(), 200);
+            await checkTicketPreview({ page, path: claimed, html: await result.text(), primary: false, width, fits, flight });
+          }
+        } else {
+          assert.doesNotMatch(html, ticketMarkers, path);
+          await flight(path, false, ticketMarkers);
+        }
       }
     }
 
@@ -252,14 +281,20 @@ async function checkViewport(browser, width, height) {
     await flight(secondary, false, primaryData);
     await switchServer(first);
     await checkAuditSwitch({ page, first, second, width, fits, switchServer, flights });
-    assert.deepEqual(blocked, [], "Unexpected external request or write");
-    assert.deepEqual(errors, [], "Unexpected browser exceptions");
-    console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC and audit preview switching");
+    // The last reload can still have a static asset or link prefetch in flight.
+    // Finish those guarded requests before closing their page.
+    await Promise.all(pending);
   } finally {
-    await context.setOffline(true);
-    await context.unrouteAll({ behavior: "wait" });
-    await context.close();
+    try {
+      await Promise.all(context.pages().map(page => page.close()));
+      await context.unrouteAll({ behavior: "wait" });
+    } finally {
+      await context.close();
+    }
   }
+  assert.deepEqual(blocked, [], "Unexpected external request or write");
+  assert.deepEqual(errors, [], "Unexpected browser exceptions");
+  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, ticket and audit preview switching");
 }
 
 async function main() {

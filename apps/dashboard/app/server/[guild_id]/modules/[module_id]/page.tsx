@@ -8,6 +8,8 @@ import { WebhookAliasSelect } from "@/app/components/webhook-alias-select";
 import { PermissionHealthPanel } from "@/app/components/permission-health-panel";
 import { EmptyState } from "@/app/components/empty-state";
 import { AuditNotificationPreview } from "@/app/components/audit-notification-preview";
+import { TicketPanelPreview } from "@/app/components/ticket-panel-preview";
+import { ticketExample } from "@/app/lib/ticket-example";
 
 export default function ModuleDetailPage({
   params,
@@ -23,6 +25,7 @@ export default function ModuleDetailPage({
   const health = context.moduleHealth[moduleId];
   const features = context.moduleFeatures[moduleId] ?? [];
   const roadmap = launchStatus === "Roadmap";
+  const ticket = ticketExample(context, moduleId);
 
   return (
     <div className="space-y-4">
@@ -55,6 +58,7 @@ export default function ModuleDetailPage({
       {moduleId === "activity-and-audit-logging" && launchStatus === "Launch" && objects && moduleData.status ? (
         <AuditNotificationPreview />
       ) : null}
+      {ticket ? <TicketPanelPreview key={guild.id} example={ticket} /> : null}
       <Link href={`/server/${guild.id}/modules`} className="inline-flex min-h-11 items-center text-sm text-cyan-200 underline">
         Back to modules
       </Link>

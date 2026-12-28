@@ -1,27 +1,10 @@
 const assert = require("node:assert/strict");
 
 const suffix = "/modules/activity-and-audit-logging";
-const componentType = /^text\/x-component(?:\s*;|\s*$)/i;
+const { componentType, previewFlights } = require("./preview-flight.cjs");
 const forbidden = /AuditNotificationPreview|audit-preview-title|Staff notification preview|Example event|Example notification|config\.published|permission\.missing|ticket\.closed|Ticket closed|Permission missing|Configuration published/i;
 
-// Inspect the exact response before the loopback guard fulfils the request.
-// Chromium can discard an intercepted body before response.text() on the
-// client side. Retain only the matching request identity, never its body.
-function auditFlights() {
-  const checked = new WeakSet();
-  return {
-    async inspect(request, response) {
-      if (!new URL(request.url()).pathname.endsWith(suffix) || response.status() !== 200 ||
-          !componentType.test(response.headers()["content-type"])) return;
-      const body = await response.text();
-      if (body.includes("Configuration unavailable") && !forbidden.test(body) &&
-          !/NEXT_NOT_FOUND|NEXT_HTTP_ERROR_FALLBACK/.test(body)) checked.add(request);
-    },
-    verified(response) {
-      return checked.has(response.request());
-    },
-  };
-}
+const auditFlights = () => previewFlights(suffix, forbidden);
 
 // Start on the first setup page inside the guild suite's guarded context.
 // Inspect links disable prefetch, so the second detail click must yield a flight.
