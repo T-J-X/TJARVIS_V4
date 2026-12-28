@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { checkDestinationLabel } = require("./destination-check.cjs");
 const { componentType, previewFlights } = require("./preview-flight.cjs");
 
 const suffix = "/modules/translations-and-language-mesh";
@@ -22,6 +23,7 @@ async function checkTranslationPreview({ page, first, second, visit, flight, fit
   // Allow placeholder copy to vary, but never count a selected alias as a placeholder.
   async function choices(control, expected) {
     const current = await selected(control);
+    await checkDestinationLabel(control);
     const labels = await control.evaluate(el => Array.from(el.options, option => option.label));
     assert.ok(!aliases.includes(current) && current !== "primary-events");
     assert.deepEqual(labels.filter(label => label !== current).sort(), expected);
@@ -46,6 +48,7 @@ async function checkTranslationPreview({ page, first, second, visit, flight, fit
     stage = "checking destination " + target;
     await channel.selectOption({ label: target });
     assert.equal(await selected(channel), target);
+    await checkDestinationLabel(channel);
     const placeholder = await choices(alias, label ? [label] : []);
     assert.equal(await alias.inputValue(), "");
     assert.equal(await alias.isDisabled(), !label);
@@ -53,6 +56,7 @@ async function checkTranslationPreview({ page, first, second, visit, flight, fit
     if (label) {
       await alias.selectOption({ label });
       assert.equal(await selected(alias), label);
+      await checkDestinationLabel(alias);
       assert.ok((await result.innerText()).includes(label));
     } else {
       assert.ok(placeholder && (await result.innerText()).includes("No translation alias"));

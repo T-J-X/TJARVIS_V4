@@ -33,15 +33,20 @@ you can test today and the [build order](#build-order-lock) for the planned roll
 | [Bot](apps/bot) | A disconnected bootstrap and [routing tests](docs/compiled-gateway.md) use synthetic Discord events. The live gateway loop is pending. |
 | [Worker](apps/worker) | A [configuration compiler](apps/worker/src/runtime_config_compiler.rs) builds per-server plans. The CLI does not start a publisher. |
 | [API](apps/api) | The [OpenAPI contract](apps/api/openapi/openapi.yaml) describes the scaffold. Anonymous setup stays blocked. The seven action routes return HTTP 501. |
-| [Dashboard](apps/dashboard) | Search the catalogue or try local examples for Audit, Tickets, Verification and Auto-Responder. Sign-in, saved settings and publishing are pending. |
+| [Dashboard](apps/dashboard) | Search the catalogue and try [eight local examples](implementation/28-codex-workspace-setup.md#reproduce-checks). Sign-in, saved settings and publishing are pending. |
 
 ## Dashboard preview
 
-In **Acme Operations**, open **Translations & Language Mesh** and try
-[`#alerts` and `#announcements`](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination).
-Only the first has a matching translation alias. Switch to **Creator Hub**
-to see the catalogue without a setup snapshot. Both servers use synthetic
-data. The example saves nothing and sends no messages.
+In **Acme Operations**, choose `#announcements` in
+[Events](modules/07-events.md#inspect-an-event-destination). Its webhook
+alias is available there. Try the same channel in
+[Translations & Language Mesh](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination)
+and the alias disappears. Choose `#alerts` to find the translation alias.
+
+You can also [compare welcome and goodbye messages](modules/03-onboarding-welcome-and-goodbye.md#preview-a-welcome-or-goodbye)
+or [try the role hierarchy check](modules/04-moderation-and-auto-mod.md#try-the-ban-check-example).
+Switch to **Creator Hub** to see the catalogue without a setup snapshot.
+Both servers use synthetic data. Nothing is saved or sent to Discord.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/images/modules-mobile.png">

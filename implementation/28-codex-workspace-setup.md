@@ -65,7 +65,8 @@ pnpm --dir apps/dashboard run build
 The disconnected bot should report an idle lifecycle and ignore its
 sample event. The dashboard test command runs each `*.test.cjs` file
 in a separate Node process. It checks the typed API client and local
-examples for Audit, Tickets, Verification, Auto-Responder and Translations. The API
+examples for Audit, Tickets, Moderation, Onboarding, Events,
+Translations, Verification and Auto-Responder. The API
 test invokes the locked Axum route fixture with Cargo in offline mode.
 Run it from a complete Rust workspace with cached dependencies. None
 of these tests needs a running server, browser or service credentials.

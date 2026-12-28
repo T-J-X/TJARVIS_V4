@@ -83,6 +83,35 @@ deleted Discord event does not establish cancellation on its own.
 The scheduler, late-delivery policy, recurrence, editor, calendar sync and
 actual sends remain outside this review.
 
+### Inspect an event destination
+
+Open **Acme Operations** in the [local dashboard](../README.md#run-locally)
+and inspect **Events**. Choose a target channel before selecting a webhook
+alias. The example uses only synthetic display names.
+
+| Target | Available alias |
+| --- | --- |
+| `#announcements` | `primary-events` |
+| `#general` | `global-fallback` |
+| `#alerts` | None. The translation alias belongs to another module. |
+
+A global alias still points to one channel. Changing channels clears the
+chosen alias. **Reset selection** clears both fields. Switching to
+**Creator Hub** removes the example. If a fixture is incomplete or
+ambiguous, the selector withholds its choices.
+
+Run `pnpm --dir apps/dashboard run test` to compare the
+[Events cases](../apps/dashboard/tests/events-example.test.cjs)
+with the Translations cases. The [browser suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+checks initial pages, server responses, keyboard and touch controls,
+long labels and server changes.
+
+The **Active** badge is a sample status. This exercise cannot establish
+access, verify permissions, save a destination or send an announcement.
+Real delivery needs the [alias manager](../docs/webhook-projection.md#checking-a-selected-destination),
+safe mentions and an independent check of the
+[required capabilities](../implementation/flagship-schemas/events-schema.md#permissioncapability-requirements).
+
 ### Scheduled event links after sync
 
 An occurrence can exist without a Discord scheduled event. For a linked

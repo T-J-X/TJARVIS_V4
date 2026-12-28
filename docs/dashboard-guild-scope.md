@@ -28,10 +28,17 @@ module access before any real data or changes are enabled. See
 - [x] Events and Translations show only their matching sample aliases and
   the shared alias in the scoped preview. Browsing aliases cannot authorize
   delivery. No test sends a Discord request or performs a write.
-- [x] The [translation example](../modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination)
-  narrows the list to an exact channel. Reset and server changes clear
-  the choice. A missing fixture has no destination controls in the page
-  or channel and alias labels in the streamed response.
+- [x] The [Events](../modules/07-events.md#inspect-an-event-destination)
+  and [Translations](../modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination)
+  examples narrow the list to the exact selected channel. Changing the
+  channel clears the alias. Reset and server changes clear both fields.
+  A missing fixture has no destination controls in the page or channel
+  and alias labels in the streamed response.
+- [x] [Moderation](../modules/04-moderation-and-auto-mod.md#try-the-ban-check-example)
+  and [Onboarding](../modules/03-onboarding-welcome-and-goodbye.md#preview-a-welcome-or-goodbye)
+  keep their disabled status while showing local examples. Switching
+  servers removes all choices and sample text. Neither example provides
+  an action, saves a draft or uses a member record.
 
 ## Platform administration
 
@@ -74,5 +81,8 @@ CHROMIUM_PATH=/usr/bin/chromium pnpm run test:admin-access http://127.0.0.1:3000
 Omit `CHROMIUM_PATH` when using an existing Playwright Chromium installation.
 The test runs desktop, tablet and two phone viewports. It checks rendered
 HTML, React Server Component streams and client transitions. It blocks
-external browser requests and non-GET requests. These checks do not verify
-physical devices, real authentication, billing, admin access or Discord.
+external browser requests and non-GET requests. After those checks, an
+intercepted local GET can retry once on a connection reset. The guard
+never follows redirects or retries HTTP error responses. These checks
+do not verify physical devices, real authentication, billing, admin
+access or Discord.
