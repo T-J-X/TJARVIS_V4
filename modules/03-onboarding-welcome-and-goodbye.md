@@ -119,6 +119,34 @@ trusted evaluation time. A healthy channel grants no delivery rights.
 Message drafts, webhook resolution, rate limiting and audit remain open.
 The diagnostic never queues a message, stores a member or assigns a role.
 
+### Check a member join
+
+After routing a [decoded member event](../docs/gateway-normalization.md#nested-user-and-author-ids),
+use the [join diagnostic](../apps/bot/src/onboarding/join.rs) to check
+that exactly one verified, current join matches the event, guild and
+member. Verify the join instant independently. Do not infer it from a
+gateway sequence or member ID. A later join by the same member is a
+different occasion.
+
+Verify the exact join and current role selection on every call. A
+single stale record can still contain the same member ID and a role
+that appears in the synced list. The check compares the nested user
+ID, event type, operation and guild with the supplied evidence. Shard
+and sequence must match the dispatch context. Either field can be
+absent when both the event and the context omit it.
+Missing, ambiguous, foreign or future join evidence yields no report.
+An exact match returns the existing role health result, including any
+role or permission failure.
+
+| Check | Command |
+| --- | --- |
+| Member and frame identity | `cargo test --locked --offline -p tjarvis-bot --lib onboarding::join::` |
+| Compiled routes and reused IDs across guilds | `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch welcome_join::` |
+
+These checks cannot establish membership, authenticate the caller,
+reserve an assignment or grant a role. Recheck the current join and
+all permissions independently before acting.
+
 ### Delayed welcome roles
 
 A delayed welcome role belongs to one verified join. Pin the original

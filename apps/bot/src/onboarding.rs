@@ -1,5 +1,6 @@
 //! Offline channel diagnostics and welcome role checks for member events.
 
+pub mod join;
 pub mod messages;
 pub mod retry;
 

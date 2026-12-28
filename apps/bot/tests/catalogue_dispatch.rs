@@ -104,6 +104,8 @@ mod vanity_route;
 mod voice_observation;
 #[path = "fixtures/welcome_check.rs"]
 mod welcome_check;
+#[path = "fixtures/welcome_join.rs"]
+mod welcome_join;
 #[path = "fixtures/welcome_role.rs"]
 mod welcome_role;
 use fixtures::{DECLARED_ONLY, SUBSCRIBERS, UNROUTED};
