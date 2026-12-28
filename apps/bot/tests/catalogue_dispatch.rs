@@ -22,6 +22,8 @@ mod application_review;
 mod auto_responder;
 #[path = "fixtures/boost_transition.rs"]
 mod boost_transition;
+#[path = "fixtures/capsule_reveal.rs"]
+mod capsule_reveal;
 #[path = "fixtures/channel_rename.rs"]
 mod channel_rename;
 #[path = "fixtures/currency_check.rs"]

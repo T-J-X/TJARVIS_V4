@@ -59,3 +59,20 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · reveal eligibility
+
+The [eligibility check](../crates/modules/src/capsule.rs) compares a due
+request to one sealed version and independent access and delivery checks.
+All three must identify the same guild, capsule, audience and deadline
+at the current evaluation instant. No content or recipient identity is read.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Before an attempt | Run `cargo test --locked -p tjarvis-modules capsule::`. Check the due boundary, cancellation, individual and server audiences, missing decisions and stale evidence. |
+| Scheduled work | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch capsule_reveal`. A timer setting cannot authorize a gateway trigger. Simulate a deferred retry and two guilds sharing a capsule ID. |
+| Reservation | The fixture simulates sequential reservations. Repeat the checks for the authorized principal and pinned version before any [atomic claim](../implementation/04-rate-limit-idempotency-contract.md). Eligibility alone reserves nothing. |
+
+The platform must resolve the destination, rate limits and prior claims.
+Scheduling, atomic cancellation, access to sealed content, retention,
+dashboard controls and Discord delivery remain open.
