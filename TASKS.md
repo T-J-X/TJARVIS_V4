@@ -1,16 +1,17 @@
 # V4 work queue
 
-Use the private `T-J-X/TJARVIS_V4` default branch `main` as the source
-of truth. The baseline for this review was signed commit
-`1586f6c2de88891b81e2d6222597f5b997c90490` with tree
-`cd120fad03a7d44fc32e6f71b3a5e6edbebee8b2`. Check current refs and open
-reviews before starting. A checkpoint can advance while a signature is queued.
+Use `main` in the private `T-J-X/TJARVIS_V4` repository as the source of
+truth. On 2026-12-28 the verified signed parent was
+`0216a88a97718c8aafd184cf032cea02e531a64d` with tree
+`f3239b103e82eeba400a128714e976002799636d`. Recheck the head and open
+reviews before editing or signing. Queued changes can advance independently.
 
 ## Foundation review
 
-These are separate review candidates against that baseline. Check the
-selected branch for the named test before running it. A local pass leaves
-owner signing, integration and live qualification outstanding.
+The signed foundation and the pending branches have different coverage.
+This board links local checks for all 34 launch IDs. Confirm that the
+selected checkout contains each test before running it. A local pass
+does not establish acceptance, deployment or customer availability.
 
 | Area | Review evidence |
 | --- | --- |
@@ -28,12 +29,23 @@ owner signing, integration and live qualification outstanding.
   the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
   in a fresh build directory, followed by the applicable browser suites.
   Verify the README images against the rendered preview if the dashboard changes.
+- **Access.** Test a fresh synthetic Translations receipt and its revocation
+  alongside independent permission decisions and Utilities dispatch.
+  Run the `translation_receipts` and `selective_dispatch` test targets on
+  the receipt branch. On `test/v4-mapped-grant-isolation-20261228` or a
+  checkout containing that follow-up, also run
+  `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch mapped_grants`.
+  Confirm the filter ran a test. Keep validity checks separate from
+  customer authentication and cached-plan invalidation.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
   before enabling real access. The Events catalogue and dashboard preview
   disagree on a commercial label. Neither label grants access. Absent
   or ambiguous grants stay locked.
-- **Module work.** After foundation acceptance, follow the
-  [locked build order](README.md#build-order-lock).
+- **Module work.** Follow the [locked build order](README.md#build-order-lock).
+  Verify server isolation for Audit, then ticket claims, private case
+  links, delayed welcome roles, RSVP counts, recorded copies,
+  verification roles and trigger cooldowns. Keep actions disabled until
+  their platform prerequisites and reviews are complete.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
 
