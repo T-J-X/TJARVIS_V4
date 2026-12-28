@@ -77,11 +77,19 @@ those facts. No live receipt adapter is connected.
   receives no receipt IDs or customer data. An independent Utilities grant
   stays active. Module access gives no user permissions or quota exemption.
 
+An opaque receipt ID can even match a module ID. The
+[catalogue regression](../apps/bot/tests/fixtures/mapped_grants.rs)
+tries each launch ID in two guilds, with and without an independent
+trial. The trusted SKU still targets only Translations. It checks both
+the access lists and supported dispatch paths, including modules with
+no gateway subscription.
+
 Run the synthetic snapshot and compiled-dispatch checks from the repository root.
 
 ```sh
 cargo test --locked --offline -p tjarvis-billing --test translation_receipts
 cargo test --locked --offline -p tjarvis-bot --test selective_dispatch
+cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch mapped_grants
 ```
 
 ## Remaining decisions

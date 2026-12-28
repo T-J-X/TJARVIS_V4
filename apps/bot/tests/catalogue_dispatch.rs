@@ -46,6 +46,8 @@ mod inbox_review;
 mod invite_delta;
 #[path = "fixtures/join_rate.rs"]
 mod join_rate;
+#[path = "fixtures/mapped_grants.rs"]
+mod mapped_grants;
 #[path = "fixtures/mesh_create.rs"]
 mod mesh_create;
 #[path = "fixtures/message_batch.rs"]
