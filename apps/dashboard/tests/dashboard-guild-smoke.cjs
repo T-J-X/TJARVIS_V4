@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { checkAuditPreview } = require("./audit-preview.cjs");
+const { auditFlights, checkAuditSwitch } = require("./audit-switch.cjs");
 const { checkCatalogue } = require("./catalogue-smoke.cjs");
 
 const target = new URL(process.argv[2] || process.env.DASHBOARD_URL || "http://127.0.0.1:3000");
@@ -34,6 +35,7 @@ async function checkViewport(browser, width, height) {
   });
   const blocked = [];
   const errors = [];
+  const flights = auditFlights();
   try {
     await context.routeWebSocket("**/*", (socket) => {
       blocked.push("websocket");
@@ -56,6 +58,7 @@ async function checkViewport(browser, width, height) {
           blocked.push("redirect");
           return await route.abort();
         }
+        await flights.inspect(request, response);
         await route.fulfill({ response });
       } finally {
         await response.dispose();
@@ -248,10 +251,13 @@ async function checkViewport(browser, width, height) {
     assert.doesNotMatch(await page.locator(".app-shell").innerText(), primaryData);
     await flight(secondary, false, primaryData);
     await switchServer(first);
+    await checkAuditSwitch({ page, first, second, width, fits, switchServer, flights });
     assert.deepEqual(blocked, [], "Unexpected external request or write");
     assert.deepEqual(errors, [], "Unexpected browser exceptions");
-    console.log(width + "x" + height + " passed: guild and module isolation, HTML, RSC, switching and audit notification examples");
+    console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC and audit preview switching");
   } finally {
+    await context.setOffline(true);
+    await context.unrouteAll({ behavior: "wait" });
     await context.close();
   }
 }

@@ -76,6 +76,8 @@ shows no example. Unknown servers return a missing page.
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Boundary for this slice |
 | --- | --- |
 | Dashboard | Run `pnpm run test:guild-scope` against the loopback production build. Check keyboard and touch selection, disabled status, narrow phone, tablet, desktop and server isolation. |
+| Response identity | From `apps/dashboard`, run `node --test tests/audit-check.test.cjs`. The loopback guard checks the exact component response before forwarding it to the browser. A second request to the same URL cannot reuse the first result. |
+| [Server switch](../apps/dashboard/tests/audit-switch.cjs) | Select the closed-ticket example. Check the URL, browser storage and requests during the change. Switch servers without a reload and verify the second page and its component stream contain no example. Reopen the first preview and check the default after reload. |
 | API and privacy | Run `cargo test --locked -p tjarvis-api --test anonymous_access`. Anonymous and self-asserted roles see empty records in both fixtures, including with repositories configured. |
 | Storage | No history reads, writes, migration or logging of interactions. [Retention, deletion and holds](../docs/adr/2026-12-26-audit-log-mapping.md#consequences-and-impacted-areas) remain open. |
 | Operational work | The [router](../docs/compiled-gateway.md) has no approved audit dispatch. Keep delivery off. Real output requires authenticated guild access, approved permission and entitlement checks, synced draft data, alias support, rate limits and duplicate protection. |
