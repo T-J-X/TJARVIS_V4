@@ -89,6 +89,15 @@ fn payload() -> Value {
     json!({"guild_id":"guild-a", "id":"thread", "parent_id":"parent"})
 }
 
+fn thread_frame(sequence: u64, wire: &str, archived: Option<bool>) -> Event {
+    let mut data = payload();
+    if let Some(value) = archived {
+        data["thread_metadata"] = json!({"archived":value});
+    }
+    let raw = json!({"op":0, "t":wire, "s":sequence, "shard":[1, 2], "d":data});
+    Event::from_raw(RawGatewayEvent::from_json_str(&raw.to_string()).unwrap()).unwrap()
+}
+
 #[test]
 fn refreshed_index_observes_each_thread_change_once_on_replay() {
     let active = plan(rows("guild-a", 1, "live", &["active"]));
@@ -100,13 +109,7 @@ fn refreshed_index_observes_each_thread_change_once_on_replay() {
         (20, "THREAD_UPDATE", Some(true), Archived, 4),
         (21, "THREAD_DELETE", None, Deleted, 5),
     ] {
-        let mut data = payload();
-        if let Some(value) = archived {
-            data["thread_metadata"] = json!({"archived":value});
-        }
-        let raw = json!({"op":0, "t":wire, "s":sequence, "d":data});
-        let event =
-            Event::from_raw(RawGatewayEvent::from_json_str(&raw.to_string()).unwrap()).unwrap();
+        let event = thread_frame(sequence, wire, archived);
         index.scope.ordered_sequence = Some(sequence);
         index.check(&active, &event, state, changes);
         index.check(&active, &event, state, changes);
@@ -203,4 +206,102 @@ fn losing_the_thread_route_or_receiving_parent_deletion_never_calls_the_index() 
         ));
     }
     assert_eq!((index.known.get(), index.changes.get()), (Live, 0));
+}
+
+#[test]
+fn routed_thread_visibility_requires_current_access_and_a_reconciled_slot() {
+    use tjarvis_bot::threads::{visible_thread_state, ThreadIndexEntry, ThreadStream};
+    use tjarvis_discord::gateway::SyncState::{Healthy, RequiresSync};
+
+    let active = plan(rows("guild-a", 1, "live", &["active"]));
+    let create = thread_frame(17, "THREAD_CREATE", Some(false));
+    let archive = thread_frame(18, "THREAD_UPDATE", Some(true));
+    let delete = thread_frame(19, "THREAD_DELETE", None);
+    let stream = ThreadStream {
+        shard_id: 1,
+        gateway_epoch: "verified-stream",
+    };
+    for event in [&create, &archive, &delete] {
+        assert_eq!(event.source_shard, Some(stream.shard_id));
+    }
+    // The slot and its verified position are supplied independently of the read.
+    let snapshot = |index: &Index, through| ThreadIndexEntry {
+        guild_id: "guild-a",
+        parent_id: "parent",
+        thread_id: "thread",
+        state: index.known.get(),
+        stream,
+        reconciled_through: Some(through),
+    };
+    let read =
+        |scope, slot: &ThreadIndexEntry<'_>| visible_thread_state(scope, slot, stream, &Healthy);
+
+    for (parent_access_current, thread_access_current) in [(false, true), (true, false)] {
+        let mut index = Index::new(Absent);
+        index.check(&active, &create, Live, 1);
+        let live = snapshot(&index, 17);
+        assert_eq!(read(SCOPE, &live), Some(Live));
+
+        // Revocation hides the retained entry even before another dispatch.
+        let revoked = ThreadScope {
+            parent_access_current,
+            thread_access_current,
+            ..SCOPE
+        };
+        assert_eq!(read(revoked, &live), None);
+        index.scope = ThreadScope {
+            ordered_sequence: Some(18),
+            ..revoked
+        };
+        index.check(&active, &archive, Live, 1);
+
+        let restored = ThreadScope {
+            ordered_sequence: Some(18),
+            ..SCOPE
+        };
+        assert_eq!(read(restored, &live), None);
+        // The fixture independently confirms ordering before replay. Updating
+        // the index alone cannot mark the reader's sync healthy.
+        index.scope = restored;
+        index.check(&active, &archive, Archived, 2);
+        let archived = snapshot(&index, 18);
+        assert_eq!(
+            visible_thread_state(restored, &archived, stream, &RequiresSync),
+            None
+        );
+        let restarted = ThreadStream {
+            gateway_epoch: "new-stream",
+            ..stream
+        };
+        assert_eq!(
+            visible_thread_state(restored, &archived, restarted, &Healthy),
+            None
+        );
+        for foreign in [
+            ThreadScope {
+                guild_id: "guild-b",
+                ..restored
+            },
+            ThreadScope {
+                parent_id: "other",
+                ..restored
+            },
+            ThreadScope {
+                thread_id: "other",
+                ..restored
+            },
+        ] {
+            assert_eq!(read(foreign, &archived), None);
+        }
+        assert_eq!(read(restored, &archived), Some(Archived));
+
+        let current = ThreadScope {
+            ordered_sequence: Some(19),
+            ..SCOPE
+        };
+        index.scope = current;
+        index.check(&active, &delete, Deleted, 3);
+        assert_eq!(read(current, &archived), None);
+        assert_eq!(read(current, &snapshot(&index, 19)), None);
+    }
 }

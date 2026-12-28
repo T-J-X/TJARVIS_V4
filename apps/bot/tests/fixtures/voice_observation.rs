@@ -1,15 +1,17 @@
 //! Synthetic, caller-ordered observations only. A change cannot authorize
 //! channel cleanup, a voice connection or any other Discord operation.
+use std::time::{Duration, UNIX_EPOCH};
+
 use super::{
     dispatch_compiled, json, plan, rows, scoped, Capability, Cell, CompiledRuntimeConfig,
     DispatchContext, DispatchResult, Dispatcher, Event, RawGatewayEvent, Value,
 };
 use tjarvis_bot::voice::{
-    observe_voice,
+    observe_voice, temporary_room_health,
     PriorChannel::{Connected, Disconnected, Unknown},
-    VoiceChange, VoiceEvidence,
+    RoomCheck, TemporaryRoomEvidence as Room, VoiceChange, VoiceEvidence,
 };
-use tjarvis_discord::gateway::SyncState;
+use tjarvis_discord::gateway::{ModuleHealthState as Health, SyncState};
 
 const MODULE: &str = "voice-features";
 const GUILD: &str = "fixture-guild";
@@ -43,13 +45,21 @@ fn scoped_update(guild: &str, session: &str, sequence: u64, channel: Option<Valu
     Event::from_raw(RawGatewayEvent::from_json_str(&raw.to_string()).unwrap()).unwrap()
 }
 
-struct Probe {
+const CHECK: RoomCheck<'static> = RoomCheck {
+    now: UNIX_EPOCH,
+    gateway_epoch: "stream-a",
+};
+
+struct Probe<'a> {
+    check: RoomCheck<'a>,
+    rooms: &'a [Room<'a>],
+    health: Cell<Option<Health>>,
     evidence: VoiceEvidence<'static>,
     called: Cell<bool>,
     change: Cell<Option<VoiceChange>>,
 }
 
-impl Dispatcher for Probe {
+impl Dispatcher for Probe<'_> {
     fn module_id(&self) -> &'static str {
         MODULE
     }
@@ -60,11 +70,17 @@ impl Dispatcher for Probe {
 
     fn dispatch(&self, event: &Event, context: &DispatchContext) -> DispatchResult {
         assert!(!self.called.replace(true));
-        self.change.set(observe_voice(
-            context.guild_id.as_deref().unwrap(),
+        let guild = context.guild_id.as_deref().unwrap();
+        self.change
+            .set(observe_voice(guild, USER, event, &self.evidence));
+        self.health.set(temporary_room_health(
+            guild,
             USER,
             event,
+            context,
             &self.evidence,
+            self.check,
+            self.rooms,
         ));
         DispatchResult::Dispatched
     }
@@ -75,7 +91,22 @@ fn route(
     event: &Event,
     evidence: VoiceEvidence<'static>,
 ) -> (DispatchResult, Option<VoiceChange>) {
+    let (result, change, health) = inspect(config, event, evidence, CHECK, &[]);
+    assert_eq!(health, None);
+    (result, change)
+}
+
+fn inspect(
+    config: &CompiledRuntimeConfig,
+    event: &Event,
+    evidence: VoiceEvidence<'static>,
+    check: RoomCheck<'_>,
+    rooms: &[Room<'_>],
+) -> (DispatchResult, Option<VoiceChange>, Option<Health>) {
     let probe = Probe {
+        check,
+        rooms,
+        health: Cell::new(None),
         evidence,
         called: Cell::new(false),
         change: Cell::new(None),
@@ -91,7 +122,7 @@ fn route(
         probe.called.get(),
         matches!(result, DispatchResult::Dispatched)
     );
-    (result, probe.change.take())
+    (result, probe.change.take(), probe.health.take())
 }
 
 #[track_caller]
@@ -242,5 +273,143 @@ fn voice_requires_a_current_grant_and_the_exact_state_wire() {
             route(&active, &scoped(wire, GUILD), evidence()),
             (Ignored, None)
         ));
+    }
+}
+
+const VACANT: Room<'static> = Room {
+    guild_id: GUILD,
+    user_id: USER,
+    session_id: SESSION,
+    gateway_epoch: "stream-a",
+    channel_id: "room-a",
+    as_of: UNIX_EPOCH,
+    shard_id: 1,
+    departure_sequence: 17,
+    owned_by_module: Some(true),
+    occupants: Some(0),
+    accessible: Some(true),
+    capabilities: &[Capability::DiscordChannelsManage],
+};
+
+fn after_leave(
+    config: &CompiledRuntimeConfig,
+    guild_id: &'static str,
+    session_id: &'static str,
+    check: RoomCheck<'_>,
+    rooms: &[Room<'_>],
+) -> Option<Health> {
+    let event = scoped_update(guild_id, session_id, 17, Some(Value::Null));
+    let facts = VoiceEvidence {
+        guild_id,
+        session_id,
+        prior: Connected("room-a"),
+        ..evidence()
+    };
+    let (result, change, health) = inspect(config, &event, facts, check, rooms);
+    assert!(matches!(result, DispatchResult::Dispatched));
+    assert_eq!(change, Some(VoiceChange::Leave));
+    health
+}
+
+#[test]
+fn a_vacant_room_cannot_establish_an_ordered_departure() {
+    let config = plan(rows(GUILD, 1, "live", &["active"]));
+    for (channel, ordered_sequence, expected) in [
+        (Some(json!("room-b")), Some(17), Some(VoiceChange::Move)),
+        (None, Some(17), None),
+        (Some(Value::Null), None, None),
+    ] {
+        let facts = VoiceEvidence {
+            prior: Connected("room-a"),
+            ordered_sequence,
+            ..evidence()
+        };
+        let event = update(17, channel);
+        let (result, change, health) = inspect(&config, &event, facts, CHECK, &[VACANT]);
+        assert!(matches!(result, DispatchResult::Dispatched));
+        assert_eq!((change, health), (expected, None));
+    }
+}
+
+#[test]
+fn a_verified_departure_needs_one_current_owned_vacancy_and_channel_permissions() {
+    use Health::{MissingPermission, Ready, SyncRequired};
+
+    let config = plan(rows(GUILD, 1, "live", &["active"]));
+    let report = |rooms: &[Room<'_>]| after_leave(&config, GUILD, SESSION, CHECK, rooms);
+    let changed = |alter: fn(&mut Room<'static>)| {
+        let mut room = VACANT;
+        alter(&mut room);
+        report(&[room])
+    };
+    assert_eq!(report(&[VACANT]), Some(Ready));
+    assert_eq!(report(&[]), None);
+    assert_eq!(report(&[VACANT, VACANT]), None);
+    let occupied = Room {
+        occupants: Some(1),
+        ..VACANT
+    };
+    assert_eq!(report(&[occupied]), None);
+    assert_eq!(report(&[VACANT, occupied]), None);
+    assert_eq!(report(&[occupied, VACANT]), None);
+    assert_eq!(changed(|r| r.occupants = None), None);
+    assert_eq!(changed(|r| r.owned_by_module = None), None);
+    assert_eq!(changed(|r| r.owned_by_module = Some(false)), None);
+    assert_eq!(changed(|r| r.channel_id = "room-b"), None);
+    assert_eq!(changed(|r| r.user_id = "other-member"), None);
+    assert_eq!(changed(|r| r.departure_sequence = 16), None);
+    assert_eq!(changed(|r| r.shard_id = 0), None);
+    assert_eq!(changed(|r| r.accessible = None), Some(MissingPermission));
+    assert_eq!(changed(|r| r.capabilities = &[]), Some(MissingPermission));
+    let custom = [Capability::Custom("discord.channels.manage".into())];
+    let lookalike = Room {
+        capabilities: &custom,
+        ..VACANT
+    };
+    assert_eq!(report(&[lookalike]), Some(MissingPermission));
+
+    let later = RoomCheck {
+        now: UNIX_EPOCH + Duration::from_secs(1),
+        ..CHECK
+    };
+    assert_eq!(
+        after_leave(&config, GUILD, SESSION, later, &[VACANT]),
+        Some(SyncRequired)
+    );
+    let refreshed = Room {
+        as_of: later.now,
+        ..VACANT
+    };
+    assert_eq!(
+        after_leave(&config, GUILD, SESSION, later, &[refreshed]),
+        Some(Ready)
+    );
+}
+
+#[test]
+fn reusing_a_sequence_cannot_transfer_a_vacancy_between_streams_sessions_or_guilds() {
+    let a = plan(rows(GUILD, 1, "live", &["active"]));
+    let b = plan(rows("other", 1, "live", &["active"]));
+    let restarted = RoomCheck {
+        gateway_epoch: "stream-b",
+        ..CHECK
+    };
+    // Each departure is valid on its own stream. Refresh the room binding separately.
+    for (config, guild, session, check) in [
+        (&a, GUILD, SESSION, restarted),
+        (&a, GUILD, "new-session", CHECK),
+        (&b, "other", SESSION, CHECK),
+    ] {
+        assert_eq!(after_leave(config, guild, session, check, &[VACANT]), None);
+        let refreshed = Room {
+            guild_id: guild,
+            session_id: session,
+            gateway_epoch: check.gateway_epoch,
+            ..VACANT
+        };
+        assert_eq!(
+            after_leave(config, guild, session, check, &[refreshed]),
+            Some(Health::Ready)
+        );
     }
 }

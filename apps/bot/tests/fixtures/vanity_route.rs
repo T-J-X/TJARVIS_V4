@@ -29,6 +29,8 @@ const DISABLED: VanityBinding<'static> = VanityBinding {
 
 struct Probe<'a> {
     route: VanityRoute<'a>,
+    queried_guild_id: &'a str,
+    queried_slug: &'a str,
     now: SystemTime,
     observed_at: SystemTime,
     rows: &'static [VanityBinding<'static>],
@@ -50,6 +52,8 @@ impl Dispatcher for Probe<'_> {
             "MESSAGE_CREATE" | "GUILD_MEMBER_UPDATE"
         ));
         let matches = VanityMatches {
+            queried_guild_id: self.queried_guild_id,
+            queried_slug: self.queried_slug,
             rows: self.rows,
             as_of: self.observed_at,
             complete: true,
@@ -70,6 +74,8 @@ impl<'a> Probe<'a> {
         let guild = config.guild_id.as_str();
         Self {
             route: VanityRoute::pin(guild, SLUG).unwrap(),
+            queried_guild_id: guild,
+            queried_slug: SLUG,
             now,
             observed_at: now,
             rows: &[],
@@ -166,5 +172,29 @@ fn listed_commands_do_not_register_an_interaction_callback() {
             }),
         );
         probe.check(&config, &event, None);
+    }
+}
+
+#[test]
+fn routed_retries_require_both_exact_lookup_keys_even_when_the_row_is_unchanged() {
+    let active = plan(rows(ORIGINAL.guild_id, 1, "live", &["active"]));
+    let mut probe = Probe::pin(&active, UNIX_EPOCH);
+    probe.rows = &[ORIGINAL];
+    for event in events(ORIGINAL.guild_id) {
+        probe.check(&active, &event, Some(true));
+        // Either key alone can return this row. Keep the pin, frame and row fixed.
+        for (guild, slug) in [
+            (REASSIGNED.guild_id, SLUG),
+            (ORIGINAL.guild_id, RENAMED.slug),
+            ("Guild-a", SLUG),
+            (ORIGINAL.guild_id, "Fixture-board"),
+        ] {
+            probe.queried_guild_id = guild;
+            probe.queried_slug = slug;
+            probe.check(&active, &event, Some(false));
+            probe.queried_guild_id = ORIGINAL.guild_id;
+            probe.queried_slug = SLUG;
+            probe.check(&active, &event, Some(true));
+        }
     }
 }

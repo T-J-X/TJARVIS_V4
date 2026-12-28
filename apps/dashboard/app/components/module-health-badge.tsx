@@ -1,17 +1,20 @@
-interface ModuleHealthBadgeProps {
-  state: "ready" | "needs_setup" | "disabled";
-  healthState: "ready" | "needs_setup" | "missing_permission" | "broken_reference" | "sync_required";
-  hasWarnings: boolean;
+import type { ModuleListing } from "@/app/lib/dashboard-data";
+
+type ModuleHealthBadgeProps = Pick<NonNullable<ModuleListing["status"]>, "state" | "healthState" | "hasWarnings">;
+
+export function healthLabel({ state, healthState, hasWarnings }: ModuleHealthBadgeProps) {
+  if (state === "disabled") return "Disabled";
+  if (hasWarnings || state === "needs_setup" || healthState !== "ready") return "Attention";
+  return "Active";
 }
 
-export function ModuleHealthBadge({ state, healthState, hasWarnings }: ModuleHealthBadgeProps): JSX.Element {
-  const needsAttention = hasWarnings || state === "needs_setup" || healthState !== "ready";
-  const label = state === "disabled" ? "Disabled" : needsAttention ? "Attention" : "Active";
-  const tone = state === "disabled" ? "disabled" : needsAttention ? "warning" : "ready";
+export function displayStatus(module: ModuleListing) {
+  if (module.launchStatus === "Roadmap") return "Roadmap";
+  return module.status ? healthLabel(module.status) : "No status";
+}
 
-  return (
-    <span className={`module-status-badge module-status-${tone}`}>
-      {label}
-    </span>
-  );
+export function ModuleHealthBadge(props: ModuleHealthBadgeProps): JSX.Element {
+  const label = healthLabel(props);
+  const tone = label === "Active" ? "ready" : label === "Attention" ? "warning" : "disabled";
+  return <span className={`module-status-badge module-status-${tone}`}>{label}</span>;
 }

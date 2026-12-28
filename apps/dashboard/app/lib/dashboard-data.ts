@@ -94,7 +94,7 @@ export interface AuditLogRecord {
 
 export type ModuleListing = Pick<
   ModuleManifest,
-  "moduleId" | "name" | "summary" | "featureCount" | "launchStatus"
+  "moduleId" | "name" | "summary" | "category" | "featureCount" | "launchStatus"
 > & {
   status?: Pick<ModuleManifest, "state" | "healthState" | "hasWarnings" | "lastUpdated">;
 };
@@ -280,7 +280,7 @@ export interface AccessCheck {
   softWarning?: boolean;
 }
 
-const operationsGuildId = "guild-1111";
+export const operationsGuildId = "guild-1111";
 
 export const guilds: GuildSummary[] = [
   {
@@ -1467,6 +1467,7 @@ export const accessChecksSeed: AccessCheck[] = [
 ];
 
 const serverObjectsSeed = {
+  guildId: operationsGuildId,
   roles: [
     { id: "r-1", name: "Admin" },
     { id: "r-2", name: "Moderator" },
@@ -1536,8 +1537,8 @@ export const getGuildFounderAccess = (guildId: string): FounderAccessSummary => 
 
 // The catalogue is shared. Only this explicit synthetic workspace has a
 // setup snapshot, status, feature settings and synced object previews.
-function listing({ moduleId, name, summary, featureCount, launchStatus }: ModuleManifest): ModuleListing {
-  return { moduleId, name, summary, featureCount, launchStatus };
+function listing({ moduleId, name, summary, category, featureCount, launchStatus }: ModuleManifest): ModuleListing {
+  return { moduleId, name, summary, category, featureCount, launchStatus };
 }
 
 const catalogue = modulesSeed.map(listing);

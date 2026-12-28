@@ -18,20 +18,21 @@ when a cloud export is incomplete.
   [project skills](../skills/README.md). Project configuration and
   requirements describe policy and recommended tools. They do not establish
   connected accounts or grant access.
-- The foundation review used GitHub for read-only refs, trees and issues,
-  the cloud filesystem for isolated source and fixtures, and private Library
-  for signing handoffs. Public documentation search is available. Use
-  GitHub issues for this repository when available. The board records
-  work without requiring a separate tracker or project integration.
-- Offline checks used Git 2.47.3, Rust/Cargo 1.96.1 with rustfmt and Clippy,
-  Node 24.22.3 and pnpm 10.34.10. Follow the committed locks. CI currently
-  uses Node 20.x. Dashboard smoke tests require the branch's pinned Playwright
-  and a compatible Chromium. The local runner needs no browser service.
-- This review had no configured project PostgreSQL or Redis connector, no
-  Docker or Podman on the test path and no `just` executable. Direct Cargo
-  and pnpm checks work without them. Database and service tests require
-  isolated fixtures and cannot be claimed from unit tests. Live integrations,
-  hosting changes, payments and private credentials stay outside this workflow.
+- On 2026-12-28 the cloud review used the GitHub connector for read-only
+  refs, trees and open reviews, the cloud filesystem for isolated source
+  and fixtures, and private Library for handoffs. The task board and
+  GitHub reviews are sufficient for tracking. Recheck connector access
+  with each environment change.
+- Offline checks used Git 2.56.1, Rust and Cargo 1.96.1 with rustfmt and
+  Clippy, Node 24.22.3, pnpm 10.34.10, Playwright 1.62.1 and Chromium
+  156.0.8078.79. Use the committed locks and check current CI separately.
+  The browser suites use the local Playwright runner on loopback.
+- Docker CLI 29.9.2 was present. No project PostgreSQL or Redis connection
+  was configured. Podman, `just`, `psql` and `redis-cli` were absent.
+  A separate runtime-window check used temporary synthetic tables in
+  PGlite 0.5.17 with PostgreSQL 18.7 in WebAssembly. It covers selected
+  SQL and worker inputs. Real service concurrency, migrations and cache
+  invalidation remain unverified. Use isolated fixtures for service tests.
 
 ### Reproduce checks
 
@@ -51,16 +52,42 @@ export CARGO_TARGET_DIR
 cargo fmt --all -- --check
 cargo clippy --locked --offline --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --offline --workspace --all-features -- --test-threads=1
+cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch
+cargo run --locked --offline -p tjarvis-bot
+export NEXT_TELEMETRY_DISABLED=1
 pnpm --dir apps/dashboard install --frozen-lockfile --offline --ignore-scripts
 pnpm --dir apps/dashboard run typecheck
 pnpm --dir apps/dashboard run lint
+pnpm --dir apps/dashboard run test
 pnpm --dir apps/dashboard run build
 ```
 
-Run browser checks on loopback using the dashboard slice's reproduction
-steps. Record the exact command, environment and skipped prerequisites.
-Neither `just test-dashboard` nor a completed Next.js build tests page
-navigation.
+The disconnected bot should report an idle lifecycle and ignore its
+sample event. The dashboard test command runs each `*.test.cjs` file
+in a separate Node process. It checks the typed API client and local
+examples for Audit, Tickets, Moderation, Onboarding, Events,
+Translations, Verification and Auto-Responder. The API
+test invokes the locked Axum route fixture with Cargo in offline mode.
+Run it from a complete Rust workspace with cached dependencies. None
+of these tests needs a running server, browser or service credentials.
+
+Use one local production build for both browser suites. With a compatible
+Chromium on the runner, start the dashboard on loopback in one terminal.
+
+```sh
+pnpm --dir apps/dashboard run start --hostname 127.0.0.1 --port 3000
+```
+
+From the repository root in a second terminal, set `CHROMIUM_PATH` to
+the local executable if needed. Stop the server after the checks.
+
+```sh
+pnpm --dir apps/dashboard run test:guild-scope http://127.0.0.1:3000
+pnpm --dir apps/dashboard run test:admin-access http://127.0.0.1:3000
+```
+
+Record the command, environment, actual result and missing prerequisites.
+Keep synthetic UI screenshots tied to the dashboard revision they depict.
 
 ### Owner signing handoff
 
@@ -71,7 +98,10 @@ tree and reverse the replay in an isolated index. Preserve unmaterialized
 entries unchanged. If the selected parent or target branch moves, verify
 the diff and rerun affected tests.
 
-Dot coordinates owner-local GPG signing. Verify the resulting signature,
+Keep the ordered branch deltas distinct from cumulative replay checks.
+Apply a dependency once. Preserve the exact parent and result tree per
+step and the private file IDs. Continue independent work while signatures
+are queued. Dot coordinates owner-local GPG signing. Verify the signature,
 parent and tree before marking the handoff complete. Never transfer keys or
 push unsigned commits as the owner.
 

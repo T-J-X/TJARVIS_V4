@@ -78,7 +78,98 @@ contains a user identifier.
 | --- | --- |
 | Permission and scope | Run `cargo test --locked -p tjarvis-modules moderation::` for the permission and hierarchy matrix, foreign scopes, malformed identifiers and debug output. |
 | Repeated action | Run `cargo test --locked -p tjarvis-modules --test moderation_ban`. The synthetic ledger records a case, optional infraction and audit name together. Retries cannot replace a fresh permission check. |
-| Operational limits | No records are stored or actions executed. The scanner, caller authorization, durable replay protection, audit emission and rate limits must precede enforcement. Command routing, dashboard and full module acceptance remain open. |
+| Operational limits | No records are stored or actions executed. The scanner, caller authorization, durable replay protection, audit emission and rate limits must precede enforcement. Command routing, a live dashboard and full module acceptance remain open. |
 
 A successful check cannot ban anyone. The existing command list and
 gateway subscriptions remain unchanged.
+
+### Try the ban check example
+
+In the [local dashboard](../README.md#run-locally), select **Acme Operations**
+and inspect **Moderation and Auto-Mod**. The card stays disabled. Choose
+**Granted** and **Equal to bot** to see why the bot needs a higher role.
+Change the member’s highest role to **Below bot**. Both example checks
+now pass. Removing ban permission stops the check before role comparison.
+
+This [illustration](../apps/dashboard/app/components/moderation-preview.tsx)
+uses synthetic choices. It never loads a case, looks up a member, checks a
+real permission or offers a ban action. Switching servers clears both
+choices. **Creator Hub** has no example.
+
+From `apps/dashboard`, run `node --test tests/moderation-example.test.cjs`
+for the server and card checks. The [browser suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+checks every combination against the same expected outcomes as the Rust
+permission matrix. It also checks keyboard and touch interaction, local
+state and isolation of the initial page and subsequent server responses.
+
+### Custom Auto-Mod content readiness
+
+The [offline check](../crates/modules/src/moderation/content_check.rs) covers
+the [fallback without Message Content Intent](../implementation/flagship-schemas/moderation-schema.md#fallback-without-message-content-intent).
+Only a matching enabled rule can inspect the direct content field of a
+complete `MESSAGE_CREATE` in the selected guild. The caller supplies
+current read authority and intent independently of the frame. Missing or
+revoked evidence leaves the content callback untouched.
+
+The [bot check](../apps/bot/src/moderation.rs) takes one current read
+decision for the exact guild, rule, channel and message after routing.
+Compare the direct identifiers on the original frame. A decision for
+another channel or message cannot be reused in the same guild. Supply
+fresh evidence on retry. A duplicate or conflicting decision prevents
+the deferred read. The caller still verifies origin and completeness.
+
+| Check | Local evidence |
+| --- | --- |
+| Event binding | Run `cargo test --locked --offline -p tjarvis-bot --lib moderation::`. Missing direct identifiers, conflicting decisions, stale observations and foreign scope must prevent content access. |
+| Selection and privacy | `cargo test --locked -p tjarvis-modules --lib moderation::content_check::` checks exact scope, intent changes, empty text and unavailable fields. The result contains no body. |
+| Worker and dispatch | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch automod_dispatch::` checks excluded routes, conflicting grants, foreign rules and simulated frame claims. A member update may reach Moderation without reading content. |
+| Manual controls | Ban preflight still requires its own current capability and hierarchy decision. The optional intent supplies no action permissions. |
+
+The [test dispatcher](../apps/bot/tests/fixtures/automod_dispatch.rs) counts
+deferred module reads after gateway parsing. Production still needs verified
+access and intent evidence, rule evaluation, decision auditing, retry
+protection and enforcement. This check does no matching, logging,
+persistence or delivery.
+
+### Private case links
+
+An authorized reviewer can check how many cases for one target have
+linked infractions. Supply a single complete, current read for the
+selected guild and target. The [case schema](../implementation/flagship-schemas/moderation-schema.md)
+uses the case ID for links. A case number or an action retry key cannot
+substitute for that ID. Only an explicit null counts as unlinked.
+
+| Check | Evidence |
+| --- | --- |
+| Consistency | Run `cargo test --locked -p tjarvis-modules --lib moderation::case_links::`. Repeated identities count once. Conflicting numbers, missing cases, cross-guild rows and partial reads withhold the entire summary. |
+| Private access | Run `cargo test --locked -p tjarvis-modules --test case_review`. The synthetic caller checks reviewer, guild, target and current authority before lookup. A ban preflight supplies no review rights. |
+
+Keep counts private. This calculation cannot authenticate a reviewer,
+prove snapshot freshness or detect conflicts outside the supplied read.
+It does not assign points, decide escalation, modify history or expose a
+command. The caller still owns authorization, bounded reads and refresh.
+
+### Compare a recorded ban on retry
+
+The [offline comparison](../crates/modules/src/moderation/ban_retry.rs)
+requires the original ban identity and one independently authorized,
+complete and current case observation. Confirm the exact guild, target,
+case ID and action. Compare the [guild's case number](../implementation/flagship-schemas/moderation-schema.md)
+separately. The [idempotency key](../implementation/04-rate-limit-idempotency-contract.md)
+does not contain it. Preserve the recorded signed integer without
+renumbering. Keep both the case and the key private.
+
+Run the ban preflight again with fresh platform evidence for this guild
+and target. Require a current ban-specific grant and evidence that the
+target ranks strictly below the bot. A missing, stale, conflicting or
+duplicate observation also withholds confirmation. Neither outcome
+authorizes another attempt.
+
+| Check | Command |
+| --- | --- |
+| Identity and fresh preflight | `cargo test --locked --offline -p tjarvis-modules --lib moderation::ban_retry::` |
+| Guild separation, ambiguous reads and unchanged ledger counts | `cargo test --locked --offline -p tjarvis-modules --test ban_retry --test moderation_ban` |
+
+The comparison reads no reason or message content. It cannot confirm
+delivery or reserve a case number. Atomic duplicate protection,
+authorization, current case status, audit and execution remain separate.

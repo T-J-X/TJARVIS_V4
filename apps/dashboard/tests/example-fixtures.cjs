@@ -1,0 +1,49 @@
+"use strict";
+
+// Compile the route's real resolvers. Give each check an independent copy
+// of the server fixture, including every module that holds a reference to it.
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { mkdtempSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { after } = require("node:test");
+
+const out = mkdtempSync(join(tmpdir(), "tjarvis-examples-"));
+after(() => rmSync(out, { recursive: true, force: true }));
+execFileSync(process.execPath, [
+  require.resolve("typescript/bin/tsc"), "--module", "commonjs", "--target", "ES2022",
+  "--strict", "--skipLibCheck", "--outDir", out,
+  "app/lib/ticket-example.ts", "app/lib/verification-example.ts", "app/lib/responder-example.ts",
+  "app/lib/translation-destinations.ts", "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
+  "app/lib/events-example.ts",
+], { cwd: join(__dirname, ".."), stdio: "inherit" });
+
+function sample() {
+  for (const name of [
+    "dashboard-data", "example-targets", "ticket-example", "verification-example", "responder-example",
+    "translation-destinations", "moderation-example", "welcome-example",
+    "destination-example", "events-example",
+  ]) {
+    delete require.cache[join(out, name + ".js")];
+  }
+  const { getGuildContext } = require(join(out, "dashboard-data.js"));
+  const { ticketExample } = require(join(out, "ticket-example.js"));
+  const { verificationExample } = require(join(out, "verification-example.js"));
+  const { responderExample, responderHealthSample } = require(join(out, "responder-example.js"));
+  const { translationDestinations } = require(join(out, "translation-destinations.js"));
+  const { showModerationExample } = require(join(out, "moderation-example.js"));
+  const { welcomeExample } = require(join(out, "welcome-example.js"));
+  const { eventDestinations } = require(join(out, "events-example.js"));
+  const client = require(join(out, "api/client.js"));
+  const first = getGuildContext("guild-1111");
+  const second = getGuildContext("guild-2222");
+  assert.ok(first && second && ticketExample(first, "tickets-and-transcripts"));
+  assert.ok(verificationExample(first, "verification-and-anti-raid"));
+  return {
+    first, second, ticketExample, verificationExample, responderExample, responderHealthSample,
+    translationDestinations, showModerationExample, welcomeExample, eventDestinations, client,
+  };
+}
+
+module.exports = { sample };

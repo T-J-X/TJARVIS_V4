@@ -74,6 +74,14 @@ from an unambiguous frame. The output contains only a changed state.
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch thread_index`. Replay updates and deletion after refreshing the index. Check tenant isolation and late updates. |
 | Revocation | No observation grants read access. Hide existing entries on access loss and reconcile stale state before reuse. |
 
+For an authorized read, `visible_thread_state` compares the exact guild,
+parent and thread against the retained entry. Supply the current shard
+and a nonsecret gateway epoch independently. An equal sequence on a new
+stream cannot restore access. Both visibility checks and the thread
+intent must still pass. Keep the entry hidden until sync is healthy and
+the index has been reconciled through the checked sequence. Absent and
+deleted entries stay hidden.
+
 The caller must verify shard and session continuity. Live synchronization,
 index storage, dashboard visibility and writes with current
 [`discord.threads.manage`](../implementation/03-discord-capability-policy.md)

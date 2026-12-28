@@ -2,12 +2,15 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::time::SystemTime;
 
 /// The caller confirms this was the only member join between the two reads.
 /// Leave false if concurrent joins or gaps in event coverage are possible.
 #[derive(Clone, Copy)]
 pub struct MemberJoin<'a> {
     pub guild_id: &'a str,
+    /// Trusted join instant, independent of the snapshot reads.
+    pub joined_at: SystemTime,
     pub only_join_confirmed: bool,
 }
 
@@ -23,6 +26,9 @@ pub struct InviteUsage<'a> {
 #[derive(Clone, Copy)]
 pub struct InviteSnapshot<'a> {
     pub guild_id: &'a str,
+    /// Original observation time of the complete guild read, never the
+    /// cache retrieval time. Leave current_and_complete false for mixed reads.
+    pub as_of: SystemTime,
     /// Confirm freshness and completeness at the corresponding read.
     pub current_and_complete: bool,
     pub rows: &'a [InviteUsage<'a>],
@@ -77,7 +83,8 @@ impl<'a> InviteUsage<'a> {
 ///
 /// The caller independently checks access, capabilities and member intent,
 /// authenticates the join, and supplies complete reads bracketing that join.
-/// Never infer an inviter from a missing snapshot or a previous match.
+/// Supply all three instants on a common timeline. Ties cannot establish
+/// order. Never infer an inviter from a missing snapshot or a previous match.
 pub fn match_invite<'a>(
     trusted_guild_id: &str,
     join: MemberJoin<'_>,
@@ -93,6 +100,8 @@ pub fn match_invite<'a>(
         || after.guild_id != trusted_guild_id
         || !before.current_and_complete
         || !after.current_and_complete
+        || before.as_of >= join.joined_at
+        || after.as_of <= join.joined_at
         || before.rows.len() != after.rows.len()
     {
         return None;
@@ -133,12 +142,19 @@ pub fn match_invite<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, UNIX_EPOCH};
 
     const GUILD: &str = "guild-a";
-    const JOIN: MemberJoin<'static> = MemberJoin {
-        guild_id: GUILD,
-        only_join_confirmed: true,
-    };
+    const TICK: Duration = Duration::from_micros(1);
+
+    fn confirmed_join() -> MemberJoin<'static> {
+        MemberJoin {
+            guild_id: GUILD,
+            joined_at: UNIX_EPOCH + TICK,
+            only_join_confirmed: true,
+        }
+    }
+
     const A: InviteUsage<'static> = InviteUsage {
         guild_id: GUILD,
         invite_code: "Sample",
@@ -156,8 +172,16 @@ mod tests {
     fn snapshot<'a>(rows: &'a [InviteUsage<'a>]) -> InviteSnapshot<'a> {
         InviteSnapshot {
             guild_id: GUILD,
+            as_of: UNIX_EPOCH,
             current_and_complete: true,
             rows,
+        }
+    }
+
+    fn later_snapshot<'a>(rows: &'a [InviteUsage<'a>]) -> InviteSnapshot<'a> {
+        InviteSnapshot {
+            as_of: UNIX_EPOCH + TICK + TICK,
+            ..snapshot(rows)
         }
     }
 
@@ -165,7 +189,12 @@ mod tests {
         before: &[InviteUsage<'_>],
         after: &'a [InviteUsage<'a>],
     ) -> Option<InviteCandidate<'a>> {
-        match_invite(GUILD, JOIN, Some(snapshot(before)), Some(snapshot(after)))
+        match_invite(
+            GUILD,
+            confirmed_join(),
+            Some(snapshot(before)),
+            Some(later_snapshot(after)),
+        )
     }
 
     #[test]
@@ -181,20 +210,21 @@ mod tests {
     #[test]
     fn requires_a_single_confirmed_join_and_two_complete_guild_reads() {
         let before = snapshot(&[A]);
-        let after = snapshot(&[USED]);
+        let after = later_snapshot(&[USED]);
+        let confirmed = confirmed_join();
         for join in [
             MemberJoin {
                 only_join_confirmed: false,
-                ..JOIN
+                ..confirmed
             },
             MemberJoin {
                 guild_id: "guild-b",
-                ..JOIN
+                ..confirmed
             },
         ] {
             assert!(match_invite(GUILD, join, Some(before), Some(after)).is_none());
         }
-        assert!(match_invite("guild-b", JOIN, Some(before), Some(after)).is_none());
+        assert!(match_invite("guild-b", confirmed, Some(before), Some(after)).is_none());
         for (guild_id, current_and_complete) in [("guild-b", true), (GUILD, false)] {
             let bad_before = InviteSnapshot {
                 guild_id,
@@ -206,11 +236,41 @@ mod tests {
                 current_and_complete,
                 ..after
             };
-            assert!(match_invite(GUILD, JOIN, Some(bad_before), Some(after)).is_none());
-            assert!(match_invite(GUILD, JOIN, Some(before), Some(bad_after)).is_none());
+            assert!(match_invite(GUILD, confirmed, Some(bad_before), Some(after)).is_none());
+            assert!(match_invite(GUILD, confirmed, Some(before), Some(bad_after)).is_none());
         }
-        assert!(match_invite(GUILD, JOIN, None, Some(after)).is_none());
-        assert!(match_invite(GUILD, JOIN, Some(before), None).is_none());
+        assert!(match_invite(GUILD, confirmed, None, Some(after)).is_none());
+        assert!(match_invite(GUILD, confirmed, Some(before), None).is_none());
+    }
+
+    #[test]
+    fn complete_reads_must_strictly_bracket_this_join() {
+        let join = confirmed_join();
+        let before = snapshot(&[A]);
+        let after = later_snapshot(&[USED]);
+        let check = |first, last| {
+            match_invite(
+                GUILD,
+                join,
+                Some(InviteSnapshot {
+                    as_of: first,
+                    ..before
+                }),
+                Some(InviteSnapshot {
+                    as_of: last,
+                    ..after
+                }),
+            )
+        };
+        assert!(check(before.as_of, after.as_of).is_some());
+        for (first, last) in [
+            (join.joined_at, after.as_of),
+            (before.as_of, join.joined_at),
+            (after.as_of, before.as_of),
+            (after.as_of, after.as_of + TICK),
+        ] {
+            assert!(check(first, last).is_none());
+        }
     }
 
     #[test]
@@ -281,7 +341,7 @@ mod tests {
             }
             let join = MemberJoin {
                 guild_id: key,
-                ..JOIN
+                ..confirmed_join()
             };
             let original = [InviteUsage { guild_id: key, ..A }];
             let updated = [InviteUsage {
@@ -294,7 +354,7 @@ mod tests {
             };
             let after = InviteSnapshot {
                 guild_id: key,
-                ..snapshot(&updated)
+                ..later_snapshot(&updated)
             };
             assert!(match_invite(key, join, Some(before), Some(after)).is_none());
         }

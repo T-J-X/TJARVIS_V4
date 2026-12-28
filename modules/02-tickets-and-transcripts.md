@@ -60,6 +60,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## Synthetic ticket panel preview
+
+Open **Tickets & Transcripts** in the Acme Operations fixture. Choose a
+topic and follow the panel, optional form, introduction and transcript
+summary. The preview shows labels only. It accepts no answers and reads
+no tickets, messages, staff notes or transcript files. The module stays
+disabled and configuration stays unavailable.
+
+The [sample draft](../apps/dashboard/app/lib/ticket-example.ts) belongs to
+one placeholder workspace. A unique disabled launch card and one matching
+sample channel are required. Nothing is synced or saved. The server label,
+query string and example grant no access.
+
+| Check | Run from `apps/dashboard` |
+| --- | --- |
+| Draft scope and missing evidence | `node --test tests/ticket-example.test.cjs` |
+| Keyboard, touch, eight combinations and server switching | Run `pnpm run build` and `pnpm run start --hostname 127.0.0.1 --port 3000`. In a second shell run `pnpm run test:guild-scope http://127.0.0.1:3000` with Playwright Chromium available. |
+
+Real drafts still require authenticated customer and server access,
+synced targets, a validated builder and the platform publish checks.
+The [intake checks below](#local-acceptance--panel-intake) run separately.
+
 ## Local acceptance · panel intake
 
 The [intake check](../crates/modules/src/tickets.rs) compares an enabled
@@ -84,3 +106,79 @@ and entitlements, and enforce [duplicate handling and rate limits](../implementa
 | Compiled dispatch | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch ticket_intake`. The fixture rejects foreign, disabled, unentitled, incapable and malformed inputs. Replaying a synthetic interaction reserves one entry in a test-only ledger. |
 | Privacy and storage | Nothing is stored. Keep transcripts and staff notes inaccessible until tenant binding, export authority and retention are resolved. |
 | Remaining work | This slice cannot open a real ticket. Signed commands, durable reservations, the panel and form builder, staff workflow, audit emission, delivery and device checks remain open. |
+
+### Required fields on a selected form
+
+After verifying the panel and signed form selection, use the
+[completeness check](../crates/modules/src/tickets/forms.rs) before
+reserving either key. It compares field IDs against one current form
+definition and one submission for the exact panel, opener and interaction.
+It needs no answer text. An optional field may be omitted.
+
+| Result | Meaning |
+| --- | --- |
+| Missing positions | Use the original display order to point out required fields. |
+| Empty list | All required fields are present. Other intake checks still apply. |
+| Unavailable | Stop. Repeat the lookup if references, scope or evidence are uncertain. |
+
+Supply complete observations at the same trusted instant. Missing evidence
+cannot turn a selected form into a panel without a form. The caller still
+has to validate answers for each [field type](../implementation/flagship-schemas/tickets-schema.md).
+No field values, tickets or transcripts are stored.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib tickets::forms::`
+for missing fields, stale definitions and conflicting bindings. The
+`ticket_intake` command above also checks that incomplete submissions
+reserve nothing and that a complete interaction reserves once across
+replays. A panel with no selected form keeps its existing checks.
+
+### Staff claim preview
+
+The [claim check](../crates/modules/src/tickets/claim.rs) requires current
+authority for the authenticated staff member to claim the exact ticket.
+It checks the global interaction key before a private metadata lookup.
+One current, open, unassigned ticket must match the guild, ticket and
+channel. The proposed change names the staff member as claimant and
+identifies the [required audit event](../implementation/21-audit-event-taxonomy.md)
+as `ticket.claimed`.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Access and state | Run `cargo test --locked -p tjarvis-modules --lib tickets::claim::`. Check a denied lookup, ambiguous evidence, stale state and an existing claimant. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch ticket_claim`. Change the actor, source or guild. Replay the interaction at a new sequence. |
+| Concurrent claims | The preview reserves nothing. Verify the signed component and any history restrictions upstream. Recheck authorization and guard the interaction key and ticket state atomically before mutation. |
+
+The preview cannot establish prior claim history. It stores no content,
+changes no assignment, emits no audit record and provides no transcript
+or staff-note access.
+
+### Recheck ticket destinations
+
+After a channel sync, check the [recorded channel and optional category](../apps/bot/src/tickets.rs)
+for each authorized ticket. Use a complete inventory for one guild and
+one read instant. Include ticket threads and effective bot visibility
+after channel overrides. Only a confirmed null category omits that check.
+Tickets may share a category. Each result follows the original ticket
+order and expires on any edit or refresh.
+
+| Result | Interpretation |
+| --- | --- |
+| No report | Check the guild, ticket bindings and uniqueness of the supplied records. |
+| `sync_required` | Refresh stale or incomplete inventory, unknown type or unknown visibility. |
+| `broken_reference` | A complete inventory lacks the destination or its category type disagrees. |
+| `missing_permission` | The bot cannot see this destination. |
+| `ready` | The reference exists, its category type matches and visibility is confirmed. |
+
+A parent channel cannot stand in for a ticket thread. In a complete,
+current inventory, a known type mismatch breaks the reference even
+when visibility is unknown.
+
+Run `cargo test --locked --offline -p tjarvis-bot --lib tickets::` and
+`cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch ticket_reference_sync`.
+Change a shared category in one synthetic guild and check both guilds
+again. A refresh cannot start a ticket interaction.
+
+These diagnostics establish neither parentage nor channel suitability
+for messages. They never read content, grant access, move tickets, open
+transcripts or authorize delivery. Recheck caller access and current
+permissions independently.

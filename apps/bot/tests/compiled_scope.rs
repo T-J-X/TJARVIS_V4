@@ -165,6 +165,50 @@ fn probe(config: &CompiledRuntimeConfig, capabilities: Vec<Capability>) -> (Disp
 }
 
 #[test]
+fn compiled_dispatch_checks_the_envelope_before_selecting_a_handler() {
+    let config = runtime(MODULE, EVENT);
+    for (shard, sequence) in [(None, None), (Some([0, 2]), Some(0))] {
+        let mut event = NormalizedGatewayEvent::from_raw(RawGatewayEvent {
+            op: 0,
+            event_type: Some(EVENT.into()),
+            sequence,
+            shard,
+            d: json!({"guild_id": "guild-a"}),
+        })
+        .unwrap();
+        let context = DispatchContext {
+            guild_id: Some("guild-a".into()),
+            shard_id: event.source_shard,
+            event_sequence: event.sequence,
+            capabilities: vec![Capability::DiscordMessagesSend],
+        };
+        let handler = Utilities(Cell::new(0));
+        let result = dispatch_compiled(&config, &handler, &event, &context);
+        assert!(matches!(result, DispatchResult::Dispatched));
+        assert_eq!(handler.0.get(), 1);
+        for op in [-1, 1, 10, 11] {
+            event.source_op = op;
+            let result = dispatch_compiled(&config, &Rejected(None), &event, &context);
+            assert!(matches!(result, DispatchResult::Ignored));
+        }
+    }
+    let (mut event, mut context) = frame(EVENT);
+    event.source_shard = Some(0);
+    for (shard, sequence) in [
+        (Some(1), Some(7)),
+        (Some(0), Some(6)),
+        (Some(0), Some(8)),
+        (Some(1), None),
+        (None, Some(6)),
+    ] {
+        context.shard_id = shard;
+        context.event_sequence = sequence;
+        let result = dispatch_compiled(&config, &Rejected(None), &event, &context);
+        assert!(matches!(result, DispatchResult::Error(_)));
+    }
+}
+
+#[test]
 fn consistent_subscription_still_requires_the_dispatchers_capability() {
     let config = runtime(MODULE, EVENT);
     assert!(matches!(
@@ -218,7 +262,7 @@ fn subscriber_route_and_flag_must_agree_in_both_views() {
 }
 
 #[test]
-fn ambiguous_wire_identity_cannot_reach_a_matching_compiled_handler() {
+fn ambiguous_wire_fields_cannot_reach_a_matching_compiled_handler() {
     let config = runtime(MODULE, EVENT);
     let dispatcher = Utilities(Cell::new(0));
     let deliver = |members: &str| {
@@ -241,13 +285,15 @@ fn ambiguous_wire_identity_cannot_reach_a_matching_compiled_handler() {
         r#""guild_id":"guild-a","guild_id":"guild-b""#,
         r#""guild_id":null,"guild\u005fid":"guild-a""#,
         r#""id":"message-b","id":"message-a","guild_id":"guild-a""#,
+        r#""id":"message-a","guild_id":"guild-a","content":null,"content":"synthetic""#,
+        r#""id":"message-a","guild_id":"guild-a","content":"synthetic","con\u0074ent":null"#,
     ] {
         let result = deliver(members);
         assert_eq!(dispatcher.0.get(), 0);
         assert!(result.is_err());
     }
     assert!(matches!(
-        deliver(r#""id":"message-a","guild_id":"guild-a""#),
+        deliver(r#""id":"message-a","guild_id":"guild-a","content":"synthetic""#),
         Ok(DispatchResult::Dispatched)
     ));
     assert_eq!(dispatcher.0.get(), 1);

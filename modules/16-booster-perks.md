@@ -73,6 +73,22 @@ role change, missing field or guild count cannot establish that transition.
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch boost_transition`. A repeated pair returns the same evidence. After the caller advances the prior state, replay yields no second transition. |
 | Role safety | Check current [capability and hierarchy](../implementation/22-permission-health-check-contract.md) before any future change. Removing a perk also requires proof that this module granted that role to this member in this guild. Preserve manual grants. |
 
-The fixture supplies direct observations. Resolving their order and
-freshness, duplicate suppression, retention, alerts and perk ownership
-remain open. This slice stores no state and sends no message or role change.
+### Check a perk role after a boost ends
+
+`check_perk_removal` needs a verified end, one current role check and
+one current grant. Resolve each for the exact guild, member and configured
+role. The role must be assignable, below the bot and distinct from the
+default role. The bot needs current permission to manage it.
+
+Only the current assignment by Booster Perks qualifies. A historical
+grant followed by a manual reassignment leaves the role alone. Withhold
+the check if either source is incomplete. Duplicate, foreign, manual or
+unknown grants stop the check. Refresh both sources after any change
+and on every retry.
+
+The fixture supplies direct observations and synthetic grant records.
+The caller must verify ordering, freshness, source and entitlement. The
+[catalogue](../crates/modules/src/lib.rs) and this brief disagree on
+pricing and alias support. Neither label can grant access. Resolving those
+decisions, durable ownership records, duplicate suppression, retention
+and alerts remains open. This check stores nothing and changes no role.

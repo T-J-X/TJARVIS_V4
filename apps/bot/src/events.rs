@@ -1,0 +1,322 @@
+//! Offline channel diagnostics for routed Discord scheduled event changes.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::SystemTime;
+use tjarvis_core::is_valid_runtime_guild_id;
+use tjarvis_discord::gateway::{
+    DispatchContext, ModuleHealthState, NormalizedGatewayEvent, NormalizedGatewayEventType as Kind,
+    SyncState,
+};
+use tjarvis_modules::events::references::ScheduledEventLink;
+
+/// Read the link and optional channel together from the same occurrence.
+/// Use None only for a confirmed null value in the current configuration.
+#[derive(Clone, Copy)]
+pub struct OccurrenceChannel<'a> {
+    pub link: ScheduledEventLink<'a>,
+    pub channel_id: Option<&'a str>,
+    pub as_of: SystemTime,
+}
+
+/// Effective visibility for this bot in the exact channel, including overrides.
+#[derive(Clone, Copy)]
+pub struct ChannelCheck<'a> {
+    pub guild_id: &'a str,
+    pub channel_id: &'a str,
+    pub as_of: SystemTime,
+    pub accessible: Option<bool>,
+}
+
+/// Only a complete, authoritative inventory can be Healthy. A partial read
+/// or pending refresh cannot establish that an absent channel is broken.
+pub struct ChannelSnapshot<'a> {
+    pub guild_id: &'a str,
+    pub as_of: SystemTime,
+    pub sync_state: SyncState,
+    pub channels: &'a [ChannelCheck<'a>],
+}
+
+fn concrete(id: &str) -> bool {
+    !id.is_empty()
+        && !id.contains(['*', ':', '@', '<', '>', ','])
+        && !id.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+/// Call after compiled routing and access checks, with the full ordered
+/// occurrence list for this guild. The frame identifies only the changed
+/// scheduled event. Its channel field cannot supply a configured channel.
+///
+/// Results use original positions. Discard them on any refresh or edit.
+/// None means the input could not be verified. An empty report means no
+/// matching occurrence has a configured channel. Ready establishes only
+/// visibility and existence, never posting authority or a lifecycle change.
+pub fn event_channel_health(
+    trusted_guild_id: &str,
+    event: &NormalizedGatewayEvent,
+    context: &DispatchContext,
+    now: SystemTime,
+    occurrences: &[OccurrenceChannel<'_>],
+    sync: &ChannelSnapshot<'_>,
+) -> Option<Vec<(usize, ModuleHealthState)>> {
+    use ModuleHealthState::{BrokenReference, MissingPermission, Ready, SyncRequired};
+
+    let event_id = event.payload.get("id")?.as_str()?;
+    if event.source_op != 0
+        || !matches!(
+            event.event_type,
+            Kind::ScheduledEventCreate | Kind::ScheduledEventUpdate
+        )
+        || !concrete(event_id)
+        || !is_valid_runtime_guild_id(trusted_guild_id)
+        || !concrete(trusted_guild_id)
+        || event.guild_id.as_deref() != Some(trusted_guild_id)
+        || event.payload.get("guild_id")?.as_str()? != trusted_guild_id
+        || context.guild_id.as_deref() != Some(trusted_guild_id)
+        || context.shard_id != event.source_shard
+        || context.event_sequence != event.sequence
+        || sync.guild_id != trusted_guild_id
+    {
+        return None;
+    }
+
+    let mut current = sync.sync_state == SyncState::Healthy && sync.as_of == now;
+    let mut channels = BTreeMap::new();
+    for row in sync.channels {
+        if row.guild_id != trusted_guild_id
+            || !concrete(row.channel_id)
+            || channels.insert(row.channel_id, row.accessible).is_some()
+        {
+            return None;
+        }
+        current &= row.as_of == now;
+    }
+
+    let mut instances = BTreeSet::new();
+    let mut report = Vec::new();
+    for (index, occurrence) in occurrences.iter().enumerate() {
+        let link = occurrence.link;
+        if link.guild_id != trusted_guild_id
+            || occurrence.as_of != now
+            || !concrete(link.event_instance_id)
+            || !instances.insert(link.event_instance_id)
+            || link
+                .discord_scheduled_event_id
+                .is_some_and(|id| !concrete(id))
+            || occurrence.channel_id.is_some_and(|id| !concrete(id))
+        {
+            return None;
+        }
+        if link.discord_scheduled_event_id != Some(event_id) {
+            continue;
+        }
+        let Some(channel_id) = occurrence.channel_id else {
+            continue;
+        };
+        let state = match channels.get(channel_id) {
+            _ if !current => SyncRequired,
+            None => BrokenReference,
+            Some(None) => SyncRequired,
+            Some(Some(false)) => MissingPermission,
+            Some(Some(true)) => Ready,
+        };
+        report.push((index, state));
+    }
+    Some(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::time::{Duration, UNIX_EPOCH};
+    use tjarvis_discord::gateway::{event::RawGatewayEvent, ModuleHealthState::*};
+
+    const GUILD: &str = "guild-A";
+    const CHANNEL: ChannelCheck<'static> = ChannelCheck {
+        guild_id: GUILD,
+        channel_id: "room",
+        as_of: UNIX_EPOCH,
+        accessible: Some(true),
+    };
+
+    fn occurrence<'a>(id: &'a str, channel_id: Option<&'a str>) -> OccurrenceChannel<'a> {
+        OccurrenceChannel {
+            link: ScheduledEventLink {
+                guild_id: GUILD,
+                event_instance_id: id,
+                discord_scheduled_event_id: Some("event"),
+            },
+            channel_id,
+            as_of: UNIX_EPOCH,
+        }
+    }
+
+    fn frame() -> NormalizedGatewayEvent {
+        let data = json!({
+            "op": 0, "t": "GUILD_SCHEDULED_EVENT_UPDATE", "s": 8,
+            "d": {"guild_id": GUILD, "id": "event", "channel_id": "room"}
+        });
+        let raw = RawGatewayEvent::from_json_str(&data.to_string()).unwrap();
+        NormalizedGatewayEvent::from_raw(raw).unwrap()
+    }
+
+    fn context() -> DispatchContext {
+        DispatchContext {
+            guild_id: Some(GUILD.into()),
+            shard_id: None,
+            event_sequence: Some(8),
+            capabilities: vec![],
+        }
+    }
+
+    fn check(
+        event: &NormalizedGatewayEvent,
+        links: &[OccurrenceChannel<'_>],
+        channels: &[ChannelCheck<'_>],
+    ) -> Option<Vec<(usize, ModuleHealthState)>> {
+        let sync = ChannelSnapshot {
+            guild_id: GUILD,
+            as_of: UNIX_EPOCH,
+            sync_state: SyncState::Healthy,
+            channels,
+        };
+        event_channel_health(GUILD, event, &context(), UNIX_EPOCH, links, &sync)
+    }
+
+    #[test]
+    fn uses_only_matching_configured_channels_in_original_order() {
+        let mut other = occurrence("a", Some("room"));
+        other.link.discord_scheduled_event_id = Some("other");
+        let mut unlinked = occurrence("b", Some("room"));
+        unlinked.link.discord_scheduled_event_id = None;
+        let links = [
+            other,
+            occurrence("c", Some("gone")),
+            unlinked,
+            occurrence("d", None),
+            occurrence("e", Some("room")),
+            occurrence("f", Some("room")),
+        ];
+        assert_eq!(
+            check(&frame(), &links, &[CHANNEL]),
+            Some(vec![(1, BrokenReference), (4, Ready), (5, Ready)])
+        );
+    }
+
+    #[test]
+    fn distinguishes_denied_visibility_from_uncertain_or_stale_evidence() {
+        let links = [occurrence("a", Some("room"))];
+        let mut event = frame();
+        event.event_type = Kind::ScheduledEventCreate;
+        for (accessible, expected) in [(Some(false), MissingPermission), (None, SyncRequired)] {
+            let row = ChannelCheck {
+                accessible,
+                ..CHANNEL
+            };
+            assert_eq!(check(&event, &links, &[row]), Some(vec![(0, expected)]));
+        }
+        let stale = ChannelCheck {
+            as_of: UNIX_EPOCH + Duration::from_secs(1),
+            ..CHANNEL
+        };
+        assert_eq!(
+            check(&event, &links, &[stale]),
+            Some(vec![(0, SyncRequired)])
+        );
+    }
+
+    #[test]
+    fn stale_configuration_withholds_the_report_while_inventory_needs_sync() {
+        let event = frame();
+        let now = UNIX_EPOCH + Duration::from_secs(60);
+        let mut links = [occurrence("a", Some("room")), occurrence("b", Some("gone"))];
+        links[0].as_of = now;
+        let rows = [ChannelCheck {
+            as_of: now,
+            ..CHANNEL
+        }];
+        let sync = ChannelSnapshot {
+            guild_id: GUILD,
+            as_of: now,
+            sync_state: SyncState::Healthy,
+            channels: &rows,
+        };
+        let run = |links: &[OccurrenceChannel<'_>], sync: &ChannelSnapshot<'_>| {
+            event_channel_health(GUILD, &event, &context(), now, links, sync)
+        };
+        assert_eq!(run(&links, &sync), None);
+        links[1].as_of = now;
+        assert_eq!(
+            run(&links, &sync),
+            Some(vec![(0, Ready), (1, BrokenReference)])
+        );
+        let stale = ChannelSnapshot {
+            as_of: UNIX_EPOCH,
+            ..sync
+        };
+        assert_eq!(
+            run(&links, &stale),
+            Some(vec![(0, SyncRequired), (1, SyncRequired)])
+        );
+    }
+
+    #[test]
+    fn an_empty_refresh_in_progress_cannot_establish_a_missing_channel() {
+        let event = frame();
+        let links = [occurrence("a", Some("room"))];
+        let sync = ChannelSnapshot {
+            guild_id: GUILD,
+            as_of: UNIX_EPOCH,
+            sync_state: SyncState::Running,
+            channels: &[],
+        };
+        let run = |ctx| event_channel_health(GUILD, &event, &ctx, UNIX_EPOCH, &links, &sync);
+        assert_eq!(run(context()), Some(vec![(0, SyncRequired)]));
+        let mismatch = DispatchContext {
+            event_sequence: Some(9),
+            ..context()
+        };
+        assert_eq!(run(mismatch), None);
+    }
+
+    #[test]
+    fn duplicate_or_foreign_evidence_invalidates_the_entire_report() {
+        let a = occurrence("a", Some("room"));
+        let mut foreign = occurrence("b", Some("room"));
+        foreign.link.guild_id = "guild-B";
+        let unrelated = ChannelCheck {
+            guild_id: "guild-B",
+            channel_id: "other",
+            ..CHANNEL
+        };
+        let event = frame();
+        assert_eq!(check(&event, &[a, foreign], &[CHANNEL]), None);
+        assert_eq!(check(&event, &[a, occurrence("a", None)], &[]), None);
+        assert_eq!(check(&event, &[a], &[CHANNEL, CHANNEL]), None);
+        assert_eq!(check(&event, &[a], &[CHANNEL, unrelated]), None);
+    }
+
+    #[test]
+    fn rejects_malformed_scope_and_non_dispatch_frames() {
+        let links = [occurrence("a", Some("room"))];
+        let reject = |event: &NormalizedGatewayEvent| {
+            assert_eq!(check(event, &links, &[CHANNEL]), None);
+        };
+        let mut event = frame();
+        event.event_type = Kind::ScheduledEventDelete;
+        reject(&event);
+        event.event_type = Kind::Unknown("GUILD_SCHEDULED_EVENT_UPDATE".into());
+        reject(&event);
+        let mut event = frame();
+        event.source_op = 10;
+        reject(&event);
+        let mut event = frame();
+        event.payload["guild_id"] = json!("guild-B");
+        reject(&event);
+        for id in [json!(null), json!(123), json!("*"), json!(" room")] {
+            let mut event = frame();
+            event.payload["id"] = id;
+            reject(&event);
+        }
+    }
+}

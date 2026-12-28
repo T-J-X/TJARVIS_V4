@@ -14,6 +14,11 @@ use tjarvis_discord::gateway::{
 };
 use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 
+#[path = "fixtures/compiled_keys.rs"]
+mod compiled_keys;
+#[path = "fixtures/guild_subscription.rs"]
+mod guild_subscription;
+
 const TRANSLATIONS: &str = "translations-and-language-mesh";
 const MODULES: [&str; 3] = ["utilities", TRANSLATIONS, "auto-responder-and-triggers"];
 

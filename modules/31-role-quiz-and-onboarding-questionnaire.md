@@ -59,3 +59,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · quiz completion
+
+The [completion check](../crates/modules/src/quiz.rs) requires a current
+verdict for the authenticated participant's exact quiz version, attempt,
+question, interaction and role. The caller verifies the signed interaction
+and branch before providing evidence. A zero version represents missing
+evidence in this check.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Before a participant chooses a branch | Run `summarize_quiz_roles` after checking inspection access. Compare all configured targets from one quiz revision with a complete role inventory from the same guild and instant. |
+| Final answer | Run `cargo test --locked -p tjarvis-modules --lib quiz::`. Require matching evidence at one instant, an open final step and an assignable role strictly below the bot. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch quiz_completion`. Check the role capability, a different participant and an already claimed interaction at a new sequence. |
+| Replay | Recheck authorization and atomically claim the interaction with the matching progress transition before any role change. The sequential fixture supplies claim history. |
+
+The private setup summary counts references separately from distinct
+roles. A shared role counts once per issue, so issue totals can overlap.
+A reliable read can distinguish a missing role, an unassignable role,
+unknown hierarchy and a role at or above the bot. A missing permission
+prevents every role from being ready. Repeat checks after role changes.
+The summary cannot authorize a participant or complete a quiz.
+
+No answer text is retained and no role is assigned. Retake policy, answer
+visibility, durable progress, role delivery and audit retention remain open.

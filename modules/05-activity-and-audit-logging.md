@@ -76,9 +76,61 @@ shows no example. Unknown servers return a missing page.
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Boundary for this slice |
 | --- | --- |
 | Dashboard | Run `pnpm run test:guild-scope` against the loopback production build. Check keyboard and touch selection, disabled status, narrow phone, tablet, desktop and server isolation. |
+| Response identity | From `apps/dashboard`, run `node --test tests/audit-check.test.cjs`. The loopback guard checks the exact component response before forwarding it to the browser. A second request to the same URL cannot reuse the first result. |
+| [Server switch](../apps/dashboard/tests/audit-switch.cjs) | Select the closed-ticket example. Check the URL, browser storage and requests during the change. Switch servers without a reload and verify the second page and its component stream contain no example. Reopen the first preview and check the default after reload. |
 | API and privacy | Run `cargo test --locked -p tjarvis-api --test anonymous_access`. Anonymous and self-asserted roles see empty records in both fixtures, including with repositories configured. |
 | Storage | No history reads, writes, migration or logging of interactions. [Retention, deletion and holds](../docs/adr/2026-12-26-audit-log-mapping.md#consequences-and-impacted-areas) remain open. |
 | Operational work | The [router](../docs/compiled-gateway.md) has no approved audit dispatch. Keep delivery off. Real output requires authenticated guild access, approved permission and entitlement checks, synced draft data, alias support, rate limits and duplicate protection. |
 
 This example leaves the full module checklist open. It cannot test Discord
 delivery, grant access, publish settings or verify a server's permissions.
+
+### Recheck the staff channel
+
+The [destination check](../crates/modules/src/audit.rs) requires one
+enabled configuration and one current confirmation for its exact
+default channel. The caller supplies the trusted guild and confirms
+both staff-only visibility and effective posting access. A missing,
+stale, foreign or duplicate observation makes the destination unavailable.
+No fallback channel is selected.
+
+After a channel or role change, refresh the affected guild and repeat
+both checks. Withhold incomplete evidence. Matching timestamps alone
+cannot prove that a lookup was complete or current.
+
+| Check | Local evidence |
+| --- | --- |
+| Private destination | Run `cargo test --locked --offline -p tjarvis-modules --lib audit::` for ambiguous references, lost permissions and recovery. |
+| Scoped refresh | Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch audit_destination`. Inspect the refresh target and verify that the worker's requested route cannot start an Audit callback. |
+
+The check reads no history or message text and stores nothing. A positive
+result establishes channel health only. It cannot grant access or post a
+notification. [Permission drift](../implementation/22-permission-health-check-contract.md)
+still needs a trusted source of fresh channel and role observations.
+
+### Count alias activity by severity
+
+An authorized reviewer can use the [offline summary](../crates/modules/src/audit/summary.rs)
+to answer a narrow question such as how many failed alias operations were
+recorded as warnings. Select one exact [alias action](../implementation/21-audit-event-taxonomy.md)
+and supply a complete, bounded batch for all five actions in one guild.
+The UTC interval includes its start and excludes its end. Total each
+[recorded severity](../implementation/high-risk-schemas/activity-audit-logging-schema.md)
+without inferring severity from the action.
+
+An empty, complete batch returns zero counts. An incomplete read, a
+sensitive row or a malformed or foreign record withholds the entire
+summary, even if the selected action differs. Treat a nil event UUID
+as missing. Within one batch, identical metadata for the same UUID counts
+once. A conflicting copy invalidates the result.
+
+| Acceptance check | Command |
+| --- | --- |
+| Time bounds, scope and duplicate events | `cargo test --locked --offline -p tjarvis-modules --lib audit::summary::` |
+| All five producer actions, shared IDs and private output | `cargo test --locked --offline -p tjarvis-modules --test alias_summary` |
+
+Before any lookup, authorize the reviewer for all five actions in the
+requested guild and interval. Check retention and read completeness.
+Keep totals private. The calculation reads no actor, alias, target or
+message, stores nothing and grants no access. The current audit repository
+lacks severity and sensitivity fields. Never invent defaults to connect it.

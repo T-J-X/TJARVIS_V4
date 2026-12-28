@@ -8,6 +8,7 @@ export default function AccessPage({ params }: { params: { guild_id: string } })
 
   return (
     <div className="space-y-4">
+      <h1 className="section-title">Server access</h1>
       <AccessStatusBar
         tier={context.guild.accessTier}
         healthSummary={context.guild.healthSummary}

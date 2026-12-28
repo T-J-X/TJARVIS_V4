@@ -70,9 +70,16 @@ evidence. Missing or stale authority stops the lookup. The test caller
 also withholds evaluation unless the [central flag](../implementation/19-feature-flag-contract.md)
 `trust_watchlist.enabled` is confirmed on.
 
+On retry, verify both the member update and the viewer's role for the
+independently chosen evaluation instant. `MemberUpdate.as_of` records the
+time covered by this validation. Keep the original event time separate.
+Two observations that agree with each other can still be stale. Refreshing
+only one side cannot authorize a private lookup.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Private evaluation | Run `cargo test --locked -p tjarvis-modules watchlist::`. The current role and entry must be valid for the same evaluation time. Require a unique active record with a known future expiry. |
+| Retry | Run `cargo test --locked --offline -p tjarvis-modules --test watchlist_retry`. A counted lookup returns no records. Only the initial and fully refreshed attempts reach it. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch private_watchlist`. Replay a member update after revocation and use the same subject in two guilds. The callback must acknowledge a match and a miss identically. |
 | Confidentiality | A match is sensitive. Keep it out of public responses, logs and metrics. No reasons, trust signals or scores enter this check. It stores and sends nothing. |
 

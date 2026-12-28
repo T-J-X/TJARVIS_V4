@@ -13,12 +13,39 @@ On other events only `guild_id` identifies a guild. A resource's own
 `id` does not grant access. The existing normalization precedence and
 deduplication keys are unchanged.
 
-READY stays a session event. It returns Ignored without inspecting
-the module. Missing or contradictory guilds, absent names and malformed
+The exact wildcard `*` cannot identify one guild. The worker rejects
+that request before lookup. Compilation and founder display also reject
+it. Incremental sync and dispatch check the guild independently, even
+when a decoded plan, context and frame all repeat the wildcard.
+Opaque guild IDs such as `tenant*west` remain valid here. This check
+leaves feature keys, message bodies and Discord capabilities unchanged.
+
+Run the following synthetic controls from the workspace root.
+
+```sh
+cargo test --locked --offline -p tjarvis-core --test access_boundaries
+cargo test --locked --offline -p tjarvis-worker --test catalogue_routing malformed_guild_requests
+cargo test --locked --offline -p tjarvis-discord --test guild_dispatch
+cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch wildcard_guild
+```
+
+READY stays a session event. It and nonzero opcodes return Ignored
+without inspecting the module. Missing or contradictory guilds, absent names and malformed
 event kinds return a fixed error without including identifiers. An
 unrecognized but correctly scoped event can still pass this check.
 Custom capability keys must be nonempty, unpadded and free of control
 characters. All required capabilities must match their exact variants.
+
+When the normalized frame and context both supply a shard ID or both
+supply an event sequence, the reported values must agree before
+subscription lookup. An omitted value remains unknown. Zero is a real
+observation. Individual diagnostics can require stronger evidence.
+This comparison does not check replay, sequence ordering or shard ownership.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test compiled_scope`
+alongside the Discord dispatch tests above. The fixtures stop on any
+subscription check for a control frame or conflicting metadata. Both
+absent and matching zero values keep their original behavior.
 
 This check assumes a trusted caller supplies the guild's capabilities
 and selects the handler from the current compiled routing table. It does

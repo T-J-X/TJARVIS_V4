@@ -60,6 +60,21 @@ impl RepostCandidate {
     pub fn idempotency_key(&self) -> &str {
         &self.0
     }
+
+    /// Recheck this exact delivery window using fresh inputs on every retry.
+    /// A different eligible window belongs to a new selection. Rate limits and
+    /// the atomic delivery claim remain the platform's responsibility.
+    #[must_use]
+    pub fn eligible_for_retry(
+        &self,
+        trusted_guild_id: &str,
+        sticky: Sticky<'_>,
+        trigger: MessageCreate<'_>,
+        target: Option<SendTarget<'_>>,
+        window: RepostWindow<'_>,
+    ) -> bool {
+        select_repost(trusted_guild_id, sticky, trigger, target, window).as_ref() == Some(self)
+    }
 }
 
 impl fmt::Debug for RepostCandidate {
@@ -175,6 +190,44 @@ mod tests {
         assert_eq!(first, select("m", later, "w"));
         assert_eq!(first, select("other", later, "w"));
         assert_ne!(first, select("other", later, "next"));
+    }
+
+    #[test]
+    fn a_retry_cannot_move_to_another_eligible_window_or_sticky() {
+        let original = select_repost("g", STICKY, MESSAGE, Some(TARGET), WINDOW).unwrap();
+        for (sticky_id, window_start) in [("s", "next"), ("another", "w")] {
+            let sticky = Sticky {
+                sticky_id,
+                ..STICKY
+            };
+            let window = RepostWindow {
+                sticky_id,
+                window_start,
+                ..WINDOW
+            };
+            assert!(select_repost("g", sticky, MESSAGE, Some(TARGET), window).is_some());
+            assert!(!original.eligible_for_retry("g", sticky, MESSAGE, Some(TARGET), window));
+        }
+    }
+
+    #[test]
+    fn the_original_key_does_not_override_fresh_retry_checks() {
+        let original = select_repost("g", STICKY, MESSAGE, Some(TARGET), WINDOW).unwrap();
+        let retry = |sticky, target, window| {
+            original.eligible_for_retry("g", sticky, MESSAGE, target, window)
+        };
+        let mut later = WINDOW;
+        later.now += Duration::from_secs(1);
+        let paused = Sticky {
+            paused: true,
+            ..STICKY
+        };
+        assert!(!retry(paused, Some(TARGET), later));
+        assert!(!retry(STICKY, None, later));
+        later.due_at = later.now + Duration::from_secs(1);
+        assert!(!retry(STICKY, Some(TARGET), later));
+        later.now = later.due_at;
+        assert!(retry(STICKY, Some(TARGET), later));
     }
 
     #[test]

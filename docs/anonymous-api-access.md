@@ -40,12 +40,27 @@ Both the named wrappers and `apiRequestJson` check the method and canonical
 path before fetching. Prefer the named wrappers for their route-specific
 TypeScript types. The generic type argument alone cannot verify a response.
 
+The client rejects a standalone `*` guild before any fetch, matching
+the [runtime guild check](../crates/core/src/runtime_config.rs). A config,
+publish or test action also needs one concrete module target. Pass original
+IDs to the named wrappers. An embedded asterisk stays literal. The literal
+ID `%2A` becomes the path segment `%252A`. A raw `%2A` segment is a
+noncanonical encoding of the wildcard. Rule IDs keep their own path rules.
+
 The 11 reads require HTTP 200, JSON, the expected placeholder and the
 complete route shape. The eight server reads must identify the requested
 guild. Nested health entries and module checks must agree with their parent.
 Anonymous identity, membership, guild modules and audit history stay empty.
 Setup cannot proceed and access decisions confer no authority. The static
 catalogue can describe modules without enabling them.
+
+Reject the entire response if a module reference is a standalone wildcard,
+even when all related fields agree. This covers the catalogue, setup lists
+and checks, decision scopes, rules and nested health results. Check each
+rule recipient for empty values, surrounding whitespace, control characters
+and a standalone wildcard. Different sample rules can name different
+subjects. An [access evaluation](access-boundaries.md) still requires a
+single verified subject and independently resolved grants.
 
 The seven action wrappers still submit to their existing routes. A client
 response check cannot undo a request or replace server authorization. These

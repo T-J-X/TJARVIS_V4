@@ -1,25 +1,26 @@
 # V4 work queue
 
-Use the private `T-J-X/TJARVIS_V4` default branch `main` as the source
-of truth. The baseline for this review was signed commit
-`1586f6c2de88891b81e2d6222597f5b997c90490` with tree
-`cd120fad03a7d44fc32e6f71b3a5e6edbebee8b2`. Check current refs and open
-reviews before starting. A checkpoint can advance while a signature is queued.
+Use `main` in the private `T-J-X/TJARVIS_V4` repository as the source of
+truth. On 2026-12-28 the verified signed parent was
+`0216a88a97718c8aafd184cf032cea02e531a64d` with tree
+`f3239b103e82eeba400a128714e976002799636d`. Recheck the head and open
+reviews before editing or signing. Queued changes can advance independently.
 
 ## Foundation review
 
-These are separate review candidates against that baseline. Check the
-selected branch for the named test before running it. A local pass leaves
-owner signing, integration and live qualification outstanding.
+The signed foundation and the pending branches have different coverage.
+This board links local checks for all 34 launch IDs. Confirm that the
+selected checkout contains each test before running it. A local pass
+does not establish acceptance, deployment or customer availability.
 
 | Area | Review evidence |
 | --- | --- |
 | Access | Retain [selective access](docs/access-boundaries.md), [anonymous API](docs/anonymous-api-access.md) and [compiled routing](docs/compiled-gateway.md) safeguards. |
 | Modules | [Worker-to-bot tests](docs/catalogue-routing-tests.md) cover all 35 entries. A mock callback verifies routing only. Audit and Bump Reminders have no supported Discord wire. Music stays on the roadmap. |
-| Dashboard | Run `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
-| API | Compare the catalogue with all 35 manifest entries. Run `node --test tests/api-client.test.cjs` from `apps/dashboard` for 11 anonymous reads and seven blocked actions. |
-| Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
-| Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. Refreshing an index must not subscribe a module. |
+| Dashboard | Run `pnpm --dir apps/dashboard run test` with a populated Cargo cache, then `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
+| API | Compare the catalogue with all 35 manifest entries. The dashboard suite checks 11 anonymous reads and seven blocked actions. [Client checks](docs/anonymous-api-access.md#dashboard-response-checks) reject invalid recipients in returned rules. Before transport they block wildcard guilds on 15 routes and wildcard module targets on three actions. |
+| Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers), [message content](docs/gateway-normalization.md#message-content) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope` and `compiled_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
+| Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. [Compare two role checks](docs/catalogue-routing-tests.md#when-the-bots-highest-role-changes) after hierarchy or channel access changes. |
 | Webhooks | Check [alias scope](docs/webhook-projection.md) separately from an exact delivery target. Use synthetic identifiers without sending a message. |
 
 ## Next bounded tasks
@@ -28,14 +29,35 @@ owner signing, integration and live qualification outstanding.
   the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
   in a fresh build directory, followed by the applicable browser suites.
   Verify the README images against the rendered preview if the dashboard changes.
+- **Access.** Recheck a synthetic Translations receipt and its revocation
+  alongside independent permission decisions and Utilities dispatch.
+  Use the [receipt and routing checks](docs/access-boundaries.md).
+  Confirm each filtered command ran tests. Keep receipt validity separate
+  from customer authentication and invalidation of cached plans.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
-  before enabling real access. The Events catalogue and dashboard preview
-  disagree on a commercial label. Neither label grants access. Absent
-  or ambiguous grants stay locked.
-- **Module work.** After foundation acceptance, follow the
-  [locked build order](README.md#build-order-lock).
+  and the catalogue differences below before enabling real access.
+  Absent or ambiguous grants stay locked.
+- **Module work.** Follow the [locked build order](README.md#build-order-lock).
+  For the next dashboard checks, try a disabled Moderation example,
+  then welcome and goodbye messages. In Events, compare each selected
+  channel with the exact webhook destination. Check each example when
+  switching servers. Keep actions disabled while prerequisites are open.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
+
+### Catalogue differences to resolve
+
+Compare the [registry](crates/modules/src/lib.rs), [dashboard examples](apps/dashboard/app/lib/dashboard-data.ts)
+and [numbered briefs](modules/) before any customer-facing rollout.
+These observations describe existing labels. They cannot grant access.
+
+- Events (07) has `Mixed` in the registry and `Pro` in the example.
+- The registry says `Free` where 14 briefs start their pricing description
+  with `Pro` (09, 11, 16, 18, 21, 22, 23, 25, 27, 29, 30, 31, 34, 35).
+  Bump Reminders (23) explicitly leaves an alternative open.
+- The registry and example disable alias support where 21 briefs say
+  `Yes` (05, 06, 10, 11, 12, 13, 14, 16, 17, 19, 21, 22, 23, 24, 25,
+  27, 29, 30, 31, 32, 34). Keep alias use subject to platform checks.
 
 ## Local module checks
 
@@ -44,16 +66,16 @@ These offline slices use synthetic inputs and leave live operations disabled.
 
 | Module | What the slice checks |
 | --- | --- |
-| [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Staff notification examples and anonymous history isolation |
-| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Guild and panel binding and duplicate interactions |
-| [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Target-specific ban checks and case retries |
-| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | Synced welcome roles, intent and hierarchy |
-| [Events](modules/07-events.md#local-acceptance--reminder-selection) | Due reminders, cancellation and rescheduling |
-| [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Guild-scoped mesh destinations, mapping reuse and echo suppression |
-| [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Join thresholds, member intent and per-guild sampling windows |
-| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules and content access on eligible creates and edits |
-| [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and interaction replay |
-| [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join, two guild snapshots and a single usage increase |
+| [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Notification examples, anonymous history isolation and [staff channel privacy](modules/05-activity-and-audit-logging.md#recheck-the-staff-channel) |
+| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Panel binding, duplicate interactions, [required fields](modules/02-tickets-and-transcripts.md#required-fields-on-a-selected-form) and [staff claims](modules/02-tickets-and-transcripts.md#staff-claim-preview) |
+| [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Ban checks, [private case links](modules/04-moderation-and-auto-mod.md#private-case-links) and [message-specific read permission](modules/04-moderation-and-auto-mod.md#custom-auto-mod-content-readiness) |
+| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | [Welcome channels](modules/03-onboarding-welcome-and-goodbye.md#welcome-and-goodbye-channels), intent, hierarchy and [initial and delayed role checks](modules/03-onboarding-welcome-and-goodbye.md#delayed-welcome-roles) |
+| [Events](modules/07-events.md#local-acceptance--reminder-selection) | Reminder timing, [occurrence channels](modules/07-events.md#channels-for-scheduled-occurrences) and [private signup counts](modules/07-events.md#private-signup-counts) |
+| [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Mesh destinations, echo suppression, [route overlap](modules/08-translations-and-language-mesh.md#single-direction-route-preview) and [recorded copies](modules/08-translations-and-language-mesh.md#recorded-copy-selection) |
+| [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Exact join window, guild threshold, member intent and [verified role preflight](modules/12-verification-and-anti-raid.md#verified-role-preflight) |
+| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules and mandatory [DM and delete cooldown evidence](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) before content access |
+| [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and separate checks for repeated interactions and submissions |
+| [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join between two guild snapshots and a single usage increase |
 | [Trust and Watchlist](modules/28-trust-and-watchlist-system.md#local-acceptance--restricted-watchlist-check) | Current reviewer authority before a private member lookup |
 | [Cross-Server Alliance](modules/32-cross-server-alliance-tools.md#local-acceptance--relay-consent) | Bilateral relay consent, revocation and emergency stops |
 | [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds and duplicate transaction keys |
@@ -62,13 +84,28 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 | [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |
 | [Server Analytics](modules/20-server-analytics-and-insights.md#local-acceptance--message-count) | Distinct messages in one complete guild batch |
-| [Voice Features](modules/21-voice-features.md#local-acceptance--voice-observations) | Session continuity, explicit departures and cross-guild replay |
-| [Thread Management](modules/25-thread-management.md#local-acceptance--thread-index) | Parent and thread visibility, archive state and deletion replay |
+| [Voice Features](modules/21-voice-features.md#local-acceptance--voice-observations) | Session continuity, explicit departures and vacant temporary room health |
+| [Thread Management](modules/25-thread-management.md#local-acceptance--thread-index) | Parent and thread visibility after revocation or restart, archive state and deletion replay |
+| [Suggestions and Community Reports](modules/14-suggestions-and-community-reports.md#local-acceptance--public-suggestion-votes) | Distinct public voters with fresh target and voter checks at review time |
+| [Anonymous Inbox](modules/18-confession-and-anonymous-inbox.md#local-acceptance--private-report-match) | Reviewer eligibility before lookup and match lifetime within one private evaluation |
+| [Member Spotlight and Server Digest](modules/29-member-spotlight-and-server-digest.md#local-acceptance--digest-selection) | Consent and visibility tied to each attempt, even at identical timestamps |
+| [Time Capsule](modules/30-time-capsule.md#local-acceptance--reveal-eligibility) | Private countdown, exact audience, cancellation and separate reveal checks |
+| [Social Alerts](modules/09-social-alerts.md#local-acceptance--feed-boundaries) | Current channel access, provider references and exact webhook alias targets |
+| [Engagement and Fun](modules/10-engagement-and-fun.md#local-acceptance--giveaway-entry) | Giveaway eligibility, prior entries and reused sequences after a restart |
+| [Counting, Trivia and Mini-Games](modules/19-counting-trivia-and-mini-games.md#local-acceptance--counting-turns) | Channel health before reading a message, ordered turns and retries |
+| [Tags and Canned Responses](modules/24-tags-and-canned-responses.md#local-acceptance--tag-resolution) | Current role access and retries tied to the original tag and revision |
+| [Bump Reminders](modules/23-bump-reminders.md#local-acceptance--reminder-attempts) | Both due time and cooldown expiry constrain a rate-limit reset |
+| [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member counts above the target, progress segments and threshold crossings |
+| [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | All configured roles before a choice, then final-answer identity and replay |
+| [Collaborative Story](modules/34-collaborative-story.md#local-acceptance--story-participation) | Distinct participants across the exact current set of chapter posts |
+| [Server Management and Automation](modules/01-server-management-and-automation.md#refresh-after-a-configuration-change) | Reaction role diagnostics bound to one attempt and ordered set of choices |
+| [Utilities](modules/06-utilities.md#share-of-selections) | Selection shares and tied poll leaders based on exact counts |
 
 ## Module assignment and review
 
-The [numbered module prompt index](codex-prompts/INDEX.md#modules) assigns
-one distinct owner per entry. The owner name is `owner_` plus the numbered
+This board assigns one distinct owner per entry in the
+[numbered module prompt index](codex-prompts/INDEX.md#modules).
+The owner name is `owner_` plus the numbered
 directory with hyphens changed to underscores. For example, `07-events`
 belongs to `owner_07_events`. Keep all 35 assignments. The 34 launch IDs
 are pinned in [the independent roster](tests/fixtures/catalogue.rs).
@@ -82,8 +119,8 @@ high-risk schema before work.
   test inputs during foundation review. Record the spec, relevant event
   cases, observed results and open questions. Keep synthetic cases separate
   from live operations.
-- Assign an independent correctness and security reviewer and an independent
-  QA engineer per module. Cover architecture and domain review explicitly.
+- Assign [architecture, security, QA and domain review](implementation/16-codex-agent-operating-model.md#required-pr-reviewers)
+  per module. Include UX review for flagship interfaces.
   Schedule small waves within the available slots. For four slots, keep one
   coordinator and use the other three for owners or one owner and two reviewers.
   Reuse reviewers across waves without self-review.

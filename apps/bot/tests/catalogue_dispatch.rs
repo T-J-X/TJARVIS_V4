@@ -18,38 +18,100 @@ use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 
 #[path = "fixtures/application_review.rs"]
 mod application_review;
+#[path = "fixtures/audit_destination.rs"]
+mod audit_destination;
 #[path = "fixtures/auto_responder.rs"]
 mod auto_responder;
+#[path = "fixtures/automod_dispatch.rs"]
+mod automod_dispatch;
 #[path = "fixtures/boost_transition.rs"]
 mod boost_transition;
+#[path = "fixtures/capsule_reveal.rs"]
+mod capsule_reveal;
 #[path = "fixtures/channel_rename.rs"]
 mod channel_rename;
+#[path = "fixtures/copy_selection.rs"]
+mod copy_selection;
+#[path = "fixtures/counting_turns.rs"]
+mod counting_turns;
 #[path = "fixtures/currency_check.rs"]
 mod currency_check;
+#[path = "fixtures/digest_preview.rs"]
+mod digest_preview;
+#[path = "fixtures/event_channel_dispatch.rs"]
+mod event_channel_dispatch;
+#[path = "fixtures/event_reference_sync.rs"]
+mod event_reference_sync;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
+#[path = "fixtures/giveaway_entry.rs"]
+mod giveaway_entry;
+#[path = "fixtures/goal_progress.rs"]
+mod goal_progress;
+#[path = "fixtures/inbox_review.rs"]
+mod inbox_review;
 #[path = "fixtures/invite_delta.rs"]
 mod invite_delta;
 #[path = "fixtures/join_rate.rs"]
 mod join_rate;
+#[path = "fixtures/mapped_grants.rs"]
+mod mapped_grants;
 #[path = "fixtures/mesh_create.rs"]
 mod mesh_create;
 #[path = "fixtures/message_batch.rs"]
 mod message_batch;
+#[path = "fixtures/message_destinations.rs"]
+mod message_destinations;
+#[path = "fixtures/permission_drift.rs"]
+mod permission_drift;
+#[path = "fixtures/poll_preview.rs"]
+mod poll_preview;
 #[path = "fixtures/private_watchlist.rs"]
 mod private_watchlist;
+#[path = "fixtures/quiz_completion.rs"]
+mod quiz_completion;
+#[path = "fixtures/reaction_role_health.rs"]
+mod reaction_role_health;
 #[path = "fixtures/relay_consent.rs"]
 mod relay_consent;
+#[path = "fixtures/reminder_attempt.rs"]
+mod reminder_attempt;
+#[path = "fixtures/responder_channel.rs"]
+mod responder_channel;
+#[path = "fixtures/route_change_dispatch.rs"]
+mod route_change_dispatch;
+#[path = "fixtures/single_route_dispatch.rs"]
+mod single_route_dispatch;
+#[path = "fixtures/social_triggers.rs"]
+mod social_triggers;
 #[path = "fixtures/sticky_repost.rs"]
 mod sticky_repost;
+#[path = "fixtures/story_vote.rs"]
+mod story_vote;
+#[path = "fixtures/suggestion_votes.rs"]
+mod suggestion_votes;
+#[path = "fixtures/tag_resolution.rs"]
+mod tag_resolution;
 #[path = "fixtures/thread_index.rs"]
 mod thread_index;
+#[path = "fixtures/ticket_claim.rs"]
+mod ticket_claim;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
+#[path = "fixtures/ticket_reference_sync.rs"]
+mod ticket_reference_sync;
+#[path = "fixtures/trigger_check.rs"]
+mod trigger_check;
 #[path = "fixtures/vanity_route.rs"]
 mod vanity_route;
+#[path = "fixtures/verification_welcome.rs"]
+mod verification_welcome;
 #[path = "fixtures/voice_observation.rs"]
 mod voice_observation;
+#[path = "fixtures/welcome_check.rs"]
+mod welcome_check;
+#[path = "fixtures/welcome_join.rs"]
+mod welcome_join;
 #[path = "fixtures/welcome_role.rs"]
 mod welcome_role;
 use fixtures::{DECLARED_ONLY, SUBSCRIBERS, UNROUTED};
@@ -298,6 +360,20 @@ fn every_module_accepts_only_its_reviewed_events_and_typed_capability() {
 }
 
 #[test]
+fn a_stale_plan_cannot_authorize_a_wildcard_guild_even_when_all_scopes_match() {
+    let guild = "tenant*west";
+    let mut config = plan(rows(guild, 1, "live", &["active"]));
+    let message = |id: &str| frame("MESSAGE_CREATE", json!({"guild_id": id, "content": "*"}));
+    let event = message(guild);
+    assert_eq!(event.payload["content"], "*");
+    exercise(&config, "utilities", &event, guild, Subscribed);
+
+    // A deserialized plan can disagree with today's compiler rules.
+    config.guild_id = "*".into();
+    exercise(&config, "utilities", &message("*"), "*", InvalidScope);
+}
+
+#[test]
 fn only_consistent_guild_frames_reach_subscribed_handlers() {
     let a = plan(rows("guild-a", 1, "live", &["active"]));
     let b = plan(rows("guild-b", 1, "live", &["active"]));
@@ -475,6 +551,88 @@ fn selecting_one_event_does_not_subscribe_any_other_event() {
                 };
                 exercise(&config, id, &scoped(wire, "guild-a"), "guild-a", outcome);
             }
+        }
+    }
+}
+
+#[test]
+fn ambiguous_nested_identities_never_reach_subscribed_handlers() {
+    let config = plan(rows("guild-a", 1, "live", &["active"]));
+    let context = DispatchContext {
+        guild_id: Some("guild-a".into()),
+        shard_id: None,
+        event_sequence: Some(17),
+        capabilities: vec![Capability::DiscordModeration],
+    };
+    for (id, wire, unique, duplicates) in [
+        (
+            "onboarding-welcome-and-goodbye",
+            "GUILD_MEMBER_ADD",
+            r#""user":{"id":"member"}"#,
+            [
+                r#""user":null,"u\u0073er":{"id":"member"}"#,
+                r#""user":{"id":"other","i\u0064":"member"}"#,
+                r#""user":{"id":"member","id":"member"}"#,
+            ],
+        ),
+        (
+            "tickets-and-transcripts",
+            "INTERACTION_CREATE",
+            r#""member":{"user":{"id":"opener"}}"#,
+            [
+                r#""member":null,"m\u0065mber":{"user":{"id":"opener"}}"#,
+                r#""member":{"user":{"id":"other"},"user":{"id":"opener"}}"#,
+                r#""member":{"user":{"\u0069d":null,"id":"opener"}}"#,
+            ],
+        ),
+        (
+            "advanced-economy-and-mini-games",
+            "MESSAGE_CREATE",
+            r#""author":{"id":"sender"}"#,
+            [
+                r#""author":{"id":"sender"},"author":{"id":"sender"}"#,
+                r#""author":null,"\u0061uthor":{"id":"sender"}"#,
+                r#""author":{"id":"other","id":"sender"}"#,
+            ],
+        ),
+    ] {
+        for data_first in [false, true] {
+            let probe = Probe {
+                id,
+                selected: Cell::new(0),
+                checks: Cell::new(0),
+                calls: Cell::new(0),
+            };
+            let input = |identity: &str| {
+                // Identically named fields outside the consumed paths remain opaque.
+                let data = format!(
+                    r#"{{"guild_id":"guild-a","extra":[{{"user":null,"user":{{}}}}],{identity}}}"#
+                );
+                if data_first {
+                    format!(r#"{{"d":{data},"s":17,"op":0,"t":"{wire}"}}"#)
+                } else {
+                    format!(r#"{{"op":0,"t":"{wire}","s":17,"d":{data}}}"#)
+                }
+            };
+            let deliver = |raw: &str| {
+                RawGatewayEvent::from_json_str(raw).map(|decoded| {
+                    let event = Event::from_raw(decoded).unwrap();
+                    dispatch_compiled(&config, &probe, &event, &context)
+                })
+            };
+            let control = input(unique);
+            assert!(matches!(deliver(&control), Ok(DispatchResult::Dispatched)));
+            let collapsed: Value = serde_json::from_str(&control).unwrap();
+            for duplicate in duplicates {
+                let raw = input(duplicate);
+                // Ordinary JSON parsing would erase the conflict and pass this control.
+                assert!(serde_json::from_str::<Value>(&raw).unwrap() == collapsed);
+                assert!(deliver(&raw).is_err());
+            }
+            assert_eq!(
+                (probe.selected.get(), probe.checks.get(), probe.calls.get()),
+                (1, 1, 1)
+            );
         }
     }
 }

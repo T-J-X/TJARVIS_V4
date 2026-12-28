@@ -10,7 +10,7 @@ use super::{
     DispatchContext, DispatchResult, Dispatcher, Event, RawGatewayEvent,
 };
 use tjarvis_modules::sticky::{
-    select_repost, MessageCreate, MessageOrigin, RepostWindow, SendTarget, Sticky,
+    select_repost, MessageCreate, MessageOrigin, RepostCandidate, RepostWindow, SendTarget, Sticky,
 };
 
 const MODULE: &str = "sticky-messages";
@@ -20,6 +20,7 @@ const SEND: Capability = Capability::DiscordMessagesSend;
 enum Observation {
     Unrouted,
     Skipped,
+    DifferentSelection,
     First,
     Duplicate,
 }
@@ -31,6 +32,8 @@ struct Probe<'a> {
     target: SendTarget<'static>,
     window: RepostWindow<'static>,
     keys: &'a RefCell<BTreeSet<String>>,
+    accepted: Cell<Option<RepostCandidate>>,
+    retry: Option<RepostCandidate>,
     seen: Cell<Observation>,
 }
 
@@ -52,13 +55,20 @@ impl Dispatcher for Probe<'_> {
             message_id: event.payload["id"].as_str().unwrap_or_default(),
             origin: self.origin,
         };
-        let Some(candidate) = select_repost(
-            context.guild_id.as_deref().unwrap(),
-            self.sticky,
-            trigger,
-            Some(self.target),
-            self.window,
-        ) else {
+        let guild = context.guild_id.as_deref().unwrap();
+        let target = Some(self.target);
+        let fresh = select_repost(guild, self.sticky, trigger, target, self.window);
+        if let Some(original) = &self.retry {
+            let eligible =
+                original.eligible_for_retry(guild, self.sticky, trigger, target, self.window);
+            if fresh.is_none() {
+                assert!(!eligible);
+            } else if !eligible {
+                self.seen.set(DifferentSelection);
+                return DispatchResult::Ignored;
+            }
+        }
+        let Some(candidate) = fresh else {
             return DispatchResult::Ignored;
         };
         // One shared in-memory observation per returned key, never a real claim.
@@ -67,6 +77,7 @@ impl Dispatcher for Probe<'_> {
             .borrow_mut()
             .insert(candidate.idempotency_key().into())
         {
+            self.accepted.set(Some(candidate));
             self.seen.set(First);
             DispatchResult::Dispatched
         } else {
@@ -106,6 +117,8 @@ impl<'a> Probe<'a> {
                 is_current: true,
             },
             keys,
+            accepted: Cell::new(None),
+            retry: None,
             seen: Cell::new(Unrouted),
         }
     }
@@ -160,6 +173,7 @@ fn a_retry_rechecks_pause_and_channel_access_without_changing_the_window() {
     probe.check(&a, &first, Skipped);
     probe.window.now = probe.window.due_at;
     probe.check(&a, &first, First);
+    probe.retry = Some(probe.accepted.take().expect("first routed selection"));
     probe.sticky.paused = true;
     probe.check(&a, &replay, Skipped);
     probe.sticky.paused = false;
@@ -171,6 +185,20 @@ fn a_retry_rechecks_pause_and_channel_access_without_changing_the_window() {
     probe.window.is_current = true;
     probe.check(&a, &create("a", 18, "other-trigger"), Skipped);
     probe.check(&a, &replay, Duplicate);
+
+    // A new window or sticky can be selected independently of the pending retry.
+    probe.window.now += Duration::from_secs(1);
+    probe.window.window_start = "window-b";
+    probe.check(&a, &replay, DifferentSelection);
+    probe.window.window_start = "window-a";
+    probe.sticky.sticky_id = "other-notice";
+    probe.window.sticky_id = "other-notice";
+    probe.check(&a, &replay, DifferentSelection);
+    probe.sticky.sticky_id = "notice";
+    probe.window.sticky_id = "notice";
+    probe.check(&a, &replay, Duplicate);
+    assert_eq!(keys.borrow().len(), 1);
+    probe.retry = None;
 
     // Even a later, otherwise eligible window cannot admit our own output.
     let echo = create("a", 19, "echo");

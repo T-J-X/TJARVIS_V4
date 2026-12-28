@@ -21,6 +21,7 @@ fn now() -> SystemTime {
 struct Evidence {
     viewer: &'static str,
     current: bool,
+    update_as_of: SystemTime,
     members_intent: Option<bool>,
     // Synthetic result of resolving trust_watchlist.enabled for this request.
     feature_enabled: Option<bool>,
@@ -32,6 +33,7 @@ fn local(guild_id: &'static str) -> Evidence {
     Evidence {
         viewer: VIEWER,
         current: true,
+        update_as_of: now(),
         members_intent: Some(true),
         feature_enabled: Some(true),
         role: Some(WatchlistRoleCheck {
@@ -84,6 +86,7 @@ impl Dispatcher for Probe {
             guild_id: event.guild_id.as_deref().unwrap(),
             user_id: event.payload["user"]["id"].as_str().unwrap_or_default(),
             current: self.evidence.current && self.evidence.members_intent == Some(true),
+            as_of: self.evidence.update_as_of,
         };
         let private = passive_match(
             guild,
@@ -172,6 +175,14 @@ fn replay_requires_fresh_viewer_authority_even_on_a_founder_labelled_plan() {
         current: false,
         ..valid
     });
+    // A refreshed role alone cannot make an earlier member check current.
+    let tick = Duration::from_micros(1);
+    for update_as_of in [now() - tick, now() + tick] {
+        deny(Evidence {
+            update_as_of,
+            ..valid
+        });
+    }
     for members_intent in [None, Some(false)] {
         deny(Evidence {
             members_intent,

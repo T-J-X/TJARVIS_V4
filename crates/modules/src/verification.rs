@@ -1,5 +1,10 @@
-//! Offline diagnostic for the guild join threshold in the Verification and
-//! Anti-Raid schema. No member identities or join history are needed.
+//! Offline checks for the Verification and Anti-Raid workflow. The join-rate
+//! diagnostic needs no member identities or join history.
+
+pub mod verified_role;
+pub mod welcome_channel;
+
+use std::time::SystemTime;
 
 /// Current compiled settings for the independently selected guild.
 #[derive(Clone, Copy)]
@@ -17,6 +22,8 @@ pub struct JoinRateSnapshot<'a> {
     pub guild_id: &'a str,
     pub join_rate_window_seconds: i32,
     pub join_count: u64,
+    /// Evaluation instant covered by the trusted counter's aggregate.
+    pub as_of: SystemTime,
     /// Only the trusted counter can confirm both freshness and completeness.
     /// Leave false on stale, partial or uncertain observations.
     pub current_and_complete: bool,
@@ -53,7 +60,9 @@ impl JoinRateBlock {
 
 /// Compare a current platform count as supplied, without incrementing it.
 /// The caller resolves the guild, live settings and GUILD_MEMBERS intent
-/// independently of the snapshot. Refresh evidence for every check.
+/// independently of the snapshot. Supply the trusted evaluation instant as
+/// `now`. A count from another instant cannot serve an equal-length window.
+/// Refresh evidence for every check. Never derive `now` from the count.
 ///
 /// The schema assigns no semantics to nonpositive windows or thresholds.
 /// This diagnostic abstains in those cases without inferring an on/off state.
@@ -63,6 +72,7 @@ pub fn check_join_rate(
     config: JoinRateConfig<'_>,
     guild_members_intent: Option<bool>,
     snapshot: Option<JoinRateSnapshot<'_>>,
+    now: SystemTime,
 ) -> Result<JoinRate, JoinRateBlock> {
     if !crate::valid_key_segment(trusted_guild_id) || !crate::valid_key_segment(config.guild_id) {
         return Err(JoinRateBlock::InvalidGuild);
@@ -81,7 +91,7 @@ pub fn check_join_rate(
     }
 
     let sample = snapshot
-        .filter(|sample| sample.current_and_complete)
+        .filter(|sample| sample.current_and_complete && sample.as_of == now)
         .ok_or(JoinRateBlock::SnapshotUnavailable)?;
     if !crate::valid_key_segment(sample.guild_id) {
         return Err(JoinRateBlock::InvalidGuild);
@@ -103,6 +113,7 @@ pub fn check_join_rate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, UNIX_EPOCH};
 
     const GUILD: &str = "guild-A";
     const CONFIG: JoinRateConfig<'static> = JoinRateConfig {
@@ -115,6 +126,7 @@ mod tests {
         guild_id: GUILD,
         join_rate_window_seconds: CONFIG.join_rate_window_seconds,
         join_count: 5,
+        as_of: UNIX_EPOCH,
         current_and_complete: true,
     };
 
@@ -122,7 +134,7 @@ mod tests {
         config: JoinRateConfig<'_>,
         sample: JoinRateSnapshot<'_>,
     ) -> Result<JoinRate, JoinRateBlock> {
-        check_join_rate(GUILD, config, Some(true), Some(sample))
+        check_join_rate(GUILD, config, Some(true), Some(sample), UNIX_EPOCH)
     }
 
     #[test]
@@ -162,7 +174,7 @@ mod tests {
     fn unknown_or_missing_member_intent_blocks_even_without_a_counter() {
         for intent in [None, Some(false)] {
             for sample in [None, Some(SAMPLE)] {
-                let block = check_join_rate(GUILD, CONFIG, intent, sample).unwrap_err();
+                let block = check_join_rate(GUILD, CONFIG, intent, sample, UNIX_EPOCH).unwrap_err();
                 assert_eq!(block, JoinRateBlock::IntentRequired);
                 assert_eq!(block.health_state(), Some("intent_required"));
             }
@@ -187,7 +199,7 @@ mod tests {
             ..SAMPLE
         };
         for sample in [None, Some(stale)] {
-            let block = check_join_rate(GUILD, CONFIG, Some(true), sample).unwrap_err();
+            let block = check_join_rate(GUILD, CONFIG, Some(true), sample, UNIX_EPOCH).unwrap_err();
             assert_eq!(block, JoinRateBlock::SnapshotUnavailable);
             assert_eq!(block.health_state(), None);
         }
@@ -224,12 +236,31 @@ mod tests {
                 ..SAMPLE
             };
             assert_eq!(
-                check_join_rate(bad, config, Some(true), Some(sample)),
+                check_join_rate(bad, config, Some(true), Some(sample), UNIX_EPOCH),
                 Err(JoinRateBlock::InvalidGuild)
             );
             assert_eq!(check(config, SAMPLE), Err(JoinRateBlock::InvalidGuild));
             assert_eq!(check(CONFIG, sample), Err(JoinRateBlock::InvalidGuild));
         }
+    }
+
+    #[test]
+    fn equal_length_windows_require_a_count_for_the_exact_evaluation_instant() {
+        let later = UNIX_EPOCH + Duration::from_micros(1);
+        let refreshed = JoinRateSnapshot {
+            as_of: later,
+            join_count: 3,
+            ..SAMPLE
+        };
+        let read = |sample, now| check_join_rate(GUILD, CONFIG, Some(true), Some(sample), now);
+
+        assert_eq!(read(SAMPLE, UNIX_EPOCH), Ok(JoinRate::ThresholdExceeded));
+        assert_eq!(read(SAMPLE, later), Err(JoinRateBlock::SnapshotUnavailable));
+        assert_eq!(
+            read(refreshed, UNIX_EPOCH),
+            Err(JoinRateBlock::SnapshotUnavailable)
+        );
+        assert_eq!(read(refreshed, later), Ok(JoinRate::WithinThreshold));
     }
 
     #[test]

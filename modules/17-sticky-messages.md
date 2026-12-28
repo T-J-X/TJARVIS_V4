@@ -68,6 +68,12 @@ must establish the message origin and schedule separately. Keep the
 original window across retries and recheck pause state, cooldown and
 channel access each time.
 
+Keep the first `RepostCandidate` and call `eligible_for_retry` with
+fresh evidence. The delivery key groups eligible triggers for the same
+guild, channel, sticky and window. A later window or replacement sticky
+needs a new selection even when both would be due. The caller still
+verifies the original trigger and the schedule on every attempt.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Selection | Run `cargo test --locked -p tjarvis-modules sticky::`. Reject early or stale windows, echoes and unknown origins without reading a message body. |

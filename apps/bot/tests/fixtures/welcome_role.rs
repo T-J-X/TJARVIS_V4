@@ -22,6 +22,7 @@ fn healthy(guild_id: &str) -> WelcomeRoleEvidence<'_> {
 }
 
 struct Diagnostic<'a> {
+    role: &'a str,
     evidence: WelcomeRoleEvidence<'a>,
     calls: Cell<usize>,
     health: Cell<Option<Health>>,
@@ -42,7 +43,7 @@ impl Dispatcher for Diagnostic<'_> {
             return DispatchResult::Ignored;
         }
         let guild = event.guild_id.as_deref().expect("scoped member event");
-        let state = welcome_role_health(guild, ROLE, context, &self.evidence);
+        let state = welcome_role_health(guild, self.role, context, &self.evidence);
         self.health.set(Some(state));
         DispatchResult::Dispatched
     }
@@ -51,6 +52,7 @@ impl Dispatcher for Diagnostic<'_> {
 fn run(
     config: &CompiledRuntimeConfig,
     wire: &str,
+    role: &str,
     evidence: WelcomeRoleEvidence<'_>,
     capability: Capability,
 ) -> (DispatchResult, usize, Option<Health>) {
@@ -66,6 +68,7 @@ fn run(
         capabilities: vec![capability],
     };
     let probe = Diagnostic {
+        role,
         evidence,
         calls: Cell::new(0),
         health: Cell::new(None),
@@ -79,7 +82,8 @@ fn routed_joins_need_current_evidence_for_the_exact_guild() {
     let a = plan(rows("guild-a", 1, "live", &["active"]));
     let b = plan(rows("guild-b", 1, "live", &["active"]));
     let check = |config: &CompiledRuntimeConfig, evidence: WelcomeRoleEvidence<'_>| {
-        let (result, calls, health) = run(config, JOIN, evidence, Capability::DiscordRolesManage);
+        let (result, calls, health) =
+            run(config, JOIN, ROLE, evidence, Capability::DiscordRolesManage);
         assert!(matches!(result, DispatchResult::Dispatched));
         assert_eq!(calls, 1);
         health.expect("join reached the diagnostic")
@@ -102,6 +106,64 @@ fn routed_joins_need_current_evidence_for_the_exact_guild() {
 }
 
 #[test]
+fn initial_and_delayed_checks_agree_on_the_exact_role_reference() {
+    use std::time::UNIX_EPOCH;
+    use tjarvis_bot::onboarding::retry::{is_retry_candidate, CurrentWelcome, WelcomeTarget};
+
+    let guild = "guild-a";
+    let config = plan(rows(guild, 1, "live", &["active"]));
+    let current = DispatchContext {
+        guild_id: Some(guild.into()),
+        capabilities: vec![Capability::DiscordRolesManage],
+        shard_id: None,
+        event_sequence: None,
+    };
+    for role in [ROLE, "*", "<@&123>", "role:a", "role A", guild] {
+        let roles = [(role, Some(2))];
+        let evidence = || WelcomeRoleEvidence {
+            roles: &roles,
+            ..healthy(guild)
+        };
+        let (result, calls, health) = run(
+            &config,
+            JOIN,
+            role,
+            evidence(),
+            Capability::DiscordRolesManage,
+        );
+        assert!(matches!(result, DispatchResult::Dispatched));
+        assert_eq!(calls, 1);
+        let expected = if role == ROLE {
+            Health::Ready
+        } else {
+            Health::BrokenReference
+        };
+        assert_eq!(health, Some(expected));
+
+        let target = WelcomeTarget {
+            guild_id: guild,
+            member_id: "member-a",
+            joined_at: UNIX_EPOCH,
+            role_id: role,
+        };
+        let retry = CurrentWelcome {
+            target,
+            as_of: UNIX_EPOCH,
+            module_authorized: true,
+            assignment_authorized: true,
+            already_held: Some(false),
+            idempotency_clear: true,
+            context: &current,
+            roles: &evidence(),
+        };
+        assert_eq!(
+            is_retry_candidate(guild, target, UNIX_EPOCH, &[retry]),
+            role == ROLE
+        );
+    }
+}
+
+#[test]
 fn leaves_role_feedback_and_missing_access_never_produce_join_health() {
     use Capability::DiscordRolesManage;
     use DispatchResult::{BlockedByCapability, Ignored};
@@ -110,7 +172,7 @@ fn leaves_role_feedback_and_missing_access_never_produce_join_health() {
     let active = plan(input.clone());
     input.entitlements.retain(|grant| grant.module_id != MODULE);
     let locked = plan(input);
-    let send = |config, wire, cap| run(config, wire, healthy("guild-a"), cap);
+    let send = |config, wire, cap| run(config, wire, ROLE, healthy("guild-a"), cap);
     // Removal is subscribed, but the test callback only diagnoses joins.
     assert!(matches!(
         send(&active, "GUILD_MEMBER_REMOVE", DiscordRolesManage),

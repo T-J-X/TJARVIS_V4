@@ -53,12 +53,14 @@ The [transaction check](../crates/modules/src/economy.rs) validates a
 proposal for one guild and member. It requires current administrator
 opt-in, matching wallet evidence and an unused key in that guild. The
 key is shared across actors in the guild. Keep the original key across
-retries, even if the gateway sequence changes.
+retries, even if the gateway sequence changes. A standalone `*` cannot
+identify a transaction, even if the supplied observation calls it unused.
+An asterisk inside a longer opaque key stays literal.
 
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Arithmetic and scope | Run `cargo test --locked -p tjarvis-modules economy::`. Reject negative balances, integer overflow, mismatched users, unknown keys and lost opt-in. |
-| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch currency_check`. Reuse a key across two synthetic guilds and replay it in one. The mock checks sequential duplicates only. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch currency_check`. Check cross-guild reuse and independent retries. A wildcard attempt must leave the simulated key set unchanged. The mock checks sequential duplicates only. |
 | Safety | The sample message grants no reward. The caller supplies the permitted activity, eligibility, limits and key. No transaction, wallet or session is written. |
 
 The [schema](../implementation/high-risk-schemas/advanced-economy-mini-games-schema.md)

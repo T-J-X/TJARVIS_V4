@@ -39,10 +39,14 @@ pub struct RenderedName<'a> {
     pub name: &'a str,
 }
 
-/// The platform supplies the current bucket independently of the render.
-/// Only set `rate_limits_clear` when both route and global limits allow it.
+/// The platform resolves the current window independently of the render.
+/// Bind the decision to the exact rename even when bucket labels coincide.
+/// Only set `rate_limits_clear` if route and global limits permit it at `now`.
 #[derive(Clone, Copy)]
 pub struct UpdateWindow<'a> {
+    pub guild_id: &'a str,
+    pub channel_id: &'a str,
+    pub template_hash: &'a str,
     pub now: SystemTime,
     pub bucket_time: &'a str,
     pub rate_limits_clear: bool,
@@ -107,9 +111,12 @@ pub fn select_rename(
         || template.guild_id != trusted_guild_id
         || target.guild_id != trusted_guild_id
         || render.guild_id != trusted_guild_id
+        || window.guild_id != trusted_guild_id
         || target.channel_id != template.channel_id
         || render.channel_id != template.channel_id
+        || window.channel_id != template.channel_id
         || render.template_hash != template.template_hash
+        || window.template_hash != template.template_hash
         || render.bucket_time != window.bucket_time
     {
         return None;
@@ -166,6 +173,9 @@ mod tests {
         can_manage: true,
     };
     const WINDOW: UpdateWindow<'static> = UpdateWindow {
+        guild_id: TEMPLATE.guild_id,
+        channel_id: TEMPLATE.channel_id,
+        template_hash: TEMPLATE.template_hash,
         now: UNIX_EPOCH,
         bucket_time: "1200",
         rate_limits_clear: true,
@@ -197,6 +207,35 @@ mod tests {
         );
         assert_eq!(candidate("Local time 10:31"), initial);
         assert_eq!(format!("{initial:?}"), "RenameCandidate([redacted])");
+    }
+
+    #[test]
+    fn a_clear_window_cannot_be_reused_for_another_rename() {
+        // All other inputs agree and share the same opaque bucket label.
+        for (guild_id, channel_id, template_hash) in [
+            ("guild-x", TARGET.channel_id, TEMPLATE.template_hash),
+            (TARGET.guild_id, "channel-x", TEMPLATE.template_hash),
+            (TARGET.guild_id, TARGET.channel_id, "hash-x"),
+        ] {
+            let template = ChannelTemplate {
+                guild_id,
+                channel_id,
+                template_hash,
+                ..TEMPLATE
+            };
+            let target = SyncedChannel {
+                guild_id,
+                channel_id,
+                ..TARGET
+            };
+            let render = RenderedName {
+                guild_id,
+                channel_id,
+                template_hash,
+                ..RENDER
+            };
+            assert!(select_rename(guild_id, template, Some(target), render, WINDOW).is_none());
+        }
     }
 
     #[test]
@@ -350,6 +389,9 @@ mod tests {
                     ..RENDER
                 };
                 let window = UpdateWindow {
+                    guild_id,
+                    channel_id,
+                    template_hash,
                     bucket_time,
                     ..WINDOW
                 };

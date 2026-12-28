@@ -851,11 +851,14 @@ name = "tjarvis-bot"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "tjarvis-auth",
+ "tjarvis-billing",
  "tjarvis-core",
  "tjarvis-db",
  "tjarvis-discord",
  "tjarvis-modules",
  "tjarvis-telemetry",
+ "tjarvis-webhooks",
  "tjarvis-worker",
 ]
 
@@ -891,6 +894,9 @@ dependencies = [
 [[package]]
 name = "tjarvis-modules"
 version = "0.1.0"
+dependencies = [
+ "tjarvis-webhooks",
+]
 
 [[package]]
 name = "tjarvis-scheduler"

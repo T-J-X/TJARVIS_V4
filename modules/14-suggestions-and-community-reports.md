@@ -59,3 +59,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · public suggestion votes
+
+The [counter](../apps/bot/src/suggestions.rs) counts distinct eligible
+voters in one complete batch of reaction additions to one public, open
+suggestion. A replay adds no second voter. A private report, unresolved
+reaction or mixed target makes the whole result unavailable.
+
+Pass a trusted evaluation instant to `count_voters`. Set `as_of` on
+the suggestion and each reaction from fresh visibility and eligibility
+checks for that instant. This is when the caller rechecks the vote,
+independent of when the reaction arrived. A stale or future decision
+invalidates the batch, including an empty batch with stale target data.
+Recheck historical reactions on retry, even when the clock is unchanged.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Eligibility | Run `cargo test --locked -p tjarvis-bot --lib suggestions::`. Verify current public status, access and intent even for an empty batch. Independently check the voter and exact reaction on every frame. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch suggestion_votes`. Check repeated voters, conflicting grants, tenant isolation and denied removals. |
+| Privacy | No content, voter list or report details leave the counter. A public vote grants no reviewer access. |
+
+Use fresh decisions and [original frames](../docs/gateway-normalization.md).
+The manifest omits `GUILD_MESSAGE_REACTIONS`. Live intake, removal handling,
+net vote totals, confidential review, abuse limits, storage and dashboard
+actions remain open.

@@ -1,24 +1,38 @@
 pub mod alliance;
 pub mod analytics;
 pub mod applications;
+pub mod audit;
 pub mod auto_responder;
 pub mod boosters;
+pub mod bump;
+pub mod capsule;
 pub mod dynamic_channels;
 pub mod economy;
 pub mod events;
+pub mod goals;
+pub mod inbox;
 pub mod invites;
+pub mod management;
 pub mod moderation;
 pub mod personalizer;
+pub mod quiz;
+pub mod social_alerts;
+pub mod spotlight;
 pub mod sticky;
+pub mod story;
+pub mod tags;
 pub mod tickets;
 pub mod translations;
+pub mod utilities;
 pub mod verification;
 pub mod watchlist;
 
 // Contract 04 joins opaque identifiers with colons. Reject ambiguous
-// segments instead of trimming them into another operation's key.
+// segments instead of trimming them into another operation's key. The
+// standalone wildcard cannot identify one guild, subject or operation.
 fn valid_key_segment(value: &str) -> bool {
     !value.is_empty()
+        && value != "*"
         && !value
             .chars()
             .any(|c| c == ':' || c.is_whitespace() || c.is_control())

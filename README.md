@@ -33,16 +33,24 @@ you can test today and the [build order](#build-order-lock) for the planned roll
 | [Bot](apps/bot) | A disconnected bootstrap and [routing tests](docs/compiled-gateway.md) use synthetic Discord events. The live gateway loop is pending. |
 | [Worker](apps/worker) | A [configuration compiler](apps/worker/src/runtime_config_compiler.rs) builds per-server plans. The CLI does not start a publisher. |
 | [API](apps/api) | The [OpenAPI contract](apps/api/openapi/openapi.yaml) describes the scaffold. Anonymous setup stays blocked. The seven action routes return HTTP 501. |
-| [Dashboard](apps/dashboard) | A read-only Next.js preview. The screenshots show the server-selection review build. Real sign-in, settings changes and publishing are pending. |
+| [Dashboard](apps/dashboard) | Search the catalogue and try [eight local examples](implementation/28-codex-workspace-setup.md#reproduce-checks). Sign-in, saved settings and publishing are pending. |
 
 ## Dashboard preview
 
-The Module Control Centre shows a read-only demo server. All names,
-access labels and module states in these captures are synthetic.
+In **Acme Operations**, choose `#announcements` in
+[Events](modules/07-events.md#inspect-an-event-destination). Its webhook
+alias is available there. Try the same channel in
+[Translations & Language Mesh](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination)
+and the alias disappears. Choose `#alerts` to find the translation alias.
+
+You can also [compare welcome and goodbye messages](modules/03-onboarding-welcome-and-goodbye.md#preview-a-welcome-or-goodbye)
+or [try the role hierarchy check](modules/04-moderation-and-auto-mod.md#try-the-ban-check-example).
+Switch to **Creator Hub** to see the catalogue without a setup snapshot.
+Both servers use synthetic data. Nothing is saved or sent to Discord.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/images/modules-mobile.png">
-  <img src="docs/images/modules-desktop.png" width="100%" alt="TJARVIS Module Control Centre in the Acme Operations demo server, with module cards and links to inspect each preview.">
+  <img src="docs/images/modules-desktop.png" width="100%" alt="Acme Operations in the TJARVIS Module Control Centre, with search, status filters and a Translations card marked Attention.">
 </picture>
 
 <p align="center">
@@ -135,7 +143,8 @@ Discord capabilities to carry out the action.
 The [selective access test](apps/bot/tests/selective_dispatch.rs) changes a
 Translations grant in one synthetic server. Utilities keeps receiving events
 in both servers. The test uses supplied grants and mock handlers. It processes
-no payments or real messages.
+no payments or real messages. A standalone wildcard cannot select a server
+in the dashboard client or identify a permission recipient.
 
 ## Run locally
 
@@ -153,6 +162,8 @@ cargo run --locked -p tjarvis-bot
 
 The bot prints a bootstrap summary and exits. The sample READY event
 is ignored. No Discord token, customer account or live database is needed.
+Run these checks before the dashboard suite so its offline API test has
+the Rust dependencies cached.
 
 **Open the dashboard** in a separate shell from the repository root.
 
@@ -161,31 +172,39 @@ cd apps/dashboard
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run typecheck
 pnpm run lint
+pnpm run test
 pnpm run build
 pnpm run start --hostname 127.0.0.1 --port 3000
 ```
 
 Visit [localhost on port 3000](http://127.0.0.1:3000) and select a sample
-server. The available views depend on your checkout. Stop the local
-server with **Ctrl+C**. The initial dependency download needs registry access. With populated caches, use the offline
-flags for Cargo and pnpm install.
+server, then open **Modules**. Try searching for `translations` or
+filtering by **Attention**. Stop the local server with **Ctrl+C**.
+The initial dependency download needs registry access. With populated
+caches, use the offline flags for Cargo and pnpm install. See the
+[workspace guide](implementation/28-codex-workspace-setup.md#reproduce-checks)
+for the separate browser checks.
 
 <details>
 <summary>Which build do the screenshots show?</summary>
 
-Both captures come from the same read-only server-selection review build.
-Its dashboard directory has Git tree `e18dc72a0896600e81b8b3d424730ecd75c01ef9`.
-Compare it with `git rev-parse HEAD:apps/dashboard` in your checkout. Earlier
-revisions can build successfully and still fail when opening Modules.
+Both images show the same local Next.js build at 1440×960 and 390×844.
+The original dashboard tree was `76d7a8828f5d914db116d9030492f9afd3ea27b1`.
+The build of `4d7fa80b5ef69f280949050bff6d43f5c6268585` reproduced both
+PNG files byte for byte. Use `git rev-parse HEAD:apps/dashboard` to
+identify your checkout.
+The [browser tests](apps/dashboard/tests/dashboard-guild-smoke.cjs)
+also exercise a small phone and tablet, keyboard navigation, server
+switching and access to the correct setup details.
 
 </details>
 
 ## Build order lock
 
 The [architecture pack](ARCHITECTURE-PACK.md#build-order-lock) puts shared
-services first. The next module work starts with audit logging, tickets,
-moderation and onboarding, then events, translations, verification and
-auto-response. Each module has its own [specification](modules/), branch,
+services first. The first eight modules have local checks for audit
+logging, tickets, moderation and onboarding, then events, translations,
+verification and auto-response. Each module has its own [specification](modules/), branch,
 review and [acceptance checklist](implementation/15-module-acceptance-checklist.md).
 
 [Architecture](architecture/01-platform-architecture.md) ·

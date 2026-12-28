@@ -1,9 +1,10 @@
 //! The worker supplies routing. Test fixtures independently supply the current
-//! guild settings, member intent and aggregate. No counter or enforcement runs.
+//! guild settings, member intent, clock and aggregate. No counter or enforcement runs.
 use super::{
     dispatch_compiled, frame, json, plan, rows, Capability, Cell, CompiledRuntimeConfig,
     DispatchContext, DispatchResult, Dispatcher, Event,
 };
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tjarvis_modules::verification::{
     check_join_rate, JoinRate, JoinRateBlock, JoinRateConfig, JoinRateSnapshot,
 };
@@ -14,6 +15,7 @@ const SAMPLE: JoinRateSnapshot<'static> = JoinRateSnapshot {
     guild_id: "guild-a",
     join_rate_window_seconds: 60,
     join_count: 11,
+    as_of: UNIX_EPOCH,
     current_and_complete: true,
 };
 type Reading = Result<JoinRate, JoinRateBlock>;
@@ -22,6 +24,7 @@ struct Diagnostic<'a> {
     config: JoinRateConfig<'a>,
     intent: Option<bool>,
     sample: Option<JoinRateSnapshot<'a>>,
+    now: SystemTime,
     calls: Cell<usize>,
     reading: Cell<Option<Reading>>,
 }
@@ -41,7 +44,7 @@ impl Dispatcher for Diagnostic<'_> {
             return DispatchResult::Ignored;
         }
         let guild = context.guild_id.as_deref().expect("scoped join");
-        let result = check_join_rate(guild, self.config, self.intent, self.sample);
+        let result = check_join_rate(guild, self.config, self.intent, self.sample, self.now);
         self.reading.set(Some(result));
         DispatchResult::Dispatched
     }
@@ -52,6 +55,7 @@ fn run(
     wire: &str,
     intent: Option<bool>,
     sample: Option<JoinRateSnapshot<'_>>,
+    now: SystemTime,
 ) -> (DispatchResult, usize, Option<Reading>) {
     // The same synthetic member appears in both guilds. Counts never come
     // from the gateway payload and the callback never records an identity.
@@ -74,6 +78,7 @@ fn run(
         },
         intent,
         sample,
+        now,
         calls: Cell::new(0),
         reading: Cell::new(None),
     };
@@ -86,7 +91,7 @@ fn each_routed_join_needs_its_own_current_guild_window_and_intent() {
     let a = plan(rows("guild-a", 1, "live", &["active"]));
     let b = plan(rows("guild-b", 1, "live", &["active"]));
     let read = |config, intent, sample| {
-        let (result, calls, reading) = run(config, JOIN, intent, sample);
+        let (result, calls, reading) = run(config, JOIN, intent, sample, UNIX_EPOCH);
         assert!(matches!(result, DispatchResult::Dispatched));
         assert_eq!(calls, 1);
         reading.expect("join diagnostic ran")
@@ -131,6 +136,34 @@ fn each_routed_join_needs_its_own_current_guild_window_and_intent() {
 }
 
 #[test]
+fn routed_join_rejects_stale_and_future_counts_until_the_window_is_refreshed() {
+    let active = plan(rows("guild-a", 1, "live", &["active"]));
+    let read = |sample, now| {
+        let (result, calls, reading) = run(&active, JOIN, Some(true), Some(sample), now);
+        assert!(matches!(result, DispatchResult::Dispatched));
+        assert_eq!(calls, 1);
+        reading.expect("join diagnostic ran")
+    };
+    let tick = Duration::from_micros(1);
+    let now = UNIX_EPOCH + tick;
+    let future = JoinRateSnapshot {
+        as_of: now + tick,
+        ..SAMPLE
+    };
+    let refreshed = JoinRateSnapshot {
+        as_of: now,
+        join_count: 10,
+        ..SAMPLE
+    };
+
+    assert_eq!(read(SAMPLE, UNIX_EPOCH), Ok(JoinRate::ThresholdExceeded));
+    for sample in [SAMPLE, future] {
+        assert_eq!(read(sample, now), Err(JoinRateBlock::SnapshotUnavailable));
+    }
+    assert_eq!(read(refreshed, now), Ok(JoinRate::WithinThreshold));
+}
+
+#[test]
 fn disabled_or_locked_verification_and_non_joins_never_report_a_rate() {
     use DispatchResult::Ignored;
 
@@ -151,8 +184,9 @@ fn disabled_or_locked_verification_and_non_joins_never_report_a_rate() {
         .entitlement_locked_modules
         .iter()
         .any(|id| id == MODULE));
-    let send =
-        |config: &CompiledRuntimeConfig, wire: &str| run(config, wire, Some(true), Some(SAMPLE));
+    let send = |config: &CompiledRuntimeConfig, wire: &str| {
+        run(config, wire, Some(true), Some(SAMPLE), UNIX_EPOCH)
+    };
     for config in [&disabled, &locked] {
         assert!(config.event_routes[JOIN]
             .iter()

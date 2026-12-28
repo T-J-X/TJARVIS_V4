@@ -60,6 +60,36 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## Inspect a webhook destination
+
+Open **Translations & Language Mesh** in the synthetic Acme Operations
+dashboard. Under **Routing and targets**, choose a target channel. The
+example checks the module scope, channel scope and exact destination
+before offering an alias. You always choose the alias yourself.
+
+| Target channel | Expected choice |
+| --- | --- |
+| `#alerts` | `translations-forward` |
+| `#general` | `global-fallback` |
+| `#announcements` | None. The Events alias stays out of this list. |
+
+Changing channels clears the alias. **Reset selection** clears both
+choices. Switch to Creator Hub to check that no sample destination
+appears, then return to a fresh selection. Missing or ambiguous server
+data must never expose an unfiltered list.
+
+The example uses only display names from a synthetic setup snapshot.
+It creates no draft, saves no route, grants no access and sends nothing.
+The module stays at **Attention**. Automatic mirroring requires confirmed
+Message Content Intent. Delivery still requires a current entitlement,
+permission checks, the webhook manager and usage limits.
+
+Run `pnpm --dir apps/dashboard run test` for the [resolver checks](../apps/dashboard/tests/translation-destinations.test.cjs).
+Use the [loopback browser checks](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+to exercise the selector and server switch on desktop, tablet and mobile.
+Language selection, the mesh editor and a Discord message preview remain
+separate work.
+
 ## Local acceptance · automatic mesh destinations
 
 The [mesh planner](../crates/modules/src/translations.rs) selects destination
@@ -87,3 +117,96 @@ mapping snapshot and prior copies. Never treat missing mappings as empty.
 still precede real delivery. A mesh-only delivery needs an agreed route ID
 for the retry key. Manual translation, editing, deletion, reactions,
 retention jobs, the visual builder and full module acceptance remain open.
+
+### Single-direction route preview
+
+A server can route one source channel to another in more than one
+language. In the [local preview](../crates/modules/src/translations/single_route.rs),
+Spanish and German routes between the same channels have distinct
+[delivery keys](../implementation/04-rate-limit-idempotency-contract.md#idempotency-key-patterns).
+After the Spanish copy is recorded, only German remains eligible.
+A new message at the destination creates no reverse route.
+
+Supply only current `single` settings and a complete guild snapshot,
+including mesh and other route copies. Route identity stays explicit
+even when channel IDs match. Missing or conflicting mapping identities
+invalidate the snapshot. A recorded copy cannot start another translation.
+Keep the selected route and its retry key private.
+
+For webhook-native display, resolve exactly one current alias and check
+the [manager's delivery scope](../crates/webhooks/src/alias.rs) against
+the guild, alias, module and target channel. An unavailable or denied
+alias excludes that route. It never selects an embedded fallback. The
+embedded preview requires no alias lookup.
+
+For a guild using both modes, keep the route ID on every single-route
+copy. Use the same complete `RouteSnapshot` with `preview_single_routes`
+and `RouteSnapshot::plan_mesh_create`. The [mapping schema](../implementation/flagship-schemas/translations-schema.md#loop-prevention)
+uses the mesh or route ID in the loop key, then enforces uniqueness per
+destination. For the same guild, channel and original message, a recorded
+copy under the same ID and destination blocks a conflicting preview in
+either direction. The whole selection stops before an alias lookup.
+Distinct IDs or destinations remain independent.
+
+The mesh-only projection omits route IDs. It cannot check this overlap.
+Two previews against an empty snapshot cannot detect each other's
+pending selections. A preview never reserves the delivery.
+
+| Check | Command |
+| --- | --- |
+| Route selection, replay, language labels and mesh regressions | `cargo test --locked -p tjarvis-modules --lib translations::` |
+| Exact webhook scope and missing or ambiguous aliases | `cargo test --locked -p tjarvis-modules --test single_route_alias` |
+| Compiled dispatch, confirmed intent, grants and cross-guild isolation | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch single_route_dispatch::` |
+| Active receipt, mixed snapshots and exact overlap in both directions | `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch` |
+
+The caller verifies origin, current route mode, supported languages,
+access and channel capabilities independently. No message body, provider
+or billing data enters this preview. Atomic loop protection, metering,
+retention, throttling, delivery and the route editor remain open.
+
+### Recorded copy selection
+
+For an automatic edit or deletion, select only existing copies of the
+exact original in the chosen guild and mesh. Use the full, current
+[message mappings](../implementation/flagship-schemas/translations-schema.md)
+across all meshes and routes. A copy can never become an original.
+Discard the whole selection if a selected destination also acts as an
+original. A new destination cannot receive a historical edit by default.
+
+| Check | Evidence |
+| --- | --- |
+| Copy addresses | Run `cargo test --locked -p tjarvis-modules --lib translations::mapped_changes::`. Verify exact source and target message IDs, channel bindings, per-mesh selection, intent and conflicting chains. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch copy_selection`. Exercise creation alongside edits and deletions, echoes, missing grants, foreign guilds, removed routes and unrelated events. |
+
+Only an address and change kind are selected. The caller must establish
+origin, current access, retention, node eligibility, webhook ownership and
+snapshot completeness before use. No message body is used, no quota is
+reserved and no copy is created, edited or deleted.
+
+### Find a recorded one-way copy
+
+For an edit or deletion, use the [one-way selector](../crates/modules/src/translations/single_route/changes.rs)
+with a complete, current `RouteSnapshot`. Rebuild the snapshot after
+creating a copy or changing any mapping.
+Confirm the original message and Message Content Intent separately.
+Match the guild, original channel and message, route ID and recorded
+destination. Two languages may share a channel and still have distinct
+copy IDs. A new route has no historical copy to update.
+
+Reject conflicting bindings before looking up aliases. Skip disabled
+or removed routes and mesh copies. A native route needs one exact
+[alias match](../docs/webhook-projection.md) for this guild, alias,
+module and target channel. Missing or ambiguous evidence excludes
+that route without switching its delivery mode.
+
+| Check | Command |
+| --- | --- |
+| Creates, edits, deletions and loop evidence | `cargo test --locked --offline -p tjarvis-modules --lib translations::` |
+| Exact copy and alias scope | `cargo test --locked --offline -p tjarvis-modules --test route_changes --test single_route_alias` |
+| Compiled routing and grant removal | `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch route_change_dispatch::` |
+
+The selector returns private addresses only. The mapping does not
+identify the original sender or webhook. Verify historical ownership,
+the original language and delivery mode, current permissions, retention
+and module eligibility independently.
+No content is read, operation reserved, provider contacted or copy changed.

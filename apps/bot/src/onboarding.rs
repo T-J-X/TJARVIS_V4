@@ -1,7 +1,17 @@
-//! Offline diagnostics for a configured welcome role.
+//! Offline channel diagnostics and welcome role checks for member events.
+
+pub mod join;
+pub mod messages;
+pub mod retry;
 
 use tjarvis_core::is_valid_runtime_guild_id;
 use tjarvis_discord::gateway::{Capability, DispatchContext, ModuleHealthState, SyncState};
+
+fn concrete(id: &str) -> bool {
+    !id.is_empty()
+        && !id.contains(['*', ':', '@', '<', '>', ','])
+        && !id.chars().any(|c| c.is_control() || c.is_whitespace())
+}
 
 /// Current, upstream-verified evidence for one guild. Refresh after role changes.
 /// The caller supplies only candidates eligible for manual assignment, excluding
@@ -29,11 +39,10 @@ pub fn welcome_role_health(
 ) -> ModuleHealthState {
     // The guild's own ID names Discord's default role, never a welcome target.
     if !is_valid_runtime_guild_id(guild_id)
+        || !concrete(guild_id)
         || context.guild_id.as_deref() != Some(guild_id)
         || evidence.guild_id != guild_id
-        || role_id.is_empty()
-        || role_id.trim() != role_id
-        || role_id.chars().any(char::is_control)
+        || !concrete(role_id)
         || role_id == guild_id
     {
         return ModuleHealthState::BrokenReference;
@@ -121,7 +130,22 @@ mod tests {
 
     #[test]
     fn matching_malformed_ids_and_the_default_role_are_still_invalid() {
-        for bad in ["", " padded", "padded ", "x\ny", "x\0y"] {
+        let malformed = [
+            "",
+            " padded",
+            "padded ",
+            "x\ny",
+            "x\0y",
+            "*",
+            "x*y",
+            "x:y",
+            "x y",
+            "x\u{a0}y",
+            "x,y",
+            "@everyone",
+            "<@&123>",
+        ];
+        for bad in malformed {
             let mut ctx = context();
             ctx.guild_id = Some(bad.into());
             let evidence = WelcomeRoleEvidence {
@@ -130,10 +154,11 @@ mod tests {
             };
             assert_eq!(
                 welcome_role_health(bad, ROLE, &ctx, &evidence),
-                ModuleHealthState::BrokenReference
+                ModuleHealthState::BrokenReference,
+                "guild {bad:?}"
             );
         }
-        for bad in ["", " padded", "padded ", "x\ny", "x\0y", GUILD] {
+        for bad in malformed.into_iter().chain([GUILD]) {
             let roles = [(bad, Some(1))];
             let evidence = WelcomeRoleEvidence {
                 roles: &roles,
@@ -141,7 +166,8 @@ mod tests {
             };
             assert_eq!(
                 welcome_role_health(GUILD, bad, &context(), &evidence),
-                ModuleHealthState::BrokenReference
+                ModuleHealthState::BrokenReference,
+                "role {bad:?}"
             );
         }
     }

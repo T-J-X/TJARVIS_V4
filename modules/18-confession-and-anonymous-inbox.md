@@ -59,3 +59,27 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · private report match
+
+The [report check](../crates/modules/src/inbox.rs) confirms a single
+report for an independently authorized reviewer. It compares opaque
+references to the selected guild, submission and report. Neither message
+content nor submitter identity is an input. Keep the match private and
+discard it after this evaluation. It cannot authorize later access.
+
+Pass the trusted evaluation instant to `ReportMatch::matches` along
+with the original target. A different instant fails even when the same
+report still exists. Equal clock readings cannot distinguish attempts.
+Always recheck the reviewer and fetch fresh metadata on retry, in that
+order. A rejected decision makes no private lookup.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Before lookup | Run `cargo test --locked -p tjarvis-modules inbox::`. Check a unique, current decision for the authenticated reviewer and exact report before querying any metadata. |
+| Isolation | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch inbox_review`. Check cross-guild replay, reviewer substitution and zero lookups on denial. Module view and message routing alone grant no review access. |
+| Disclosure | Keep [identity reveal](../architecture/13-security-audit-privacy.md#confession-identity-reveal) unavailable. It requires separate high permission, confirmation and an audit entry. |
+
+The platform must supply authenticated identity, a current module grant,
+trusted evaluation time and complete evidence. Review policy, retention,
+submission storage and dashboard integration remain open.

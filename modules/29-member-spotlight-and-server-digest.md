@@ -59,3 +59,26 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · digest selection
+
+The [selector](../crates/modules/src/spotlight.rs) filters metadata
+before a private preview or retry. Every item needs a single verified
+subject, permission to use its source and permission to show it to
+the selected audience. Each decision must cover the same guild, item,
+purpose and evaluation instant.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Selection | Run `cargo test --locked -p tjarvis-modules spotlight::`. Omit ambiguous items, missing decisions, withdrawn consent and inaccessible sources. |
+| Projection | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch digest_preview`. Verify that only eligible positions reach the synthetic projector. A join supplies no consent. A retry needs fresh checks. |
+| Privacy | Keep positions private to this exact batch. Supply no names, links, mentions or content. Exclude unknown or multiple subjects until policy covers them. |
+
+Give every preview and retry a distinct opaque `Evaluation.attempt_id`,
+even when two attempts share a timestamp. Verify subject consent, source
+visibility and audience visibility again for that attempt. Mixing a single
+decision from another attempt excludes the item. The caller supplies the
+ID and must prevent reuse. The selector keeps no replay history.
+
+Consent scope, retention, summaries, dashboard integration and publication
+remain open.

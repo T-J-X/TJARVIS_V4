@@ -13,7 +13,7 @@ export default function ServerGuildLayout({ children, params }: ServerGuildLayou
   const context = requireGuildContext(params.guild_id);
 
   return (
-    <AppShell guild={context.guild} title={`${context.guild.name} · Dashboard`}>
+    <AppShell guild={context.guild} title={context.guild.name}>
       {children}
     </AppShell>
   );

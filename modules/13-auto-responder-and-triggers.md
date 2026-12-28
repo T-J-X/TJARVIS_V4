@@ -60,6 +60,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## When automatic replies are unavailable
+
+Open `/server/guild-1111/modules/auto-responder-and-triggers` in the
+local dashboard. The disabled example shows how a missing Message
+Content Intent blocks automatic keyword and pattern checks in
+`#general`. Ask the operator to check the intent first. The example
+cannot inspect a server, enable triggers or confirm slash command support.
+
+This [health example](../apps/dashboard/app/lib/responder-example.ts)
+uses a fixed synthetic response and the same response checks as
+`getHealth`. Its timestamp identifies the fixture. It cannot establish
+freshness. A real health entry, ambiguous target, foreign guild or
+conflicting result hides the example. No message text is used.
+
+From `apps/dashboard`, run `node --test tests/responder-example.test.cjs`
+for the mocked client. With Playwright Chromium and a local production
+build running, use `pnpm run test:guild-scope http://127.0.0.1:3000`
+to check the disabled card, server switch, HTML and component stream.
+Live health checks and configuration still require the
+[intent fallback](../implementation/high-risk-schemas/auto-responder-triggers-schema.md#intent-fallback)
+and the [health contract](../implementation/20-module-health-check-contract.md).
+
 ## Local acceptance · grouped literal triggers
 
 The [literal matcher](../crates/modules/src/auto_responder.rs) compares an
@@ -77,9 +99,52 @@ rules. Never substitute a prior body for a partial edit.
 | --- | --- |
 | Matching | Run `cargo test --locked -p tjarvis-modules auto_responder::`. Invalid bindings, empty patterns, regex and unsupported response types must skip the body reader. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch auto_responder`. Check both message events, excluded routes, disabled groups, unknown origin, partial edits and missing intent. |
-| Safety | DM and delete require a positive configured cooldown. All negative durations are rejected. The matcher cannot enforce elapsed cooldowns or authorize responses. |
+| Safety | `match_literal` accepts text, embed, reaction and tag responses with nonnegative durations. It rejects DM and delete rules before reading any content. |
 
 The caller must resolve access, conditions and origin independently. This
 slice excludes ungrouped rules, bot and webhook responses, regex execution,
-slash fallback, storage and delivery. [Timeout protection, cooldowns](../implementation/high-risk-schemas/auto-responder-triggers-schema.md),
+slash fallback, storage and delivery. [Timeout protection and atomic cooldown reservation](../implementation/high-risk-schemas/auto-responder-triggers-schema.md),
 idempotency, the editor and full module acceptance remain open.
+
+### DM and delete cooldowns
+
+For a grouped literal rule that would send a direct message or delete
+a message, use `match_with_cooldown` before reading content. Supply one
+trusted summary of applicable fires at the evaluation instant. An explicit
+absence of prior fires differs from missing evidence. If a prior fire
+exists, the entire positive configured duration must have elapsed.
+
+| Check | Evidence |
+| --- | --- |
+| Cooldown evidence | Run `cargo test --locked -p tjarvis-modules --lib auto_responder::cooldown::`. A conflicting or stale observation, wildcard identity, changed action, future timestamp or unelapsed interval stops before content access. |
+| Public entry points | Run `cargo test --locked --offline -p tjarvis-modules --test responder_paths`. A plain retry cannot read the same edit for a DM or deletion, even after the interval expires. A permitted tag still uses the plain matcher. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch trigger_check`. Check guild and grant isolation, intent, one eligible body read and an incomplete edit. A delete response does not subscribe to message deletions. |
+
+Only `match_with_cooldown` can match a DM or delete rule.
+The caller determines which prior fires apply and must enforce current
+authorization, conditions, atomic cooldown reservation, rate limits and
+deduplication before delivery. Neither check sends or deletes a message.
+
+### Restrict a literal rule to one channel
+
+The [channel matcher](../crates/modules/src/auto_responder/channel.rs)
+checks an explicit channel condition before reading content. Supply
+one independently resolved current scope for this guild, group and
+rule with its complete list of ignored channels. Pass no scope on an
+incomplete read. A missing, foreign, malformed or ambiguous binding
+stops the check. An ignored channel cannot match even when it is
+the configured target.
+
+An eligible create or update still needs confirmed Message Content
+Intent, a supported response and the existing literal checks. This path
+rejects DM and delete rules. Direct calls to the plain and cooldown
+matchers still require independent checks of all channel conditions.
+
+| Check | Command |
+| --- | --- |
+| Exact scope and ignored channels | `cargo test --locked --offline -p tjarvis-modules --lib auto_responder::channel::` |
+| Grant removal, reused IDs and deferred content access | `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch responder_channel::` |
+
+The caller verifies the rule, current channel configuration, member
+conditions and permission to read. No message body is retained and
+no response is sent. The matcher grants no access or cooldown exemption.

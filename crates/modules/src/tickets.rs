@@ -1,4 +1,7 @@
-//! Side-effect-free preflight for opening a ticket from a panel.
+//! Offline ticket checks for panel intake, selected forms and staff claims.
+
+pub mod claim;
+pub mod forms;
 
 use std::fmt;
 
@@ -63,6 +66,7 @@ pub fn preflight_intake(
     panel: TicketPanel<'_>,
     request: TicketInteraction<'_>,
 ) -> Result<IntakeKeys, IntakeError> {
+    validate_binding(trusted_guild_id, panel, request)?;
     let TicketInteraction {
         guild_id,
         panel_id,
@@ -70,14 +74,25 @@ pub fn preflight_intake(
         interaction_id,
     } = request;
 
+    Ok(IntakeKeys {
+        interaction: format!("interaction:{interaction_id}"),
+        creation: format!("ticket:create:{guild_id}:{panel_id}:{opener_user_id}:{interaction_id}"),
+    })
+}
+
+fn validate_binding(
+    trusted_guild_id: &str,
+    panel: TicketPanel<'_>,
+    request: TicketInteraction<'_>,
+) -> Result<(), IntakeError> {
     if ![
         trusted_guild_id,
         panel.guild_id,
         panel.panel_id,
-        guild_id,
-        panel_id,
-        opener_user_id,
-        interaction_id,
+        request.guild_id,
+        request.panel_id,
+        request.opener_user_id,
+        request.interaction_id,
     ]
     .into_iter()
     .all(crate::valid_key_segment)
@@ -85,8 +100,8 @@ pub fn preflight_intake(
         return Err(IntakeError::InvalidIdentifier);
     }
     if panel.guild_id != trusted_guild_id
-        || guild_id != trusted_guild_id
-        || panel.panel_id != panel_id
+        || request.guild_id != trusted_guild_id
+        || panel.panel_id != request.panel_id
     {
         return Err(IntakeError::ScopeMismatch);
     }
@@ -94,10 +109,7 @@ pub fn preflight_intake(
         return Err(IntakeError::PanelDisabled);
     }
 
-    Ok(IntakeKeys {
-        interaction: format!("interaction:{interaction_id}"),
-        creation: format!("ticket:create:{guild_id}:{panel_id}:{opener_user_id}:{interaction_id}"),
-    })
+    Ok(())
 }
 
 #[cfg(test)]

@@ -14,13 +14,38 @@ keys, so escaped spellings count. Even equal values or an initial null fail.
 The duplicate error contains no key or value.
 
 A second null cannot overwrite a voice channel ID. A single null remains
-distinct from an absent field. The only nested field checked for duplicates
-is the archive flag described below.
+distinct from an absent field. Nested checks cover the identity paths and
+thread archive flag described below.
 
 A single resource ID and a single guild ID can coexist. The existing
 [guild checks](gateway-dispatch-scope.md) still enforce agreement for guild
 lifecycle events. A resource ID alone cannot establish guild scope on a
 message. The decoder makes no permission or capability decisions.
+
+## Nested user and author IDs
+
+The same frame must never offer two identities at a path a consumer
+reads. Decode `d.user.id`, `d.author.id` and `d.member.user.id` before
+materializing JSON. A repeated key at any level of one of these paths
+rejects the frame, even for equal values and escaped spellings. The
+check works whether the event name comes before or after the payload.
+
+The three paths remain distinct. A member, author and user can coexist
+in one payload. Unrelated keys and array elements keep their existing
+behavior. Missing or single values pass through unchanged. The consumer
+still checks type, membership, origin and authority independently.
+
+## Message content
+
+Decode the original frame before inspecting `d.content`. A second direct
+`content` key in an object-valued payload fails for every event name.
+This includes escaped spellings, equal values and a null followed by text.
+The error omits the body. A prebuilt JSON value may already have discarded
+the first key.
+
+An absent field, a single null and an empty string remain distinct. Content
+inside nested objects or arrays is outside this check. The consumer still
+needs independent permission and evidence that message content is available.
 
 ## Thread metadata
 
@@ -29,9 +54,10 @@ The decoder also rejects repeated `d.thread_metadata` and repeated
 object or flag from replacing an earlier archive state. The rule applies to
 every event name, including when the payload precedes the name.
 
-Other paths, including deeper nested keys and array elements, retain ordinary
-JSON behavior. A single metadata value passes through unchanged. A consumer
-still needs a Boolean archive flag to classify a thread as live or archived.
+Other fields within thread metadata, including deeper nested keys and
+array elements, retain ordinary JSON behavior. A single metadata value
+passes through unchanged. A consumer still needs a Boolean archive flag
+to classify a thread as live or archived.
 Decoding establishes neither visibility nor event order.
 
 ## Shard metadata
@@ -54,6 +80,9 @@ shard ownership or grant permission. See the
   raw parser and direct Serde deserialization in either field order.
 - [x] An ambiguous frame cannot reach a matching compiled handler. An
   unambiguous synthetic message reaches it exactly once.
+- [x] Member joins, ticket interactions and authored messages with
+  repeated identity paths fail before handler selection. Valid controls
+  reach each matching handler in both envelope orders.
 - [x] READY preserves its payload and always has no single guild, including
   when exactly one guild is listed. Its key remains `READY:noguild:42` for
   sequence 42. Control frames retain scalar, array and null payloads.
@@ -70,6 +99,7 @@ The tests need no Discord connection, gateway session or persistence.
 ```sh
 cargo test --locked --offline -p tjarvis-discord
 cargo test --locked --offline -p tjarvis-discord --test gateway_duplicate_scope
+cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch ambiguous_nested_identities
 cargo test --locked --offline -p tjarvis-bot --test gateway_event_fixtures --test compiled_scope
 cargo clippy --locked --offline -p tjarvis-discord --all-targets --no-deps -- -D warnings
 ```

@@ -10,7 +10,7 @@ fn valid_key(key: &str) -> bool {
 /// Check opaque guild keys before storage lookup and again on direct compilation.
 /// Do not trim a malformed identifier into a different tenant's key.
 pub fn is_valid_runtime_guild_id(guild_id: &str) -> bool {
-    valid_key(guild_id)
+    guild_id != "*" && valid_key(guild_id)
 }
 
 #[derive(Default)]
@@ -143,11 +143,47 @@ pub struct RawCompilerInput {
     pub entitlements: Vec<EntitlementInput>,
 }
 
+// Decode the original map entries before a repeated name can overwrite
+// an earlier subscription or flag. Each map has its own namespace.
+fn unique_compiled_map<'de, D, V>(input: D) -> Result<BTreeMap<String, V>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    V: Deserialize<'de>,
+{
+    use serde::de::{Error, MapAccess, Visitor};
+    use std::collections::btree_map::Entry;
+    use std::marker::PhantomData;
+
+    struct Unique<V>(PhantomData<V>);
+
+    impl<'de, V: Deserialize<'de>> Visitor<'de> for Unique<V> {
+        type Value = BTreeMap<String, V>;
+
+        fn expecting(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            out.write_str("a compiled configuration map with unique keys")
+        }
+
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+            let mut values = BTreeMap::new();
+            while let Some(key) = map.next_key::<String>()? {
+                let Entry::Vacant(slot) = values.entry(key) else {
+                    return Err(M::Error::custom("duplicate compiled configuration key"));
+                };
+                slot.insert(map.next_value()?);
+            }
+            Ok(values)
+        }
+    }
+
+    input.deserialize_map(Unique(PhantomData))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledModuleEntry {
     pub module_id: String,
     pub enabled: bool,
     pub locked_by_entitlement: bool,
+    #[serde(deserialize_with = "unique_compiled_map")]
     pub feature_flags: BTreeMap<String, bool>,
     pub event_routes: Vec<String>,
 }
@@ -160,7 +196,9 @@ pub struct CompiledRuntimeConfig {
     pub enabled_modules: Vec<String>,
     pub disabled_modules: Vec<String>,
     pub entitlement_locked_modules: Vec<String>,
+    #[serde(deserialize_with = "unique_compiled_map")]
     pub event_routes: BTreeMap<String, Vec<String>>,
+    #[serde(deserialize_with = "unique_compiled_map")]
     pub feature_flags: BTreeMap<String, bool>,
 }
 

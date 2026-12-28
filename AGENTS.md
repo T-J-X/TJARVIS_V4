@@ -2,7 +2,9 @@
 
 ## Project identity
 
-TJARVIS is a premium modular Discord control plane built with:
+TJARVIS V4 is an independent modular Discord bot and dashboard. Keep V3
+source, accounts and data separate. The [README](README.md#development-status)
+describes current behavior. The target stack includes
 
 - Rust + Twilight bot
 - Rust + Axum API
@@ -16,11 +18,14 @@ TJARVIS is a premium modular Discord control plane built with:
 
 Do not build multiple modules in one task.
 
-Use one bounded prompt from `codex-prompts/` and one branch per module/platform slice.
+Use one bounded prompt from `codex-prompts/`, one branch, one PR and one
+acceptance checklist for a module or platform slice.
 
 Start with [the V4 task board](TASKS.md) and the existing
-[project skill index](skills/README.md). Coordinate shared contracts
-before assigning disjoint module work.
+[project skill index](skills/README.md). Verify the signed parent, current
+branches and open reviews before editing. The coordinator owns shared
+access, billing, routing and persistence contracts. Assign module owners
+disjoint work and rotate independent review and QA within available slots.
 
 ## Must read
 
@@ -28,10 +33,17 @@ before assigning disjoint module work.
 - `implementation/15-module-acceptance-checklist.md`
 - `implementation/16-codex-agent-operating-model.md`
 - `implementation/17-mcp-tool-access-policy.md`
+- [Schema index](implementation/26-high-risk-module-schema-index.md) and the matching flagship or high-risk schema
+- [Workspace checks and owner signing](implementation/28-codex-workspace-setup.md)
 - relevant module spec
+- matching [contractor brief](contractor-prompts/00-how-to-use-these-prompts.md) and [bounded module prompt](codex-prompts/INDEX.md#modules)
 - relevant implementation contracts
 
 ## Forbidden
+
+For cloud review, use synthetic guilds and users, mocked Discord APIs and
+isolated fixtures. Keep production, account sign-in, live billing, private
+messages and host provisioning outside these checks.
 
 - committing secrets
 - touching production credentials
@@ -49,6 +61,7 @@ before assigning disjoint module work.
 - acceptance checklist satisfied
 - security review complete
 - architecture compliance review complete
+- independent QA and domain review recorded, including UX review for flagship interfaces
 
 ## v0.4 Hard Guardrails — Do Not Invent Architecture
 

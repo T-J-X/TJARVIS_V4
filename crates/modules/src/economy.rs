@@ -92,7 +92,8 @@ pub fn validate_transaction(
     }
 
     let key = transaction.idempotency_key;
-    if key.is_empty() || key.trim() != key || key.chars().any(char::is_control) {
+    // The entire opaque key must identify one operation. Do not parse its contents.
+    if key.is_empty() || key == "*" || key.trim() != key || key.chars().any(char::is_control) {
         return Err(InvalidKey);
     }
     let check = key_check.ok_or(KeyUnknown)?;
@@ -230,7 +231,7 @@ mod tests {
             ..CHECK
         };
         assert_eq!(check(WALLET, TX, Some(unknown)), Err(KeyUnknown));
-        for idempotency_key in ["", " ", " abc", "abc ", "a\0b", "a\nb"] {
+        for idempotency_key in ["", "*", " ", " abc", "abc ", "a\0b", "a\nb"] {
             let transaction = ProposedTransaction {
                 idempotency_key,
                 ..TX
@@ -241,6 +242,16 @@ mod tests {
             };
             assert_eq!(check(WALLET, transaction, Some(key)), Err(InvalidKey));
         }
+        let idempotency_key = "Opaque:sample *007";
+        let transaction = ProposedTransaction {
+            idempotency_key,
+            ..TX
+        };
+        let key = KeyCheck {
+            idempotency_key,
+            ..CHECK
+        };
+        assert_eq!(check(WALLET, transaction, Some(key)), Ok(()));
         for idempotency_key in ["opaque:sample 007", "Opaque:sample 7"] {
             let key = KeyCheck {
                 idempotency_key,

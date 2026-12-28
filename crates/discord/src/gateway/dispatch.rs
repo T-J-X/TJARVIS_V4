@@ -56,15 +56,16 @@ pub fn dispatch_with_noop(
     dispatch_if_subscribed(dispatcher, event, context, |_| true)
 }
 
-/// Evaluate the caller's subscription check only after validating the frame's
-/// tenant. A rejected subscription must not invoke module capability checks.
+/// Evaluate the caller's subscription only for a dispatch frame with a
+/// consistent tenant and no conflicting shard or sequence observations.
+/// A rejected subscription must not invoke module capability checks.
 pub fn dispatch_if_subscribed(
     dispatcher: &dyn Dispatcher,
     event: &NormalizedGatewayEvent,
     context: &DispatchContext,
     subscribed: impl FnOnce(&dyn Dispatcher) -> bool,
 ) -> DispatchResult {
-    if event.event_type == Kind::Ready {
+    if event.source_op != 0 || event.event_type == Kind::Ready {
         return DispatchResult::Ignored;
     }
     if !context
@@ -73,6 +74,20 @@ pub fn dispatch_if_subscribed(
         .is_some_and(|guild| event.matches_guild(guild))
     {
         return DispatchResult::Error("invalid guild event scope".into());
+    }
+
+    // An omitted observation doesn't establish a source. Compare only the
+    // values reported by both sides, without defaulting absence to zero.
+    if event
+        .source_shard
+        .zip(context.shard_id)
+        .is_some_and(|(source, supplied)| source != supplied)
+        || event
+            .sequence
+            .zip(context.event_sequence)
+            .is_some_and(|(source, supplied)| source != supplied)
+    {
+        return DispatchResult::Error("conflicting gateway metadata".into());
     }
 
     if !subscribed(dispatcher) {

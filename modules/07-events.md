@@ -82,3 +82,120 @@ new due time and prior delivery before retrying. A sync refresh for a
 deleted Discord event does not establish cancellation on its own.
 The scheduler, late-delivery policy, recurrence, editor, calendar sync and
 actual sends remain outside this review.
+
+### Inspect an event destination
+
+Open **Acme Operations** in the [local dashboard](../README.md#run-locally)
+and inspect **Events**. Choose a target channel before selecting a webhook
+alias. The example uses only synthetic display names.
+
+| Target | Available alias |
+| --- | --- |
+| `#announcements` | `primary-events` |
+| `#general` | `global-fallback` |
+| `#alerts` | None. The translation alias belongs to another module. |
+
+A global alias still points to one channel. Changing channels clears the
+chosen alias. **Reset selection** clears both fields. Switching to
+**Creator Hub** removes the example. If a fixture is incomplete or
+ambiguous, the selector withholds its choices.
+
+Run `pnpm --dir apps/dashboard run test` to compare the
+[Events cases](../apps/dashboard/tests/events-example.test.cjs)
+with the Translations cases. The [browser suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+checks initial pages, server responses, keyboard and touch controls,
+long labels and server changes.
+
+The **Active** badge is a sample status. This exercise cannot establish
+access, verify permissions, save a destination or send an announcement.
+Real delivery needs the [alias manager](../docs/webhook-projection.md#checking-a-selected-destination),
+safe mentions and an independent check of the
+[required capabilities](../implementation/flagship-schemas/events-schema.md#permissioncapability-requirements).
+
+### Scheduled event links after sync
+
+An occurrence can exist without a Discord scheduled event. For a linked
+occurrence, a deletion signal requests a [refresh](../docs/gateway-dispatch-scope.md).
+It does not cancel the occurrence or dispatch a new Events action.
+
+After an authorized, complete read, compare the selected guild's
+[occurrence links](../implementation/flagship-schemas/events-schema.md)
+with its [synced inventory](../crates/modules/src/events/references.rs).
+Only positions with a missing Discord reference are returned. Discard
+the result when the occurrence list changes. Missing, stale, partial,
+ambiguous or cross-guild evidence withholds the entire report.
+
+| Local check | Command |
+| --- | --- |
+| Optional links, exact identity, duplicates and freshness | `cargo test --locked -p tjarvis-modules --lib events::references::` |
+| Compiled update and deletion routes, refresh plan and restored link | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch event_reference_sync::` |
+
+The caller supplies fresh configuration and sync evidence separately.
+Live sync, status changes, persistence and customer-facing diagnostics
+remain outside this check. Reminder delivery still needs its own checks.
+
+### Channels for scheduled occurrences
+
+After a scheduled event is created or updated, the
+[channel check](../apps/bot/src/events.rs) looks up the changed event
+in the current occurrence list. Each occurrence keeps its configured
+channel. The gateway payload cannot redirect the check. An occurrence
+without a configured channel is skipped.
+
+- A complete, current inventory can distinguish a missing channel
+  from a channel the bot cannot see.
+- A partial or stale channel inventory requires a refresh. Unknown
+  visibility requires a refresh for the affected channel.
+- Stale occurrence configuration or a foreign or ambiguous binding
+  withholds the whole result.
+- The report uses positions in the original occurrence list. Discard it
+  when the list changes. A visible channel grants no posting authority.
+
+Run `cargo test --locked --offline -p tjarvis-bot --lib events::` and
+`cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_channel_dispatch`.
+The worker and gateway fixtures cover both supported events, permissions,
+reused IDs in two guilds and missing grants. Deletion still requests sync
+only. No occurrence is modified or message sent.
+
+### Private signup counts
+
+Preview the current going, maybe, declined and waitlisted totals for
+one event occurrence. Follow the [RSVP schema](../implementation/flagship-schemas/events-schema.md)
+and join each response to its own instance to establish the guild.
+The caller must verify private access first, then supply a bounded,
+complete read at one trusted instant. Only a confirmed empty read for
+this occurrence produces zeroes. Withhold a missing or partial read.
+
+| Check | Evidence |
+| --- | --- |
+| Current responses | Run `cargo test --locked -p tjarvis-modules --lib events::rsvps::`. Duplicate users, mixed occurrences or read times, unknown statuses and unsupported sources invalidate the entire result. |
+| Private lookup | Run `cargo test --locked -p tjarvis-modules --test rsvp_check`. A due reminder grants no review access. A cancelled occurrence can retain responses without authorizing a reminder. Debug output hides totals. |
+
+These counts cannot establish attendance, open seats or waitlist order.
+No response is written, no member is promoted and no notification is sent.
+
+### Compare waitlist records
+
+The [private waitlist comparison](../crates/modules/src/events/waitlist.rs)
+checks the two [signup records](../implementation/flagship-schemas/events-schema.md)
+for one occurrence. Before reading either set, verify access to both.
+Supply complete, bounded responses and waitlist entries for the same
+guild, occurrence and read instant. Confirm that an empty set really
+belongs to this read. Withhold an incomplete set. A promotion recorded
+after the read instant invalidates the entire comparison, even for an
+entry with no matching response.
+
+Each person with a waitlisted response or a recorded entry counts once.
+The result distinguishes matches with and without a recorded promotion,
+waitlisted responses with no entry and entries with no waitlisted
+response. A change to another response can leave a historical entry.
+These totals cannot establish priority, current membership in the queue,
+open seats or eligibility for promotion.
+
+| Check | Command |
+| --- | --- |
+| Paired records and invalid input | `cargo test --locked --offline -p tjarvis-modules --lib events::waitlist::` |
+| Tenant isolation, refresh and historical promotions | `cargo test --locked --offline -p tjarvis-modules --test event_waitlist` |
+
+Keep the counts private. The comparison never repairs records, sends
+messages or changes a signup. Refresh both sets together on a retry.

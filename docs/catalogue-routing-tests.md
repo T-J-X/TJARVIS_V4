@@ -55,6 +55,26 @@ and do not resolve differences between module briefs and dashboard fixtures.
 The endpoint does not read guild repositories. Guild module state, customer
 linkage and access decisions remain separate.
 
+## When the bot’s highest role changes
+
+The [shared role test](../apps/bot/tests/fixtures/permission_drift.rs)
+uses two guilds with the same role and channel IDs. The bot’s highest role
+moves in just one guild. The configured role stays where it was. Run
+`cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch permission_drift`.
+
+| Independently refreshed evidence | Welcome role | Reaction role |
+| --- | --- | --- |
+| Role refresh pending | Sync required | Unverified |
+| Target now level with the bot | Hierarchy failed | Hierarchy failed |
+| Hierarchy restored, channel hidden | Role check passes | Channel access missing |
+| Full recovery or unaffected guild | Role check passes | References clear |
+
+The worker requests both update types. Each frame can request a refresh
+of the affected resource in the matching guild. Neither frame invokes
+a module callback. The fixture supplies the resulting observations
+separately. It does not run a refresh, calculate effective Discord
+permissions, persist a health state or grant a role.
+
 ## What remains unverified
 
 The catalogue API mirrors registry metadata. Access summaries include sample

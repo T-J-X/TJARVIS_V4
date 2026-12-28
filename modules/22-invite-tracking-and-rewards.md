@@ -65,12 +65,19 @@ This module must satisfy the global product bar: no ID-pasting, clean setup, mob
 The [snapshot comparison](../crates/modules/src/invites.rs) identifies
 one code whose usage increased by one while all other counts held steady.
 The caller must confirm one join between complete reads in the same guild.
+Supply the trusted `MemberJoin.joined_at` separately from each
+`InviteSnapshot.as_of`. Use when the snapshot was observed, even when
+reading from a cache. The first observation must precede the join and
+the second must follow it. Ties, reversed observations and a join outside
+the interval yield no candidate. Withhold evidence if the clocks cannot
+be compared or another join could have occurred.
 Both reads must contain the same unique codes with unchanged, known inviters.
 A missing or contradictory row leaves the join unmatched.
 
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Comparison | Run `cargo test --locked -p tjarvis-modules invites::`. Check row order, simultaneous changes, duplicate codes, invalid counts and foreign guilds. |
+| Adjacent intervals | Run `cargo test --locked --offline -p tjarvis-modules --test invite_windows`. Two intervals share one observation. A join exactly at that observation cannot select either invite. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch invite_delta`. The test callback requires confirmed member intent and skips removals. Replaying a join must yield the same evidence. |
 | Privacy | No joining member ID is needed. Keep the candidate, including code and inviter, out of logs and public responses. The comparison stores nothing. |
 
