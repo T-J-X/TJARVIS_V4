@@ -16,6 +16,10 @@ pub enum Purpose {
 pub struct Evaluation<'a> {
     pub guild_id: &'a str,
     pub audience_id: &'a str,
+    /// Supply a distinct opaque ID for each local evaluation, even for two
+    /// retries at the same instant. This only associates checks with an
+    /// attempt. It provides no consent, authorization or replay protection.
+    pub attempt_id: &'a str,
     pub purpose: Purpose,
     pub as_of: SystemTime,
 }
@@ -102,7 +106,7 @@ impl Candidate<'_> {
 /// private use with this exact batch. Never persist, log or reuse a selection.
 /// It confers no authority to publish or deliver.
 pub fn eligible_indices(at: Evaluation<'_>, candidates: &[Candidate<'_>]) -> Vec<usize> {
-    if !concrete(at.guild_id) || !concrete(at.audience_id) {
+    if !concrete(at.guild_id) || !concrete(at.audience_id) || !concrete(at.attempt_id) {
         return Vec::new();
     }
 
@@ -135,6 +139,7 @@ mod tests {
     const PREVIEW: Evaluation<'static> = Evaluation {
         guild_id: "guild-A",
         audience_id: "audience-1",
+        attempt_id: "preview-1",
         purpose: Purpose::Preview,
         as_of: UNIX_EPOCH,
     };
@@ -218,6 +223,7 @@ mod tests {
         let item = highlight("one");
         let preview = checks(item, PREVIEW);
         let retry = Evaluation {
+            attempt_id: "retry-1",
             purpose: Purpose::Retry,
             ..PREVIEW
         };
@@ -225,6 +231,7 @@ mod tests {
         let valid = checks(item, retry);
         assert_eq!(eligible_indices(retry, &[candidate(item, &valid)]), [0]);
         let later = Evaluation {
+            attempt_id: "retry-2",
             as_of: UNIX_EPOCH + Duration::from_secs(1),
             ..retry
         };
@@ -235,6 +242,31 @@ mod tests {
             let mut revoked = checks(item, later);
             revoked[i].allowed = false;
             assert!(eligible_indices(later, &[candidate(item, &revoked)]).is_empty());
+        }
+    }
+
+    #[test]
+    fn simultaneous_attempts_cannot_share_even_one_decision() {
+        let item = highlight("one");
+        for purpose in [Purpose::Preview, Purpose::Retry] {
+            let first = Evaluation {
+                purpose,
+                attempt_id: "attempt-A",
+                ..PREVIEW
+            };
+            let second = Evaluation {
+                attempt_id: "attempt-a",
+                ..first
+            };
+            let old = checks(item, first);
+            let current = checks(item, second);
+            assert_eq!(eligible_indices(second, &[candidate(item, &current)]), [0]);
+            assert!(eligible_indices(second, &[candidate(item, &old)]).is_empty());
+            for (index, prior) in old.into_iter().enumerate() {
+                let mut mixed = current;
+                mixed[index] = prior;
+                assert!(eligible_indices(second, &[candidate(item, &mixed)]).is_empty());
+            }
         }
     }
 
@@ -356,6 +388,13 @@ mod tests {
                     item,
                     Evaluation {
                         audience_id: bad,
+                        ..PREVIEW
+                    },
+                ),
+                (
+                    item,
+                    Evaluation {
+                        attempt_id: bad,
                         ..PREVIEW
                     },
                 ),

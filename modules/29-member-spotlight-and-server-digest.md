@@ -74,7 +74,11 @@ purpose and evaluation instant.
 | Projection | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch digest_preview`. Verify that only eligible positions reach the synthetic projector. A join supplies no consent. A retry needs fresh checks. |
 | Privacy | Keep positions private to this exact batch. Supply no names, links, mentions or content. Exclude unknown or multiple subjects until policy covers them. |
 
-The caller must verify each source and subject afresh on every attempt.
-Equal timestamps cannot distinguish retries. Authorize the exact audience
-each time. Consent scope, retention, summaries, dashboard integration and
-publication remain open.
+Give every preview and retry a distinct opaque `Evaluation.attempt_id`,
+even when two attempts share a timestamp. Verify subject consent, source
+visibility and audience visibility again for that attempt. Mixing a single
+decision from another attempt excludes the item. The caller supplies the
+ID and must prevent reuse. The selector keeps no replay history.
+
+Consent scope, retention, summaries, dashboard integration and publication
+remain open.

@@ -13,6 +13,7 @@ const MODULE: &str = "member-spotlight-and-server-digest";
 const PREVIEW: Evaluation<'static> = Evaluation {
     guild_id: "a",
     audience_id: "audience",
+    attempt_id: "preview-a",
     purpose: Purpose::Preview,
     as_of: UNIX_EPOCH,
 };
@@ -113,6 +114,7 @@ fn membership_routes_supply_no_consent_and_scheduled_events_do_not_trigger_a_dig
 #[test]
 fn retry_rechecks_subject_source_and_audience_before_projection() {
     let retry = Evaluation {
+        attempt_id: "retry-a",
         purpose: Purpose::Retry,
         as_of: UNIX_EPOCH + Duration::from_secs(1),
         ..PREVIEW
@@ -136,6 +138,10 @@ fn retry_rechecks_subject_source_and_audience_before_projection() {
     for (at, still_allowed) in [(PREVIEW, true), (retry, false)] {
         let other = Evaluation {
             guild_id: "b",
+            attempt_id: match at.purpose {
+                Purpose::Preview => "preview-b",
+                Purpose::Retry => "retry-b",
+            },
             ..at
         };
         let current = checks(retained, at);
@@ -172,4 +178,80 @@ fn retry_rechecks_subject_source_and_audience_before_projection() {
         }
         project(other, &batch, &[foreign]);
     }
+}
+
+#[test]
+fn replaying_membership_cannot_carry_consent_between_retries_at_the_same_instant() {
+    let config = plan(rows("a", 1, "live", &["active"]));
+    let join = frame(
+        "GUILD_MEMBER_ADD",
+        json!({"guild_id":"a","user":{"id":"s-1"}}),
+    );
+    let first = Evaluation {
+        attempt_id: "retry-1",
+        purpose: Purpose::Retry,
+        as_of: UNIX_EPOCH + Duration::from_secs(1),
+        ..PREVIEW
+    };
+    let next = Evaluation {
+        attempt_id: "retry-2",
+        ..first
+    };
+    let one = item("a", "i-1", "c-1", "s-1");
+    let two = item("a", "i-2", "c-2", "s-2");
+    let old = checks(one, first);
+    exercise(&config, MODULE, &join, "a", Subscribed);
+    project(first, &[candidate(one, &old), candidate(two, &[])], &[one]);
+
+    // The same routed frame supplies neither an attempt ID nor permission to project.
+    exercise(&config, MODULE, &join, "a", Subscribed);
+    let current = checks(one, next);
+    let independent = checks(two, next);
+    let only_second = |rows: &[Evidence<'_>]| {
+        project(
+            next,
+            &[candidate(one, rows), candidate(two, &independent)],
+            &[two],
+        );
+    };
+    only_second(&old);
+    for (index, prior) in old.into_iter().enumerate() {
+        let mut mixed = current;
+        mixed[index] = prior;
+        only_second(&mixed);
+        let mut denied = current;
+        denied[index].allowed = false;
+        only_second(&denied);
+    }
+
+    let mut stale = current;
+    stale[0].evaluation.as_of = UNIX_EPOCH;
+    only_second(&stale);
+    let mut wrong_subject = current;
+    wrong_subject[0].highlight.subject = two.subject;
+    only_second(&wrong_subject);
+    let mut wrong_item = current;
+    wrong_item[1].highlight.item = two.item;
+    only_second(&wrong_item);
+    let mut wrong_source = current;
+    wrong_source[1].highlight.source = two.source;
+    only_second(&wrong_source);
+    let mut wrong_audience = current;
+    wrong_audience[2].evaluation.audience_id = "other-audience";
+    only_second(&wrong_audience);
+    // Mixing stale and current copies of one item leaves that item ambiguous.
+    project(
+        next,
+        &[
+            candidate(one, &old),
+            candidate(one, &current),
+            candidate(two, &independent),
+        ],
+        &[two],
+    );
+    project(
+        next,
+        &[candidate(one, &current), candidate(two, &independent)],
+        &[one, two],
+    );
 }
