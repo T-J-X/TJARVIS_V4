@@ -92,6 +92,27 @@ cargo test --locked --offline -p tjarvis-bot --test selective_dispatch
 cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch mapped_grants
 ```
 
+### Subscription, mesh and viewer checks
+
+The [synthetic mesh exercise](../apps/bot/tests/fixtures/sku_mesh.rs)
+rebuilds a plan for each receipt snapshot. With an active receipt the
+real mesh planner selects only the remaining unmapped destination. After
+early deletion or at expiry the dispatcher skips the Translations
+callback. Utilities keeps its own explicit grant. The same guild-local
+message IDs in a second guild cannot reuse the first receipt.
+
+The exercise separately passes either no grants or a manual View grant
+to the permission evaluator. Only the selected viewer gets a positive
+View decision. Neither case supplies Publish authority. These inputs
+do not authenticate an actor, prove customer ownership or decide whether
+a real dashboard may display a record.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch sku_mesh`.
+Both tests must run. The fixture supplies origin and intent separately,
+uses no message bodies and performs no webhook, provider or billing call.
+It exercises fresh evaluations only. An old plan is still stale until
+the platform replaces or invalidates it.
+
 ## Remaining decisions
 
 Under [implementation 18](../implementation/18-architecture-decision-records.md),

@@ -13,6 +13,9 @@ use tjarvis_billing::guild_receipts::{
 };
 use tjarvis_worker::runtime_config_compiler::RuntimeConfigWorkerError;
 
+#[path = "sku_mesh.rs"]
+mod sku_mesh;
+
 const SKU: TranslationSku<'static> = TranslationSku {
     application_id: "synthetic-application",
     sku_id: "synthetic-sku",
