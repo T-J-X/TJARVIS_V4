@@ -6,6 +6,24 @@ The dashboard is a product moat. Contractors must not produce inconsistent forms
 
 ## Required Patterns
 
+### Read-only module catalogue
+
+Render cards on the server from the selected guild's listing. Pass the
+client only those cards, their public search fields, IDs and display
+states. Keep access decisions, the fixture store and full health records
+out of the search component.
+
+- Put Attention and Active first. Keep roadmap entries out of setup links.
+  Show No status where a server has no snapshot.
+- Use the same display state for badge, filter count and ordering. These
+  labels confer no access. Show the global access chip once in the header.
+- Search names, summaries and categories locally. Combine a literal
+  search with one pressed status filter. Keep the filters scoped to the
+  current server and announce result counts, including zero results.
+- Keep every option visible without horizontal scrolling. Provide a
+  keyboard-accessible reset and preserve space for the mobile navigation.
+  Expanded checks expose only the selected module's own health details.
+
 ### Module Card
 
 Collapsed state shows:

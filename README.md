@@ -33,16 +33,18 @@ you can test today and the [build order](#build-order-lock) for the planned roll
 | [Bot](apps/bot) | A disconnected bootstrap and [routing tests](docs/compiled-gateway.md) use synthetic Discord events. The live gateway loop is pending. |
 | [Worker](apps/worker) | A [configuration compiler](apps/worker/src/runtime_config_compiler.rs) builds per-server plans. The CLI does not start a publisher. |
 | [API](apps/api) | The [OpenAPI contract](apps/api/openapi/openapi.yaml) describes the scaffold. Anonymous setup stays blocked. The seven action routes return HTTP 501. |
-| [Dashboard](apps/dashboard) | A read-only Next.js preview. The screenshots show the server-selection review build. Real sign-in, settings changes and publishing are pending. |
+| [Dashboard](apps/dashboard) | Search the read-only catalogue, filter by setup status and inspect a module. Sign-in, settings changes and publishing are pending. |
 
 ## Dashboard preview
 
-The Module Control Centre shows a read-only demo server. All names,
-access labels and module states in these captures are synthetic.
+**Acme Operations** shows Translations waiting for setup and Events
+ready to inspect. **Creator Hub** has no module status snapshot. Switch
+between the two to see how the catalogue changes. All names, access
+labels and health checks in these captures are synthetic.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/images/modules-mobile.png">
-  <img src="docs/images/modules-desktop.png" width="100%" alt="TJARVIS Module Control Centre in the Acme Operations demo server, with module cards and links to inspect each preview.">
+  <img src="docs/images/modules-desktop.png" width="100%" alt="Acme Operations in the TJARVIS Module Control Centre, with search, status filters and a Translations card marked Attention.">
 </picture>
 
 <p align="center">
@@ -166,17 +168,20 @@ pnpm run start --hostname 127.0.0.1 --port 3000
 ```
 
 Visit [localhost on port 3000](http://127.0.0.1:3000) and select a sample
-server. The available views depend on your checkout. Stop the local
-server with **Ctrl+C**. The initial dependency download needs registry access. With populated caches, use the offline
-flags for Cargo and pnpm install.
+server, then open **Modules**. Try searching for `translations` or
+filtering by **Attention**. Stop the local server with **Ctrl+C**.
+The initial dependency download needs registry access. With populated
+caches, use the offline flags for Cargo and pnpm install.
 
 <details>
 <summary>Which build do the screenshots show?</summary>
 
-Both captures come from the same read-only server-selection review build.
-Its dashboard directory has Git tree `e18dc72a0896600e81b8b3d424730ecd75c01ef9`.
-Compare it with `git rev-parse HEAD:apps/dashboard` in your checkout. Earlier
-revisions can build successfully and still fail when opening Modules.
+Both images show the same local Next.js build at 1440×960 and 390×844.
+Its dashboard directory has Git tree `76d7a8828f5d914db116d9030492f9afd3ea27b1`.
+Compare it with `git rev-parse HEAD:apps/dashboard` in your checkout.
+The [browser tests](apps/dashboard/tests/dashboard-guild-smoke.cjs)
+also exercise a small phone and tablet, keyboard navigation, server
+switching and access to the correct setup details.
 
 </details>
 

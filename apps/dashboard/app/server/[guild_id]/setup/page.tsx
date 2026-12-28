@@ -59,6 +59,7 @@ export default function GuildSetupPage({ params }: { params: { guild_id: string 
   if (!setupState) {
     return (
       <div className="space-y-4">
+        <h1 className="section-title">Server setup</h1>
         <EmptyState
           title="Setup unavailable"
           detail="No setup data is available for this server. Publishing and testing are blocked."
@@ -72,6 +73,7 @@ export default function GuildSetupPage({ params }: { params: { guild_id: string 
 
   return (
     <div className="space-y-4">
+      <h1 className="section-title">Server setup</h1>
       <PublishBar message={setupState.publishReadiness.message} />
       <AccessStatusBar
         tier={context.guild.accessTier}

@@ -5,10 +5,15 @@ export default function ModulesPage({ params }: { params: { guild_id: string } }
   const context = requireGuildContext(params.guild_id);
 
   return (
-    <div className="space-y-4">
-      <h1 className="section-title">Modules</h1>
-      <p className="section-subtitle">Review available modules for {context.guild.name}.</p>
-      <ModuleControlCentre guildId={context.guild.id} modules={context.modules} moduleHealth={context.moduleHealth} expandedModuleId="events" />
+    <div className="catalogue">
+      <header className="catalogue-hero">
+        <p>Server modules</p>
+        <h1>Module Control Centre</h1>
+        <span>{context.modules.some((module) => module.status)
+          ? "See what’s active and what needs setup."
+          : "Setup details are unavailable for this server."}</span>
+      </header>
+      <ModuleControlCentre guildId={context.guild.id} modules={context.modules} moduleHealth={context.moduleHealth} />
     </div>
   );
 }

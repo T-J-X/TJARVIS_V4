@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { checkAuditPreview } = require("./audit-preview.cjs");
+const { checkCatalogue } = require("./catalogue-smoke.cjs");
 
 const target = new URL(process.argv[2] || process.env.DASHBOARD_URL || "http://127.0.0.1:3000");
 assert.equal(target.protocol, "http:");
@@ -121,6 +122,9 @@ async function checkViewport(browser, width, height) {
           await flight(path, false, primaryData);
         }
         await page.getByRole("heading", { name: heading }).first().waitFor();
+        assert.equal(await page.getByRole("main").count(), 1, path);
+        assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1, path);
+        assert.equal(await page.getByRole("main").locator("h1").count(), 1, path);
         assert.ok((await page.locator(".app-topbar").innerText()).includes(name), path);
         assert.equal(await page.locator(".founder-chip").count(), founder, path);
         assert.equal(await page.locator("#server-selector").inputValue(), base.split("/")[2], path);
@@ -153,6 +157,7 @@ async function checkViewport(browser, width, height) {
           } else {
             assert.ok(badges.includes("Disabled") && badges.includes("Active"), path);
           }
+          await checkCatalogue({ page, base, primary: base === first, width, fits });
         }
         if (suffix === "/modules/events" && base === second) {
           assert.match(await content.innerText(), /Configuration unavailable/, path);
@@ -216,6 +221,13 @@ async function checkViewport(browser, width, height) {
       if (base === second) assert.doesNotMatch(text, primaryData);
       else assert.match(text, /First-run onboarding/);
     }
+    // Switch with a local query and a status selected. Neither state belongs
+    // to the next server or to a persistent URL.
+    const search = page.getByRole("searchbox", { name: "Search modules" });
+    await search.fill("translations");
+    await page.getByRole("button", { name: "Attention", exact: true }).click();
+    assert.equal(await page.locator(".module-card").count(), 1);
+    assert.equal(new URL(page.url()).search, "");
     await switchServer(second);
     const nav = page.getByRole("navigation", {
       name: width < 768 ? "Mobile navigation" : "Server navigation",
@@ -223,6 +235,9 @@ async function checkViewport(browser, width, height) {
     await nav.getByRole("link", { name: "Modules", exact: true }).click();
     await page.waitForURL(target.origin + second + "/modules");
     await page.getByRole("heading", { name: /Module Control Centre/i }).waitFor();
+    assert.equal(await search.inputValue(), "");
+    assert.equal(await page.locator(".module-card").count(), 35);
+    assert.equal(await page.getByRole("button", { name: "All", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator(".founder-chip").count(), 0);
     assert.equal(await page.locator("#server-selector").inputValue(), second.split("/")[2]);
     assert.match(await page.locator(".app-topbar").innerText(), /Creator Hub/);

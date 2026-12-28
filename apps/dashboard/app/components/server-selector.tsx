@@ -12,9 +12,8 @@ export function ServerSelector({ guilds, activeGuildId }: ServerSelectorProps): 
   const router = useRouter();
 
   return (
-    <section className="app-card">
-      <h2 className="section-title">Server</h2>
-      <label htmlFor="server-selector" className="sr-only">
+    <div className="server-switcher">
+      <label htmlFor="server-selector">
         Select server
       </label>
       <select
@@ -34,6 +33,6 @@ export function ServerSelector({ guilds, activeGuildId }: ServerSelectorProps): 
           </option>
         ))}
       </select>
-    </section>
+    </div>
   );
 }

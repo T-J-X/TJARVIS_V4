@@ -15,7 +15,12 @@ function MetricsCard({ title, value }: { title: string; value: string }): JSX.El
 export default function AnalyticsPage({ params }: { params: { guild_id: string } }): JSX.Element {
   const { guild, metrics } = requireGuildContext(params.guild_id);
   if (!metrics?.length) {
-    return <EmptyState title="Analytics unavailable" detail="No metrics are available for this server." />;
+    return (
+      <div className="space-y-4">
+        <h1 className="section-title">Analytics preview</h1>
+        <EmptyState title="Analytics unavailable" detail="No metrics are available for this server." />
+      </div>
+    );
   }
 
   return (
