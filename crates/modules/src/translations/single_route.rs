@@ -1,5 +1,7 @@
-//! Offline, one-way route previews for a confirmed original MESSAGE_CREATE.
+//! Offline, one-way previews for confirmed originals and their recorded copies.
 //! No message content, provider, reservation or delivery is involved.
+
+pub mod changes;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -47,8 +49,8 @@ pub struct RouteMapping<'a> {
 
 pub struct RouteSnapshot<'a> {
     snapshot: MappingSnapshot<'a>,
-    // (original message, route) -> recorded destination
-    copies: BTreeMap<(&'a str, &'a str), &'a str>,
+    // (original message, route) -> (target channel, recorded message)
+    copies: BTreeMap<(&'a str, &'a str), (&'a str, &'a str)>,
 }
 
 impl fmt::Debug for RouteSnapshot<'_> {
@@ -87,7 +89,10 @@ impl<'a> RouteSnapshot<'a> {
                     .mesh_targets
                     .contains(&(route, m.target_channel_id))
                 || copies
-                    .insert((m.source_message_id, route), m.target_channel_id)
+                    .insert(
+                        (m.source_message_id, route),
+                        (m.target_channel_id, m.target_message_id),
+                    )
                     .is_some()
             {
                 return Err(MeshSkip::AmbiguousMapping);
@@ -119,7 +124,7 @@ impl<'a> RouteSnapshot<'a> {
         if self
             .copies
             .get(&(source.message_id, mesh_id))
-            .is_some_and(|&channel| {
+            .is_some_and(|&(channel, _)| {
                 targets
                     .iter()
                     .any(|target| target.target_channel_id == channel)
@@ -261,7 +266,8 @@ pub fn preview_single_routes<'a>(
         route.validate(trusted_guild_id)?;
         let previous = current.copies.get(&(source.message_id, route.route_id));
         let from_source = route.source_channel_id == source.channel_id;
-        if previous.is_some_and(|&channel| !from_source || route.target_channel_id != channel) {
+        if previous.is_some_and(|&(channel, _)| !from_source || route.target_channel_id != channel)
+        {
             return Err(RouteSkip::AmbiguousMapping);
         }
         let pending = route.enabled && from_source && previous.is_none();

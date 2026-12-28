@@ -182,3 +182,31 @@ Only an address and change kind are selected. The caller must establish
 origin, current access, retention, node eligibility, webhook ownership and
 snapshot completeness before use. No message body is used, no quota is
 reserved and no copy is created, edited or deleted.
+
+### Find a recorded one-way copy
+
+For an edit or deletion, use the [one-way selector](../crates/modules/src/translations/single_route/changes.rs)
+with a complete, current `RouteSnapshot`. Rebuild the snapshot after
+creating a copy or changing any mapping.
+Confirm the original message and Message Content Intent separately.
+Match the guild, original channel and message, route ID and recorded
+destination. Two languages may share a channel and still have distinct
+copy IDs. A new route has no historical copy to update.
+
+Reject conflicting bindings before looking up aliases. Skip disabled
+or removed routes and mesh copies. A native route needs one exact
+[alias match](../docs/webhook-projection.md) for this guild, alias,
+module and target channel. Missing or ambiguous evidence excludes
+that route without switching its delivery mode.
+
+| Check | Command |
+| --- | --- |
+| Creates, edits, deletions and loop evidence | `cargo test --locked --offline -p tjarvis-modules --lib translations::` |
+| Exact copy and alias scope | `cargo test --locked --offline -p tjarvis-modules --test route_changes --test single_route_alias` |
+| Compiled routing and grant removal | `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch route_change_dispatch::` |
+
+The selector returns private addresses only. The mapping does not
+identify the original sender or webhook. Verify historical ownership,
+the original language and delivery mode, current permissions, retention
+and module eligibility independently.
+No content is read, operation reserved, provider contacted or copy changed.
