@@ -1,5 +1,6 @@
 //! Gateway entry points and offline diagnostics. Importing these starts no sessions.
 pub mod counting;
+pub mod events;
 pub mod gateway;
 pub mod giveaway;
 pub mod moderation;

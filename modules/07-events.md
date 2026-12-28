@@ -105,6 +105,29 @@ The caller supplies fresh configuration and sync evidence separately.
 Live sync, status changes, persistence and customer-facing diagnostics
 remain outside this check. Reminder delivery still needs its own checks.
 
+### Channels for scheduled occurrences
+
+After a scheduled event is created or updated, the
+[channel check](../apps/bot/src/events.rs) looks up the changed event
+in the current occurrence list. Each occurrence keeps its configured
+channel. The gateway payload cannot redirect the check. An occurrence
+without a configured channel is skipped.
+
+- A complete, current inventory can distinguish a missing channel
+  from a channel the bot cannot see.
+- A partial or stale channel inventory requires a refresh. Unknown
+  visibility requires a refresh for the affected channel.
+- Stale occurrence configuration or a foreign or ambiguous binding
+  withholds the whole result.
+- The report uses positions in the original occurrence list. Discard it
+  when the list changes. A visible channel grants no posting authority.
+
+Run `cargo test --locked --offline -p tjarvis-bot --lib events::` and
+`cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_channel_dispatch`.
+The worker and gateway fixtures cover both supported events, permissions,
+reused IDs in two guilds and missing grants. Deletion still requests sync
+only. No occurrence is modified or message sent.
+
 ### Private signup counts
 
 Preview the current going, maybe, declined and waitlisted totals for
