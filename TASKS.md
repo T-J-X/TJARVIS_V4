@@ -1,15 +1,19 @@
 # V4 work queue
 
 Use `main` in the private `T-J-X/TJARVIS_V4` repository as the source of
-truth. On 2026-12-28 the verified signed parent was
-`24f5c5ad25df6f8b2ae1c9fe93891213db7d5ad0` with tree
-`e90baa23cc9432fd2ff8dddc823d3dc5c7df7dcf`. Recheck the head and open
-reviews before editing or signing. Queued changes can advance independently.
+truth. On 2026-12-28 the verified signed main was
+`485b715e7f83bc163efecef0dc9d7e1dcf83eb6a` with tree
+`e466884dae2c6c9b9707ba1badd3777359a68664`, after the final delivered
+source increments 94–96. The hosted
+[monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52229520032)
+passed. Recheck the head and open reviews before editing or signing.
+Queued changes can advance independently.
 
 ## Foundation review
 
-The signed foundation and the pending branches have different coverage.
-This board links local checks for all 34 launch IDs. Confirm that the
+The signed main contains the reviewed foundation and current bounded
+module work. Coverage differs by module. This board links local checks
+for all 34 launch IDs. Confirm that the
 selected checkout contains each test before running it. A local pass
 does not establish acceptance, deployment or customer availability.
 
