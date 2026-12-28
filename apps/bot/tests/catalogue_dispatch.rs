@@ -636,3 +636,30 @@ fn ambiguous_nested_identities_never_reach_subscribed_handlers() {
         }
     }
 }
+
+#[test]
+fn compiled_dispatch_accepts_the_last_worker_version_but_no_wider_json_versions() {
+    let guild = "guild-a";
+    let mut config = plan(rows(guild, i64::MAX - 1, "live", &["active"]));
+    let limit = i64::MAX as u64;
+    assert_eq!(config.version, limit);
+    let message = scoped("MESSAGE_CREATE", guild);
+    let mut control = message.clone();
+    control.source_op = 10;
+    let check = |candidate: &CompiledRuntimeConfig, expected| {
+        for id in ["utilities", "translations-and-language-mesh"] {
+            exercise(candidate, id, &message, guild, expected);
+            exercise(candidate, id, &control, guild, Unsupported);
+        }
+    };
+    check(&config, Subscribed);
+
+    // The public JSON type can represent versions the worker cannot issue.
+    for version in [0, limit + 1, u64::MAX] {
+        config.version = version;
+        let encoded = serde_json::to_string(&config).unwrap();
+        let forged: CompiledRuntimeConfig = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(forged.version, version);
+        check(&forged, InvalidScope);
+    }
+}

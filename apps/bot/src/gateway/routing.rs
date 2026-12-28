@@ -85,7 +85,12 @@ pub fn dispatch_compiled(
     if event.source_op != 0 || !supported_wire_event(wire) {
         return DispatchResult::Ignored;
     }
-    if config.version == 0 || event.guild_id.as_deref() != Some(&config.guild_id) {
+    // The shared JSON type also represents values beyond the worker's
+    // signed database version. Those values cannot identify a worker plan.
+    if config.version == 0
+        || i64::try_from(config.version).is_err()
+        || event.guild_id.as_deref() != Some(&config.guild_id)
+    {
         return DispatchResult::Error("invalid runtime configuration scope".into());
     }
     dispatch_if_subscribed(dispatcher, event, context, |handler| {

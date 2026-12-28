@@ -9,8 +9,9 @@ The bot checks one handler per call using the plan already in memory.
 
 1. Accept only Discord dispatch frames (opcode zero) for the supported
    wire names. Keep READY and control traffic away from handlers. The
-   compiled version must be positive. The payload, event, context and
-   plan must agree on the guild before even asking for the handler ID.
+   worker version must fit a positive signed 64-bit integer. The payload,
+   event, context and plan must agree on the guild before the bot asks
+   for the handler ID.
 2. Require one subscription for the exact uppercase wire name in the
    plan, and a launch module declaring that event. Only manifest labels
    are compared without regard to ASCII case. Lowercase compiled keys
@@ -40,6 +41,21 @@ Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch comp
 Two subscribers should receive the normal synthetic frame. Repeated names
 must stop decoding before the first callback, including reversed values
 and equivalent JSON escapes. The error omits the submitted key.
+
+### Worker version range
+
+The [worker](../apps/worker/src/runtime_config_compiler.rs) can issue
+versions from 1 through `i64::MAX`. The general compiler and JSON type
+still accept larger positive `u64` values. At the worker-plan dispatch
+boundary, zero or a value above the worker maximum returns the existing
+scope error before handler selection. Unsupported frames stay ignored.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch compiled_dispatch_accepts_the_last_worker_version`.
+Both eligible subscribers should accept the last valid plan. Changing
+its version outside the worker range must stop both before any callback.
+This range check cannot establish authenticity, publication or freshness.
+The [identifier decision](adr/2026-12-26-runtime-config-identifiers.md)
+remains open.
 
 ## Selective access
 
