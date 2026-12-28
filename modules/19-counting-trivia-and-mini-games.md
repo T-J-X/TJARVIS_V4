@@ -70,9 +70,17 @@ never reserves a position. The result contains no message bodies.
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Session evidence | Run `cargo test --locked -p tjarvis-bot --lib counting::`. Require one current authorized session, both message intents and confirmed ordering. |
+| Channel health | Call `counting_channel_health` for a routed message with its dispatch context and a current inventory. Recheck after role or channel changes. The diagnostic needs only message metadata. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch counting_turns`. Interleave guilds and channels, redactions, unrelated reactions and retries at new sequences. |
 | Intake | Use the [original frame](../docs/gateway-normalization.md#message-content). Confirm content access and game acceptance separately for the exact turn. |
 
-The caller supplies order and acceptance. Number parsing, session storage,
+Only a complete, current inventory can establish a missing channel reference.
+Refresh stale or unknown access before retrying. A confirmed denial
+reports a missing permission. A visible channel still requires both
+Guild Messages and Message Content intents. A ready result describes
+those checks alone. Keep message access and turn acceptance separate.
+
+The caller supplies order and acceptance. Matching optional shard and
+sequence fields alone cannot establish continuity. Number parsing, session storage,
 cross-batch replay handling, rewards and replies remain open. No state
 or content is retained by this check.
