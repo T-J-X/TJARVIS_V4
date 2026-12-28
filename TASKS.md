@@ -66,6 +66,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Thread Management](modules/25-thread-management.md#local-acceptance--thread-index) | Parent and thread visibility, archive state and deletion replay |
 | [Suggestions and Community Reports](modules/14-suggestions-and-community-reports.md#local-acceptance--public-suggestion-votes) | Distinct eligible voters on a public suggestion, private targets excluded |
 | [Anonymous Inbox](modules/18-confession-and-anonymous-inbox.md#local-acceptance--private-report-match) | Reviewer eligibility before any lookup, with no submitter identity |
+| [Member Spotlight and Server Digest](modules/29-member-spotlight-and-server-digest.md#local-acceptance--digest-selection) | Consent, source visibility and audience access on every preview and retry |
 
 ## Module assignment and review
 

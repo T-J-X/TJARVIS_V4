@@ -10,6 +10,7 @@ pub mod inbox;
 pub mod invites;
 pub mod moderation;
 pub mod personalizer;
+pub mod spotlight;
 pub mod sticky;
 pub mod tickets;
 pub mod translations;

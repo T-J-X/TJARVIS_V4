@@ -26,6 +26,8 @@ mod boost_transition;
 mod channel_rename;
 #[path = "fixtures/currency_check.rs"]
 mod currency_check;
+#[path = "fixtures/digest_preview.rs"]
+mod digest_preview;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
 #[path = "fixtures/inbox_review.rs"]
