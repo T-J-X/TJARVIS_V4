@@ -15,13 +15,13 @@ execFileSync(process.execPath, [
   require.resolve("typescript/bin/tsc"), "--module", "commonjs", "--target", "ES2022",
   "--strict", "--skipLibCheck", "--outDir", out,
   "app/lib/ticket-example.ts", "app/lib/verification-example.ts", "app/lib/responder-example.ts",
-  "app/lib/translation-destinations.ts",
+  "app/lib/translation-destinations.ts", "app/lib/moderation-example.ts",
 ], { cwd: join(__dirname, ".."), stdio: "inherit" });
 
 function sample() {
   for (const name of [
     "dashboard-data", "example-targets", "ticket-example", "verification-example", "responder-example",
-    "translation-destinations",
+    "translation-destinations", "moderation-example",
   ]) {
     delete require.cache[join(out, name + ".js")];
   }
@@ -30,6 +30,7 @@ function sample() {
   const { verificationExample } = require(join(out, "verification-example.js"));
   const { responderExample, responderHealthSample } = require(join(out, "responder-example.js"));
   const { translationDestinations } = require(join(out, "translation-destinations.js"));
+  const { showModerationExample } = require(join(out, "moderation-example.js"));
   const client = require(join(out, "api/client.js"));
   const first = getGuildContext("guild-1111");
   const second = getGuildContext("guild-2222");
@@ -37,7 +38,7 @@ function sample() {
   assert.ok(verificationExample(first, "verification-and-anti-raid"));
   return {
     first, second, ticketExample, verificationExample, responderExample, responderHealthSample,
-    translationDestinations, client,
+    translationDestinations, showModerationExample, client,
   };
 }
 

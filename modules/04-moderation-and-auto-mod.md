@@ -78,10 +78,29 @@ contains a user identifier.
 | --- | --- |
 | Permission and scope | Run `cargo test --locked -p tjarvis-modules moderation::` for the permission and hierarchy matrix, foreign scopes, malformed identifiers and debug output. |
 | Repeated action | Run `cargo test --locked -p tjarvis-modules --test moderation_ban`. The synthetic ledger records a case, optional infraction and audit name together. Retries cannot replace a fresh permission check. |
-| Operational limits | No records are stored or actions executed. The scanner, caller authorization, durable replay protection, audit emission and rate limits must precede enforcement. Command routing, dashboard and full module acceptance remain open. |
+| Operational limits | No records are stored or actions executed. The scanner, caller authorization, durable replay protection, audit emission and rate limits must precede enforcement. Command routing, a live dashboard and full module acceptance remain open. |
 
 A successful check cannot ban anyone. The existing command list and
 gateway subscriptions remain unchanged.
+
+### Try the ban check example
+
+In the [local dashboard](../README.md#run-locally), select **Acme Operations**
+and inspect **Moderation and Auto-Mod**. The card stays disabled. Choose
+**Granted** and **Equal to bot** to see why the bot needs a higher role.
+Change the member’s highest role to **Below bot**. Both example checks
+now pass. Removing ban permission stops the check before role comparison.
+
+This [illustration](../apps/dashboard/app/components/moderation-preview.tsx)
+uses synthetic choices. It never loads a case, looks up a member, checks a
+real permission or offers a ban action. Switching servers clears both
+choices. **Creator Hub** has no example.
+
+From `apps/dashboard`, run `node --test tests/moderation-example.test.cjs`
+for the server and card checks. The [browser suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+checks every combination against the same expected outcomes as the Rust
+permission matrix. It also checks keyboard and touch interaction, local
+state and isolation of the initial page and subsequent server responses.
 
 ### Custom Auto-Mod content readiness
 

@@ -8,6 +8,8 @@ import { WebhookAliasSelect } from "@/app/components/webhook-alias-select";
 import { PermissionHealthPanel } from "@/app/components/permission-health-panel";
 import { EmptyState } from "@/app/components/empty-state";
 import { AuditNotificationPreview } from "@/app/components/audit-notification-preview";
+import { ModerationPreview } from "@/app/components/moderation-preview";
+import { showModerationExample } from "@/app/lib/moderation-example";
 import { TicketPanelPreview } from "@/app/components/ticket-panel-preview";
 import { ticketExample } from "@/app/lib/ticket-example";
 import { VerificationPreview } from "@/app/components/verification-preview";
@@ -80,6 +82,11 @@ export default function ModuleDetailPage({
         <AuditNotificationPreview />
       ) : null}
       {ticket ? <TicketPanelPreview key={guild.id} example={ticket} /> : null}
+      {showModerationExample(context, moduleId) ? (
+        <div data-example="moderation-hierarchy">
+          <ModerationPreview key={guild.id} />
+        </div>
+      ) : null}
       {verification ? <VerificationPreview key={guild.id} {...verification} /> : null}
       {responder ? (
         <section className="app-card" aria-labelledby="responder-intent-title">
