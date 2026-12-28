@@ -64,6 +64,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Server Analytics](modules/20-server-analytics-and-insights.md#local-acceptance--message-count) | Distinct messages in one complete guild batch |
 | [Voice Features](modules/21-voice-features.md#local-acceptance--voice-observations) | Session continuity, explicit departures and cross-guild replay |
 | [Thread Management](modules/25-thread-management.md#local-acceptance--thread-index) | Parent and thread visibility, archive state and deletion replay |
+| [Suggestions and Community Reports](modules/14-suggestions-and-community-reports.md#local-acceptance--public-suggestion-votes) | Distinct eligible voters on a public suggestion, private targets excluded |
 
 ## Module assignment and review
 
