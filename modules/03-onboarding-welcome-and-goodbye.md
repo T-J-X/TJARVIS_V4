@@ -135,3 +135,23 @@ The caller supplies one fresh observation and verifies continuous
 membership. A positive result only identifies a candidate. Scheduling,
 cancellation, [atomic replay protection and rate limits](../implementation/04-rate-limit-idempotency-contract.md)
 remain separate requirements. No retry is queued or executed here.
+
+### Preview a welcome or goodbye
+
+In the [local dashboard](../README.md#run-locally), choose **Acme Operations**
+and inspect **Onboarding, Welcome, and Goodbye**. Toggle **Include a first step**
+to see the greeting with or without an invitation to introduce yourself.
+Choose **Goodbye** to see the departure message. The optional first step
+and the example role appear only with **Welcome**.
+
+The module remains disabled. Nothing is sent to the sample channel and
+no role is assigned. The [preview](../apps/dashboard/app/components/welcome-preview.tsx)
+receives only two display labels. A missing or ambiguous sample target
+withholds both messages. Switching to **Creator Hub** clears the choices
+and shows no example.
+
+From `apps/dashboard`, run `node --test tests/welcome-example.test.cjs`
+for fixture and target checks. The [browser suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+checks keyboard and touch controls, state reset and isolation of initial
+and streamed responses. A saved template, delivery controls and live
+member or role lookups remain outside the preview.

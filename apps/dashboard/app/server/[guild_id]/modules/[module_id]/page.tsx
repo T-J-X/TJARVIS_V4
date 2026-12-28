@@ -8,6 +8,8 @@ import { WebhookAliasSelect } from "@/app/components/webhook-alias-select";
 import { PermissionHealthPanel } from "@/app/components/permission-health-panel";
 import { EmptyState } from "@/app/components/empty-state";
 import { AuditNotificationPreview } from "@/app/components/audit-notification-preview";
+import { WelcomePreview } from "@/app/components/welcome-preview";
+import { welcomeExample } from "@/app/lib/welcome-example";
 import { ModerationPreview } from "@/app/components/moderation-preview";
 import { showModerationExample } from "@/app/lib/moderation-example";
 import { TicketPanelPreview } from "@/app/components/ticket-panel-preview";
@@ -33,6 +35,7 @@ export default function ModuleDetailPage({
   const features = context.moduleFeatures[moduleId] ?? [];
   const roadmap = launchStatus === "Roadmap";
   const ticket = ticketExample(context, moduleId);
+  const welcome = welcomeExample(context, moduleId);
   const verification = verificationExample(context, moduleId);
   const responder = responderExample(context, moduleId, responderHealthSample);
   const destinations = translationDestinations(context, moduleId);
@@ -85,6 +88,11 @@ export default function ModuleDetailPage({
       {showModerationExample(context, moduleId) ? (
         <div data-example="moderation-hierarchy">
           <ModerationPreview key={guild.id} />
+        </div>
+      ) : null}
+      {welcome ? (
+        <div data-example="welcome-goodbye">
+          <WelcomePreview key={guild.id} {...welcome} />
         </div>
       ) : null}
       {verification ? <VerificationPreview key={guild.id} {...verification} /> : null}
