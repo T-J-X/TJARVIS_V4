@@ -232,3 +232,7 @@ review and [acceptance checklist](implementation/15-module-acceptance-checklist.
 [Testing strategy](implementation/09-test-strategy.md) ·
 [Contributor instructions](AGENTS.md) ·
 [Project skills](skills/README.md)
+
+## Copyright and licensing
+
+TJARVIS V4 original source and documentation owned by TJX are all rights reserved. Public GitHub visibility is not an open-source or commercial-use license. See [the copyright notice](LICENSE.md); third-party materials remain under their own applicable terms.
