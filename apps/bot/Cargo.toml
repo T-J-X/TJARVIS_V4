@@ -11,5 +11,6 @@ tjarvis-modules = { path = "../../crates/modules" }
 
 [dev-dependencies]
 serde_json = "1"
+tjarvis-billing = { path = "../../crates/billing" }
 tjarvis-db = { path = "../../crates/db" }
 tjarvis-worker = { path = "../worker" }
