@@ -40,6 +40,13 @@ They establish neither a purchase nor a general free allowance.
 
 ## Limits and acceptance
 
+Module preflights that build or check operation keys require concrete
+identifiers. Two matching `*` placeholders cannot establish a guild,
+member, rule or action. This check applies only to identifier segments.
+An exact trigger can still match a literal asterisk in a synthetic body.
+Run `cargo test --locked --offline -p tjarvis-modules --test concrete_scope`
+for panel intake, ban cases, reminders, join counts and content access.
+
 - [x] Test all 36 handler outcomes in the two-guild example, plus missing
   capabilities, invalid frames, unsupported names and 18 contradictory
   configuration mutations.

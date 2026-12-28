@@ -26,9 +26,11 @@ pub mod verification;
 pub mod watchlist;
 
 // Contract 04 joins opaque identifiers with colons. Reject ambiguous
-// segments instead of trimming them into another operation's key.
+// segments instead of trimming them into another operation's key. The
+// standalone wildcard cannot identify one guild, subject or operation.
 fn valid_key_segment(value: &str) -> bool {
     !value.is_empty()
+        && value != "*"
         && !value
             .chars()
             .any(|c| c == ':' || c.is_whitespace() || c.is_control())
