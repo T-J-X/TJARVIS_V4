@@ -99,11 +99,11 @@ rules. Never substitute a prior body for a partial edit.
 | --- | --- |
 | Matching | Run `cargo test --locked -p tjarvis-modules auto_responder::`. Invalid bindings, empty patterns, regex and unsupported response types must skip the body reader. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch auto_responder`. Check both message events, excluded routes, disabled groups, unknown origin, partial edits and missing intent. |
-| Safety | DM and delete require a positive configured cooldown. All negative durations are rejected. The matcher cannot enforce elapsed cooldowns or authorize responses. |
+| Safety | `match_literal` accepts text, embed, reaction and tag responses with nonnegative durations. It rejects DM and delete rules before reading any content. |
 
 The caller must resolve access, conditions and origin independently. This
 slice excludes ungrouped rules, bot and webhook responses, regex execution,
-slash fallback, storage and delivery. [Timeout protection, cooldowns](../implementation/high-risk-schemas/auto-responder-triggers-schema.md),
+slash fallback, storage and delivery. [Timeout protection and atomic cooldown reservation](../implementation/high-risk-schemas/auto-responder-triggers-schema.md),
 idempotency, the editor and full module acceptance remain open.
 
 ### DM and delete cooldowns
@@ -117,9 +117,10 @@ exists, the entire positive configured duration must have elapsed.
 | Check | Evidence |
 | --- | --- |
 | Cooldown evidence | Run `cargo test --locked -p tjarvis-modules --lib auto_responder::cooldown::`. A conflicting or stale observation, wildcard identity, changed action, future timestamp or unelapsed interval stops before content access. |
+| Public entry points | Run `cargo test --locked --offline -p tjarvis-modules --test responder_paths`. A plain retry cannot read the same edit for a DM or deletion, even after the interval expires. A permitted tag still uses the plain matcher. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch trigger_check`. Check guild and grant isolation, intent, one eligible body read and an incomplete edit. A delete response does not subscribe to message deletions. |
 
-The existing literal matcher alone checks the configured duration only.
+Only `match_with_cooldown` can match a DM or delete rule.
 The caller determines which prior fires apply and must enforce current
 authorization, conditions, atomic cooldown reservation, rate limits and
 deduplication before delivery. Neither check sends or deletes a message.

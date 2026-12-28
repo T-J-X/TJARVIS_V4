@@ -1,6 +1,6 @@
 //! Offline cooldown checks for grouped DM and delete literal rules.
 
-use super::{match_literal, MatchOutcome, MessageEvent, TriggerContext, TriggerGroup, TriggerRule};
+use super::{MatchOutcome, MessageEvent, TriggerContext, TriggerGroup, TriggerRule};
 use std::time::{Duration, SystemTime};
 
 /// The caller resolves the applicable history for this attempt. Only a
@@ -64,7 +64,7 @@ pub fn match_with_cooldown<'body>(
     if !ready {
         return MatchOutcome::Ineligible;
     }
-    match_literal(context, group, rule, event, read_content)
+    super::match_after_response_check(context, group, rule, event, read_content)
 }
 
 #[cfg(test)]

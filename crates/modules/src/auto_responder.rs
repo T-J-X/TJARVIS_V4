@@ -72,11 +72,27 @@ impl MatchOutcome {
 /// Never substitute an earlier message body for an incomplete edit.
 ///
 /// The caller must first check current access, capabilities, rule conditions,
-/// response authorization and cooldown state. This check only validates the
-/// configured duration. Use [`cooldown::match_with_cooldown`] for a DM or
-/// deletion with trusted fire history. Delivery still requires rate limits
-/// and deduplication.
+/// response authorization and any applicable cooldown state. DM and delete
+/// rules require [`cooldown::match_with_cooldown`] with trusted fire history.
+/// This entry point rejects both before reading. Delivery still requires
+/// rate limits and deduplication.
 pub fn match_literal<'body>(
+    context: TriggerContext<'_>,
+    group: TriggerGroup<'_>,
+    rule: TriggerRule<'_>,
+    event: MessageEvent<'_>,
+    read_content: impl FnOnce() -> Option<&'body str>,
+) -> MatchOutcome {
+    if !matches!(rule.response_type, "text" | "embed" | "reaction" | "tag")
+        || rule.cooldown_seconds < 0
+    {
+        return MatchOutcome::Ineligible;
+    }
+    match_after_response_check(context, group, rule, event, read_content)
+}
+
+// Each entry point validates its own response types and cooldown requirements.
+fn match_after_response_check<'body>(
     context: TriggerContext<'_>,
     group: TriggerGroup<'_>,
     rule: TriggerRule<'_>,
@@ -98,15 +114,6 @@ pub fn match_literal<'body>(
         || event.source != MessageSource::OriginalHuman
         || rule.pattern.trim().is_empty()
     {
-        return MatchOutcome::Ineligible;
-    }
-
-    let valid_response = match rule.response_type {
-        "dm" | "delete" => rule.cooldown_seconds > 0,
-        "text" | "embed" | "reaction" | "tag" => rule.cooldown_seconds >= 0,
-        _ => false,
-    };
-    if !valid_response {
         return MatchOutcome::Ineligible;
     }
 
@@ -423,16 +430,38 @@ mod tests {
     }
 
     #[test]
-    fn dm_and_delete_require_a_positive_configured_cooldown() {
-        for response_type in ["text", "embed", "reaction", "tag", "dm", "delete"] {
+    fn dm_and_delete_cannot_skip_cooldown_evidence() {
+        for event_type in ["MESSAGE_CREATE", "MESSAGE_UPDATE"] {
+            let event = MessageEvent {
+                event_type,
+                ..EVENT
+            };
+            for response_type in ["dm", "delete"] {
+                for cooldown_seconds in [i32::MIN, -1, 0, 1, i32::MAX] {
+                    let rule = TriggerRule {
+                        response_type,
+                        cooldown_seconds,
+                        ..RULE
+                    };
+                    assert_eq!(
+                        match_literal(CONTEXT, GROUP, rule, event, unread),
+                        Ineligible
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn other_literal_responses_still_accept_nonnegative_durations() {
+        for response_type in ["text", "embed", "reaction", "tag"] {
             for cooldown_seconds in [i32::MIN, -1, 0, 1, i32::MAX] {
                 let rule = TriggerRule {
                     response_type,
                     cooldown_seconds,
                     ..RULE
                 };
-                let minimum = i32::from(matches!(response_type, "dm" | "delete"));
-                if cooldown_seconds < minimum {
+                if cooldown_seconds < 0 {
                     assert_eq!(
                         match_literal(CONTEXT, GROUP, rule, EVENT, unread),
                         Ineligible
