@@ -21,8 +21,8 @@ new product rights and adds no external dependencies or persistence.
 - Only enabled modules contribute runtime flags and subscriptions, in both
   the individual and aggregate views. Source settings are untouched.
   Disabled and locked diagnostics remain.
-- Missing, padded or control-bearing guild keys fail before worker lookup
-  and during direct compilation. The worker checks every row's guild before
+- Missing, wildcard-only, padded or control-bearing guild keys fail before
+  worker lookup and during direct compilation. The worker checks each guild before
   conversion. Direct compilation checks the outer guild and module rows.
   Its settings and entitlements no longer carry guild keys.
 - Unknown founder levels have no active status. A lifetime label also
@@ -60,8 +60,11 @@ flags and routes. The workspace tests alone do not execute this SQL.
 The caller must already have selected one subject in one guild. The
 evaluator checks exact recipient consistency across both grant lists and
 all scopes. Each grant's source must match its list. Subjects are opaque,
-nonempty and free of padding and control characters. Grants and hard
-denials must refer to known scopes. The evaluator preserves explicit hard
+nonempty and free of padding and control characters. A standalone `*`
+cannot establish one recipient. An embedded asterisk remains literal.
+This applies to each grant list separately and to matching records across
+the two lists. Grants and hard denials must refer to known scopes.
+The evaluator preserves explicit hard
 denials first, then rejects malformed contexts and non-launch requests
 before considering owner or administrator authority. A valid denial for
 a roadmap module does not block other scopes. No recipient is added to
@@ -170,8 +173,8 @@ historical precedence or billing provider is made here.
   the core compiler and serialized worker plan with synthetic inputs.
 - [x] Verify unrelated modules remain eligible, matching duplicates of
   settings remain deterministic and mixed deployment states stay isolated.
-- [x] Exercise exact denials, mixed subjects, wrong sources, invalid scopes,
-  founder states, and owner and administrator authority.
+- [x] Exercise exact denials, placeholder and mixed subjects, wrong sources,
+  invalid scopes, founder states, and owner and administrator authority.
 - [x] Preserve scope and level checks for all 34 launch modules. Keep Music
   on the roadmap. No channel, interaction, publication or delivery is added.
 - [x] Run workspace tests, formatting and strict Clippy. The two preexisting

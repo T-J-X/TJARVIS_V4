@@ -115,6 +115,38 @@ fn malformed_subjects_fail_even_with_consistent_grants() {
 }
 
 #[test]
+fn standalone_wildcard_cannot_establish_one_recipient_even_with_admin_authority() {
+    for (manual, internal) in [(true, false), (false, true), (true, true)] {
+        for authorities in [vec![], vec![Owner], vec![DiscordAdministrator]] {
+            let mut ctx = context();
+            ctx.authorities = authorities;
+            if !manual {
+                ctx.manual_grants.clear();
+            }
+            if !internal {
+                ctx.tjarvis_grants.clear();
+            }
+            for grant in ctx.manual_grants.iter_mut().chain(&mut ctx.tjarvis_grants) {
+                grant.granted_to = "fixture:subject*west".into();
+            }
+            assert!(decide(&ctx, events()).granted);
+            for grant in ctx.manual_grants.iter_mut().chain(&mut ctx.tjarvis_grants) {
+                grant.granted_to = "*".into();
+            }
+            for scope in [events(), Guild] {
+                let denied = decide(&ctx, scope);
+                assert!(!denied.granted, "wildcard recipient was authorized");
+                assert!(denied
+                    .reasons
+                    .iter()
+                    .any(|reason| reason.code == "invalid_permission_input"));
+                assert_denied(denied);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_grant_must_belong_to_its_declared_source_list() {
     for source in [Manual, Tjarvis, ManageGuild, Owner, DiscordAdministrator] {
         if source != Manual {

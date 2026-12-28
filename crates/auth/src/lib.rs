@@ -132,6 +132,7 @@ impl PermissionDecisionContext {
                 if grant.source != source
                     || !grant.scope.is_known()
                     || recipient.is_empty()
+                    || recipient == "*"
                     || recipient.trim() != recipient
                     || recipient.chars().any(char::is_control)
                     || subject.is_some_and(|previous| previous != recipient)
