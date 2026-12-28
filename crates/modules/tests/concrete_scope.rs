@@ -101,8 +101,10 @@ fn a_counter_cannot_belong_to_a_wildcard_guild() {
                 guild_id,
                 join_rate_window_seconds: 30,
                 join_count: 6,
+                as_of: UNIX_EPOCH,
                 current_and_complete: true,
             }),
+            UNIX_EPOCH,
         )
     };
     assert_eq!(compare("guild"), Ok(JoinRate::ThresholdExceeded));

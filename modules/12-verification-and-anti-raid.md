@@ -90,8 +90,13 @@ of ten, the eleventh join exceeds it.
 
 - An unavailable member intent stops automatic checks with
   `intent_required`. Manual panels are a separate path.
-- A missing, stale, partial or mismatched count cannot stand in for zero.
-  Refresh the aggregate after changing the window.
+- Select the evaluation instant independently, then request the count
+  for the configured window ending at that instant. Pass the original
+  instant to `check_join_rate`. A count from an earlier or later window
+  is unavailable even if marked complete and the duration matches.
+- A missing, partial or mismatched count cannot stand in for zero.
+  Refresh the aggregate after changing the window or evaluation instant.
+  The caller still verifies who supplied the count and its completeness.
 - Nonpositive settings produce no comparison. Their operational meaning
   remains undecided.
 

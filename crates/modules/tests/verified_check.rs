@@ -38,6 +38,7 @@ fn local_join_counts_and_passed_attempts_do_not_supply_role_authority() {
         guild_id: A.guild_id,
         join_rate_window_seconds: 60,
         join_count: 10,
+        as_of: UNIX_EPOCH,
         current_and_complete: true,
     };
     let sample_b = JoinRateSnapshot {
@@ -56,7 +57,7 @@ fn local_join_counts_and_passed_attempts_do_not_supply_role_authority() {
             join_rate_window_seconds: 60,
             join_rate_threshold: 10,
         };
-        let rate = |sample| check_join_rate(guild, config, Some(true), Some(sample));
+        let rate = |sample| check_join_rate(guild, config, Some(true), Some(sample), UNIX_EPOCH);
         assert_eq!(rate(local), Ok(expected));
         assert_eq!(rate(foreign), Err(JoinRateBlock::ScopeMismatch));
 
