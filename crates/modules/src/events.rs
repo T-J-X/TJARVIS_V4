@@ -1,4 +1,6 @@
-//! Offline selection of due Events reminders from current, caller-supplied rows.
+//! Offline reminder checks and private signup previews for one event instance.
+
+pub mod rsvps;
 
 use std::{fmt, time::SystemTime};
 

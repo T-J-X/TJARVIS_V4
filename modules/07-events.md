@@ -82,3 +82,20 @@ new due time and prior delivery before retrying. A sync refresh for a
 deleted Discord event does not establish cancellation on its own.
 The scheduler, late-delivery policy, recurrence, editor, calendar sync and
 actual sends remain outside this review.
+
+### Private signup counts
+
+Preview the current going, maybe, declined and waitlisted totals for
+one event occurrence. Follow the [RSVP schema](../implementation/flagship-schemas/events-schema.md)
+and join each response to its own instance to establish the guild.
+The caller must verify private access first, then supply a bounded,
+complete read at one trusted instant. Only a confirmed empty read for
+this occurrence produces zeroes. Withhold a missing or partial read.
+
+| Check | Evidence |
+| --- | --- |
+| Current responses | Run `cargo test --locked -p tjarvis-modules --lib events::rsvps::`. Duplicate users, mixed occurrences or read times, unknown statuses and unsupported sources invalidate the entire result. |
+| Private lookup | Run `cargo test --locked -p tjarvis-modules --test rsvp_check`. A due reminder grants no review access. A cancelled occurrence can retain responses without authorizing a reminder. Debug output hides totals. |
+
+These counts cannot establish attendance, open seats or waitlist order.
+No response is written, no member is promoted and no notification is sent.
