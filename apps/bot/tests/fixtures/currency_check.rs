@@ -235,3 +235,43 @@ fn one_bound_key_per_guild_survives_gateway_sequence_changes() {
     );
     assert!(*probe.consumed.borrow() == BTreeSet::from([("a", KEY), ("b", KEY)]));
 }
+
+#[test]
+fn a_wildcard_never_consumes_a_key_or_collides_with_an_interior_star() {
+    use TransactionBlock::{DuplicateKey, InvalidKey};
+
+    let active = plan(rows("a", 1, "live", &["active"]));
+    let proposal = |message, key| {
+        let mut bound = binding("a", "actor-a", message);
+        bound.transaction.idempotency_key = key;
+        bound.key.as_mut().unwrap().idempotency_key = key;
+        bound
+    };
+    let wildcard = proposal("wildcard", "*");
+    let plain = proposal("plain", KEY);
+    let literal = proposal("literal", "Opaque fixture *007");
+    let mut probe = Probe {
+        binding: wildcard,
+        consumed: RefCell::default(),
+        seen: Cell::new(Unrouted),
+    };
+    let mut expected = BTreeSet::new();
+    // Each proposal keeps its own key and message across gateway retries.
+    for (sequence, bound, outcome) in [
+        (17, wildcard, Err(InvalidKey)),
+        (18, plain, Ok(())),
+        (19, wildcard, Err(InvalidKey)),
+        (20, literal, Ok(())),
+        (21, literal, Err(DuplicateKey)),
+        (22, wildcard, Err(InvalidKey)),
+        (23, plain, Err(DuplicateKey)),
+    ] {
+        probe.binding = bound;
+        let event = message(sequence, "a", bound.message, bound.actor);
+        probe.check(&active, &event, Checked(outcome));
+        if outcome.is_ok() {
+            assert!(expected.insert(("a", bound.transaction.idempotency_key)));
+        }
+        assert!(*probe.consumed.borrow() == expected);
+    }
+}
