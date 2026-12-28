@@ -1,8 +1,8 @@
-//! Offline participation in voting on one validated chapter contribution.
+//! Offline participation in voting on a contribution or across one chapter.
 //! No story text, moderation notes, voter list or individual choices leave
 //! the check. It does not score votes, advance a chapter or publish anything.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::SystemTime;
 
 /// The caller pins the exact chapter and contribution independently of the
@@ -76,6 +76,75 @@ pub fn count_participants(
     let [snapshot] = snapshots else {
         return None;
     };
+    let mut participants = HashSet::new();
+    include_participants(trusted_guild_id, target, as_of, snapshot, &mut participants)?;
+    Some(participants.len())
+}
+
+/// One chapter in one channel at the trusted evaluation instant.
+#[derive(Clone, Copy)]
+pub struct ChapterScope<'a> {
+    pub guild_id: &'a str,
+    pub story_id: &'a str,
+    pub chapter_id: &'a str,
+    pub channel_id: &'a str,
+    pub as_of: SystemTime,
+}
+
+/// Count each participant once across the chapter's open contributions.
+/// The caller first checks private preview access and pins the complete set
+/// of current contributions independently of the reaction batches. Pass
+/// None on uncertainty. Use one bounded observation window for all posts.
+/// An empty roster cannot establish voting visibility or coverage.
+///
+/// Recheck the full set on retry. Every post needs its own current evidence,
+/// including posts with no additions. The count grants no authority to
+/// publish, score votes or advance the chapter.
+pub fn preview_chapter_participation(
+    trusted: ChapterScope<'_>,
+    contributions: Option<&[Contribution<'_>]>,
+    snapshots: &[VotingSnapshot<'_>],
+) -> Option<usize> {
+    let contributions = contributions?;
+    if contributions.is_empty() || contributions.len() != snapshots.len() {
+        return None;
+    }
+
+    // Two revisions of the same message cannot both represent the current post.
+    let mut expected = HashMap::new();
+    for &target in contributions {
+        if target.guild_id != trusted.guild_id
+            || target.story_id != trusted.story_id
+            || target.chapter_id != trusted.chapter_id
+            || target.channel_id != trusted.channel_id
+            || expected.insert(target.message_id, target).is_some()
+        {
+            return None;
+        }
+    }
+
+    let mut participants = HashSet::new();
+    for snapshot in snapshots {
+        // Equal lengths and one removal per post require an exact match.
+        let target = expected.remove(snapshot.contribution.message_id)?;
+        include_participants(
+            trusted.guild_id,
+            target,
+            trusted.as_of,
+            snapshot,
+            &mut participants,
+        )?;
+    }
+    Some(participants.len())
+}
+
+fn include_participants<'a>(
+    trusted_guild_id: &str,
+    target: Contribution<'_>,
+    as_of: SystemTime,
+    snapshot: &VotingSnapshot<'a>,
+    participants: &mut HashSet<&'a str>,
+) -> Option<()> {
     if trusted_guild_id != target.guild_id
         || ![
             target.guild_id,
@@ -98,7 +167,6 @@ pub fn count_participants(
         return None;
     }
 
-    let mut participants = HashSet::new();
     for addition in snapshot.additions {
         let [check] = addition.checks else {
             return None;
@@ -116,7 +184,7 @@ pub fn count_participants(
         }
         participants.insert(observed.participant_id);
     }
-    Some(participants.len())
+    Some(())
 }
 
 #[cfg(test)]
@@ -407,6 +475,166 @@ mod tests {
                     None
                 );
             }
+        }
+    }
+
+    const CHAPTER: ChapterScope<'static> = ChapterScope {
+        guild_id: TARGET.guild_id,
+        story_id: TARGET.story_id,
+        chapter_id: TARGET.chapter_id,
+        channel_id: TARGET.channel_id,
+        as_of: UNIX_EPOCH,
+    };
+    const SECOND: Contribution<'static> = Contribution {
+        message_id: "message-2",
+        ..TARGET
+    };
+    const SECOND_EMPTY: VotingSnapshot<'static> = VotingSnapshot {
+        contribution: SECOND,
+        ..EMPTY
+    };
+    const ONE: VotingSnapshot<'static> = VotingSnapshot {
+        additions: &[VALID],
+        ..EMPTY
+    };
+
+    fn chapter(rows: &[VotingSnapshot<'_>]) -> Option<usize> {
+        preview_chapter_participation(CHAPTER, Some(&[TARGET, SECOND]), rows)
+    }
+
+    #[test]
+    fn chapter_counts_the_union_of_participants_in_any_post_order() {
+        let returning = Reaction {
+            contribution: SECOND,
+            ..FIRST
+        };
+        let new = Reaction {
+            participant_id: "member-B",
+            ..returning
+        };
+        let checks = [returning, new].map(|reaction| [ReactionCheck { reaction, ..CHECK }]);
+        let a = ReactionAdd {
+            observed: returning,
+            checks: &checks[0],
+        };
+        let b = ReactionAdd {
+            observed: new,
+            checks: &checks[1],
+        };
+        let second = VotingSnapshot {
+            additions: &[a, b, a],
+            ..SECOND_EMPTY
+        };
+        assert_eq!(chapter(&[EMPTY, SECOND_EMPTY]), Some(0));
+        assert_eq!(chapter(&[ONE, SECOND_EMPTY]), Some(1));
+        assert_eq!(chapter(&[ONE, second]), Some(2));
+        assert_eq!(chapter(&[second, ONE]), Some(2));
+        assert_eq!(
+            preview_chapter_participation(CHAPTER, Some(&[SECOND, TARGET]), &[ONE, second]),
+            Some(2)
+        );
+    }
+
+    #[test]
+    fn chapter_requires_exact_coverage_with_one_revision_per_message() {
+        assert_eq!(preview_chapter_participation(CHAPTER, None, &[ONE]), None);
+        assert_eq!(preview_chapter_participation(CHAPTER, Some(&[]), &[]), None);
+        assert_eq!(chapter(&[ONE]), None);
+        assert_eq!(chapter(&[ONE, ONE]), None);
+        assert_eq!(chapter(&[ONE, SECOND_EMPTY, EMPTY]), None);
+        let edited = Contribution {
+            revision_id: "revision-2",
+            ..TARGET
+        };
+        let unknown = Contribution {
+            message_id: "different",
+            ..TARGET
+        };
+        for contribution in [TARGET, edited] {
+            let copy = VotingSnapshot {
+                contribution,
+                ..EMPTY
+            };
+            assert_eq!(
+                preview_chapter_participation(CHAPTER, Some(&[TARGET, contribution]), &[ONE, copy]),
+                None
+            );
+        }
+        for contribution in [edited, unknown] {
+            let other = VotingSnapshot {
+                contribution,
+                ..EMPTY
+            };
+            assert_eq!(chapter(&[other, SECOND_EMPTY]), None);
+        }
+    }
+
+    #[test]
+    fn chapter_excludes_a_foreign_post_even_when_its_checks_agree() {
+        for contribution in changed_targets("foreign").into_iter().take(4) {
+            let foreign = VotingSnapshot {
+                contribution,
+                ..EMPTY
+            };
+            assert_eq!(
+                preview_chapter_participation(CHAPTER, Some(&[contribution]), &[foreign]),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn chapter_withholds_the_whole_preview_on_an_invalid_second_post() {
+        let stale = UNIX_EPOCH + Duration::from_secs(1);
+        let repeated = Reaction {
+            contribution: SECOND,
+            ..FIRST
+        };
+        let denied = ReactionCheck {
+            reaction: repeated,
+            participant_eligible: false,
+            ..CHECK
+        };
+        let replay = ReactionAdd {
+            observed: repeated,
+            checks: &[denied],
+        };
+        for bad in [
+            VotingSnapshot {
+                visible_for_voting: false,
+                ..SECOND_EMPTY
+            },
+            VotingSnapshot {
+                validated: false,
+                ..SECOND_EMPTY
+            },
+            VotingSnapshot {
+                voting_open: false,
+                ..SECOND_EMPTY
+            },
+            VotingSnapshot {
+                reactions_intent: false,
+                ..SECOND_EMPTY
+            },
+            VotingSnapshot {
+                complete: false,
+                ..SECOND_EMPTY
+            },
+            VotingSnapshot {
+                as_of: stale,
+                ..SECOND_EMPTY
+            },
+            VotingSnapshot {
+                additions: &[VALID],
+                ..SECOND_EMPTY
+            },
+            VotingSnapshot {
+                additions: &[replay],
+                ..SECOND_EMPTY
+            },
+        ] {
+            assert_eq!(chapter(&[ONE, bad]), None);
+            assert_eq!(chapter(&[bad, ONE]), None);
         }
     }
 }

@@ -8,7 +8,8 @@ use super::{
     InvalidScope, RawGatewayEvent, Subscribed, Unsupported,
 };
 use tjarvis_modules::story::{
-    count_participants, Contribution, Reaction, ReactionAdd, ReactionCheck, VotingSnapshot,
+    count_participants, preview_chapter_participation, ChapterScope, Contribution, Reaction,
+    ReactionAdd, ReactionCheck, VotingSnapshot,
 };
 
 const MODULE: &str = "collaborative-story";
@@ -264,4 +265,106 @@ fn a_new_chapter_revision_or_foreign_addition_invalidates_the_pinned_batch() {
             Some(1)
         );
     }
+}
+
+#[test]
+fn overlapping_routed_votes_require_every_chapter_post_and_replay_to_be_current() {
+    let a = plan(rows("a", 1, "live", &["active"]));
+    let b = plan(rows("b", 1, "live", &["active"]));
+    let chapter = ChapterScope {
+        guild_id: &a.guild_id,
+        story_id: "story",
+        chapter_id: "chapter",
+        channel_id: "board",
+        as_of: UNIX_EPOCH,
+    };
+    let next = Contribution {
+        message_id: "next",
+        ..TARGET
+    };
+    let shared = Reaction {
+        contribution: next,
+        ..FIRST
+    };
+    let reactions = [
+        FIRST,
+        Reaction {
+            participant_id: "two",
+            ..FIRST
+        },
+        Reaction {
+            participant_id: "three",
+            ..shared
+        },
+        shared,
+        shared,
+    ];
+    let checks = reactions.map(|reaction| {
+        [ReactionCheck {
+            reaction,
+            ..VERIFIED
+        }]
+    });
+    let additions: Vec<_> = reactions
+        .into_iter()
+        .zip(&checks)
+        .zip(17..)
+        .map(|((reaction, checks), sequence)| {
+            routed(&a, &add(reaction, sequence), reaction, checks).unwrap()
+        })
+        .collect();
+
+    let first = snapshot(TARGET, &additions[..2]);
+    let second = snapshot(next, &additions[2..]);
+    let pins = [TARGET, next];
+    let preview =
+        |items: &[VotingSnapshot<'_>]| preview_chapter_participation(chapter, Some(&pins), items);
+    // Each post has two voters. The shared voter and replay add no extra count.
+    assert_eq!(preview(&[second, first]), Some(3));
+    assert_eq!(preview(&[first]), None);
+    let hidden = VotingSnapshot {
+        visible_for_voting: false,
+        ..second
+    };
+    assert_eq!(preview(&[first, hidden]), None);
+
+    // Both snapshots are fresh. Only the final replay's decision has expired.
+    let stale = [ReactionCheck {
+        reaction: shared,
+        as_of: UNIX_EPOCH - Duration::from_secs(1),
+        ..VERIFIED
+    }];
+    let replay = routed(&a, &add(shared, 21), shared, &stale).unwrap();
+    let with_stale_replay = [additions[2], additions[3], replay];
+    assert_eq!(preview(&[first, snapshot(next, &with_stale_replay)]), None);
+
+    // A separately routed and valid post in B reuses the same local references.
+    let other = Contribution {
+        guild_id: "b",
+        ..next
+    };
+    let foreign = Reaction {
+        contribution: other,
+        ..shared
+    };
+    let verified = [ReactionCheck {
+        reaction: foreign,
+        ..VERIFIED
+    }];
+    let batch = [routed(&b, &add(foreign, 21), foreign, &verified).unwrap()];
+    let independent = snapshot(other, &batch);
+    let local = ChapterScope {
+        guild_id: &b.guild_id,
+        ..chapter
+    };
+    assert_eq!(
+        preview_chapter_participation(local, Some(&[other]), &[independent]),
+        Some(1)
+    );
+    assert_eq!(preview(&[first, independent]), None);
+    assert_eq!(
+        preview_chapter_participation(chapter, Some(&[TARGET, other]), &[first, independent]),
+        None
+    );
+    assert_eq!(preview(&[first, second]), Some(3));
 }
