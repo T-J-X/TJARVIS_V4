@@ -12,6 +12,8 @@ pub(super) fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<Value, 
 
 enum Payload {
     Root,
+    Member,
+    Identity,
     ThreadMetadata,
 }
 
@@ -38,6 +40,21 @@ impl<'de> de::Visitor<'de> for Payload {
             let value = match (&self, key.as_str()) {
                 (Payload::Root, "content") if object.contains_key(&key) => {
                     return Err(de::Error::custom("duplicate gateway content field"));
+                }
+                (Payload::Root, "member") => {
+                    if object.contains_key(&key) {
+                        return Err(de::Error::custom("duplicate gateway member"));
+                    }
+                    fields.next_value_seed(Payload::Member)?
+                }
+                (Payload::Root, "user" | "author") | (Payload::Member, "user") => {
+                    if object.contains_key(&key) {
+                        return Err(de::Error::custom("duplicate gateway identity"));
+                    }
+                    fields.next_value_seed(Payload::Identity)?
+                }
+                (Payload::Identity, "id") if object.contains_key(&key) => {
+                    return Err(de::Error::custom("duplicate gateway identity field"));
                 }
                 (Payload::Root, "thread_metadata") => {
                     if object.contains_key(&key) {

@@ -546,3 +546,85 @@ fn selecting_one_event_does_not_subscribe_any_other_event() {
         }
     }
 }
+
+#[test]
+fn ambiguous_nested_identities_never_reach_subscribed_handlers() {
+    let config = plan(rows("guild-a", 1, "live", &["active"]));
+    let context = DispatchContext {
+        guild_id: Some("guild-a".into()),
+        shard_id: None,
+        event_sequence: Some(17),
+        capabilities: vec![Capability::DiscordModeration],
+    };
+    for (id, wire, unique, duplicates) in [
+        (
+            "onboarding-welcome-and-goodbye",
+            "GUILD_MEMBER_ADD",
+            r#""user":{"id":"member"}"#,
+            [
+                r#""user":null,"u\u0073er":{"id":"member"}"#,
+                r#""user":{"id":"other","i\u0064":"member"}"#,
+                r#""user":{"id":"member","id":"member"}"#,
+            ],
+        ),
+        (
+            "tickets-and-transcripts",
+            "INTERACTION_CREATE",
+            r#""member":{"user":{"id":"opener"}}"#,
+            [
+                r#""member":null,"m\u0065mber":{"user":{"id":"opener"}}"#,
+                r#""member":{"user":{"id":"other"},"user":{"id":"opener"}}"#,
+                r#""member":{"user":{"\u0069d":null,"id":"opener"}}"#,
+            ],
+        ),
+        (
+            "advanced-economy-and-mini-games",
+            "MESSAGE_CREATE",
+            r#""author":{"id":"sender"}"#,
+            [
+                r#""author":{"id":"sender"},"author":{"id":"sender"}"#,
+                r#""author":null,"\u0061uthor":{"id":"sender"}"#,
+                r#""author":{"id":"other","id":"sender"}"#,
+            ],
+        ),
+    ] {
+        for data_first in [false, true] {
+            let probe = Probe {
+                id,
+                selected: Cell::new(0),
+                checks: Cell::new(0),
+                calls: Cell::new(0),
+            };
+            let input = |identity: &str| {
+                // Identically named fields outside the consumed paths remain opaque.
+                let data = format!(
+                    r#"{{"guild_id":"guild-a","extra":[{{"user":null,"user":{{}}}}],{identity}}}"#
+                );
+                if data_first {
+                    format!(r#"{{"d":{data},"s":17,"op":0,"t":"{wire}"}}"#)
+                } else {
+                    format!(r#"{{"op":0,"t":"{wire}","s":17,"d":{data}}}"#)
+                }
+            };
+            let deliver = |raw: &str| {
+                RawGatewayEvent::from_json_str(raw).map(|decoded| {
+                    let event = Event::from_raw(decoded).unwrap();
+                    dispatch_compiled(&config, &probe, &event, &context)
+                })
+            };
+            let control = input(unique);
+            assert!(matches!(deliver(&control), Ok(DispatchResult::Dispatched)));
+            let collapsed: Value = serde_json::from_str(&control).unwrap();
+            for duplicate in duplicates {
+                let raw = input(duplicate);
+                // Ordinary JSON parsing would erase the conflict and pass this control.
+                assert!(serde_json::from_str::<Value>(&raw).unwrap() == collapsed);
+                assert!(deliver(&raw).is_err());
+            }
+            assert_eq!(
+                (probe.selected.get(), probe.checks.get(), probe.calls.get()),
+                (1, 1, 1)
+            );
+        }
+    }
+}

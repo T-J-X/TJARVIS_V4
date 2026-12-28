@@ -414,3 +414,63 @@ fn absent_and_single_content_values_keep_their_original_shape() {
         }
     }
 }
+
+#[test]
+fn repeated_actor_paths_cannot_replace_the_original_identity() {
+    for kind in [
+        "GUILD_MEMBER_ADD",
+        "MESSAGE_CREATE",
+        "INTERACTION_CREATE",
+        "UNKNOWN_EVENT",
+    ] {
+        for members in [
+            r#""user":{"id":"tenant-alpha"},"u\u0073er":null"#,
+            r#""author":null,"\u0061uthor":{"id":"tenant-beta"}"#,
+            r#""member":{"user":null},"memb\u0065r":{"user":{"id":"tenant-beta"}}"#,
+            r#""member":{"user":{"id":"a"},"\u0075ser":{"id":"a"}}"#,
+            r#""user":{"id":null,"i\u0064":"resource-gamma"}"#,
+            r#""user":{"id":"a","id":"a"}"#,
+            r#""author":{"\u0069d":"resource-gamma","id":7423579}"#,
+            r#""member":{"user":{"id":"tenant-alpha","id":"tenant-beta"}}"#,
+            r#""member":{"user":{"id":[],"i\u0064":{}}}"#,
+        ] {
+            reject_duplicate(kind, members);
+        }
+    }
+}
+
+#[test]
+fn actor_identity_checks_are_limited_to_direct_consumed_paths() {
+    for input in [
+        r#"{"d":{
+            "user":{"id":"alpha","tag":"first","tag":"last","extra":{"id":"a","id":"b"}},
+            "author":{"id":"beta","user":{"id":1,"id":2}},
+            "member":{"id":1,"id":2,"user":{"id":"gamma","details":[{"id":3,"id":4}]}},
+            "unrelated":{"user":null,"user":{"id":1,"id":2}},
+            "others":[{"member":null,"member":{"user":{"id":"a","id":"b"}}}]
+        },"op":0,"t":"UNKNOWN_EVENT"}"#,
+        r#"{"op":0,"t":"GUILD_MEMBER_ADD","d":{"user":[{"id":1,"id":2}],"member":false}}"#,
+        r#"{"op":0,"t":"INTERACTION_CREATE","d":{"author":null,"member":{"user":"opaque"}}}"#,
+        r#"{"op":1,"d":[{"user":null,"user":{"id":"a","id":"b"}}]}"#,
+    ] {
+        let expected: Value = serde_json::from_str(input).unwrap();
+        for raw in parse_both(input) {
+            let event = NormalizedGatewayEvent::from_raw(raw.unwrap()).unwrap();
+            assert_eq!(event.payload, expected["d"]);
+        }
+    }
+}
+
+#[test]
+fn actor_paths_are_checked_before_materialization_from_bytes_or_a_reader() {
+    for input in [
+        r#"{"op":0,"d":{"author":{"id":null,"id":"resource-gamma"}}}"#,
+        r#"{"op":0,"d":{"user":{"id":"tenant-alpha"},"user":null}}"#,
+        r#"{"op":0,"d":{"member":{"user":{"id":null,"id":"tenant-beta"}}}}"#,
+    ] {
+        let bytes = input.as_bytes();
+        serde_json::from_slice::<Value>(bytes).unwrap();
+        assert!(serde_json::from_slice::<RawGatewayEvent>(bytes).is_err());
+        assert!(serde_json::from_reader::<_, RawGatewayEvent>(bytes).is_err());
+    }
+}
