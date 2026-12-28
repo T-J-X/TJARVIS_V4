@@ -1,4 +1,6 @@
-//! Metadata-only fanout planning for one automatic mesh message create.
+//! Metadata-only planning for new mesh messages and recorded copies.
+
+pub mod mapped_changes;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

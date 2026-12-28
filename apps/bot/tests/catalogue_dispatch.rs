@@ -26,6 +26,8 @@ mod boost_transition;
 mod capsule_reveal;
 #[path = "fixtures/channel_rename.rs"]
 mod channel_rename;
+#[path = "fixtures/copy_selection.rs"]
+mod copy_selection;
 #[path = "fixtures/counting_turns.rs"]
 mod counting_turns;
 #[path = "fixtures/currency_check.rs"]

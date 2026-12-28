@@ -87,3 +87,22 @@ mapping snapshot and prior copies. Never treat missing mappings as empty.
 still precede real delivery. A mesh-only delivery needs an agreed route ID
 for the retry key. Manual translation, editing, deletion, reactions,
 retention jobs, the visual builder and full module acceptance remain open.
+
+### Recorded copy selection
+
+For an automatic edit or deletion, select only existing copies of the
+exact original in the chosen guild and mesh. Use the full, current
+[message mappings](../implementation/flagship-schemas/translations-schema.md)
+across all meshes and routes. A copy can never become an original.
+Discard the whole selection if a selected destination also acts as an
+original. A new destination cannot receive a historical edit by default.
+
+| Check | Evidence |
+| --- | --- |
+| Copy addresses | Run `cargo test --locked -p tjarvis-modules --lib translations::mapped_changes::`. Verify exact source and target message IDs, channel bindings, per-mesh selection, intent and conflicting chains. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch copy_selection`. Exercise creation alongside edits and deletions, echoes, missing grants, foreign guilds, removed routes and unrelated events. |
+
+Only an address and change kind are selected. The caller must establish
+origin, current access, retention, node eligibility, webhook ownership and
+snapshot completeness before use. No message body is used, no quota is
+reserved and no copy is created, edited or deleted.
