@@ -1,4 +1,6 @@
-//! Offline diagnostics for a configured welcome role.
+//! Offline diagnostics and retry checks for a configured welcome role.
+
+pub mod retry;
 
 use tjarvis_core::is_valid_runtime_guild_id;
 use tjarvis_discord::gateway::{Capability, DispatchContext, ModuleHealthState, SyncState};

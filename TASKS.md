@@ -47,7 +47,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Staff notification examples and anonymous history isolation |
 | [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Panel binding, duplicate interactions and [staff claim checks](modules/02-tickets-and-transcripts.md#staff-claim-preview) |
 | [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Target-specific ban checks, case retries and [private case links](modules/04-moderation-and-auto-mod.md#private-case-links) |
-| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | Synced welcome roles, intent and hierarchy |
+| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | Synced roles, intent, hierarchy and [delayed welcome roles](modules/03-onboarding-welcome-and-goodbye.md#delayed-welcome-roles) |
 | [Events](modules/07-events.md#local-acceptance--reminder-selection) | Due reminders, cancellation and rescheduling |
 | [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Guild-scoped mesh destinations, mapping reuse and echo suppression |
 | [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Join thresholds, member intent and per-guild sampling windows |

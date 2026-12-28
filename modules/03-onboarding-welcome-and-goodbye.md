@@ -87,3 +87,20 @@ No state is stored. The platform still needs to exclude managed and unsafe
 roles, verify fresh permissions and membership at execution time, and
 coordinate delayed retries. Delivery, role assignment, the visual editor,
 Studio access decisions and full module acceptance remain open.
+
+### Delayed welcome roles
+
+A delayed welcome role belongs to one verified join. Pin the original
+guild, member, join instant and role. A gateway sequence or a member ID
+alone cannot distinguish two joins. Supply no observation after a
+departure, a gap in membership evidence or an incomplete read.
+
+| Check | Evidence |
+| --- | --- |
+| Retry eligibility | Run `cargo test --locked -p tjarvis-bot --lib onboarding::retry::`. A rejoin, changed role, uncertain prior result, held role or stale observation stops the old attempt. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch welcome_check`. Verify the original join against an independent identity, then recheck the current plan, assignment approval, role health and guild. |
+
+The caller supplies one fresh observation and verifies continuous
+membership. A positive result only identifies a candidate. Scheduling,
+cancellation, [atomic replay protection and rate limits](../implementation/04-rate-limit-idempotency-contract.md)
+remain separate requirements. No retry is queued or executed here.

@@ -80,6 +80,8 @@ mod ticket_intake;
 mod vanity_route;
 #[path = "fixtures/voice_observation.rs"]
 mod voice_observation;
+#[path = "fixtures/welcome_check.rs"]
+mod welcome_check;
 #[path = "fixtures/welcome_role.rs"]
 mod welcome_role;
 use fixtures::{DECLARED_ONLY, SUBSCRIBERS, UNROUTED};
