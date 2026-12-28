@@ -1,5 +1,7 @@
-//! Offline health check for the configured default staff log channel.
-//! No event, actor, message body or webhook data enters this check.
+//! Offline staff-channel health and private audit metadata summaries.
+//! The channel check uses no event, actor, message body or webhook data.
+
+pub mod summary;
 
 use std::time::SystemTime;
 

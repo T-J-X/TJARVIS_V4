@@ -107,3 +107,30 @@ The check reads no history or message text and stores nothing. A positive
 result establishes channel health only. It cannot grant access or post a
 notification. [Permission drift](../implementation/22-permission-health-check-contract.md)
 still needs a trusted source of fresh channel and role observations.
+
+### Count alias activity by severity
+
+An authorized reviewer can use the [offline summary](../crates/modules/src/audit/summary.rs)
+to answer a narrow question such as how many failed alias operations were
+recorded as warnings. Select one exact [alias action](../implementation/21-audit-event-taxonomy.md)
+and supply a complete, bounded batch for all five actions in one guild.
+The UTC interval includes its start and excludes its end. Total each
+[recorded severity](../implementation/high-risk-schemas/activity-audit-logging-schema.md)
+without inferring severity from the action.
+
+An empty, complete batch returns zero counts. An incomplete read, a
+sensitive row or a malformed or foreign record withholds the entire
+summary, even if the selected action differs. Treat a nil event UUID
+as missing. Within one batch, identical metadata for the same UUID counts
+once. A conflicting copy invalidates the result.
+
+| Acceptance check | Command |
+| --- | --- |
+| Time bounds, scope and duplicate events | `cargo test --locked --offline -p tjarvis-modules --lib audit::summary::` |
+| All five producer actions, shared IDs and private output | `cargo test --locked --offline -p tjarvis-modules --test alias_summary` |
+
+Before any lookup, authorize the reviewer for all five actions in the
+requested guild and interval. Check retention and read completeness.
+Keep totals private. The calculation reads no actor, alias, target or
+message, stores nothing and grants no access. The current audit repository
+lacks severity and sensitivity fields. Never invent defaults to connect it.
