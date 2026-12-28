@@ -1,8 +1,9 @@
-//! Offline checks for a proposed ban and a target's private case history.
+//! Offline checks for a proposed ban, private case history and content readiness.
 //! The caller supplies trusted scope, canonical IDs and a current platform check.
 //! This module cannot authorize a caller, reserve a key, write an audit or ban anyone.
 
 pub mod case_links;
+pub mod content_check;
 
 use std::fmt;
 

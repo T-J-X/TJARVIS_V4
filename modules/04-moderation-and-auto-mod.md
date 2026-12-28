@@ -83,6 +83,27 @@ contains a user identifier.
 A successful check cannot ban anyone. The existing command list and
 gateway subscriptions remain unchanged.
 
+### Custom Auto-Mod content readiness
+
+The [offline check](../crates/modules/src/moderation/content_check.rs) covers
+the [fallback without Message Content Intent](../implementation/flagship-schemas/moderation-schema.md#fallback-without-message-content-intent).
+Only a matching enabled rule can inspect the direct content field of a
+complete `MESSAGE_CREATE` in the selected guild. The caller supplies
+current read authority and intent independently of the frame. Missing or
+revoked evidence leaves the content callback untouched.
+
+| Check | Local evidence |
+| --- | --- |
+| Selection and privacy | `cargo test --locked -p tjarvis-modules --lib moderation::content_check::` checks exact scope, intent changes, empty text and unavailable fields. The result contains no body. |
+| Worker and dispatch | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch automod_dispatch::` checks excluded routes, conflicting grants, foreign rules and simulated frame claims. A member update may reach Moderation without reading content. |
+| Manual controls | Ban preflight still requires its own current capability and hierarchy decision. The optional intent supplies no action permissions. |
+
+The [test dispatcher](../apps/bot/tests/fixtures/automod_dispatch.rs) counts
+deferred module reads after gateway parsing. Production still needs verified
+access and intent evidence, rule evaluation, decision auditing, retry
+protection and enforcement. This check does no matching, logging,
+persistence or delivery.
+
 ### Private case links
 
 An authorized reviewer can check how many cases for one target have
