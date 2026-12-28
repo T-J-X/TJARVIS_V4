@@ -1,7 +1,7 @@
 //! Offline thread index observations for an authenticated, already routed dispatch.
 
 use tjarvis_core::is_valid_runtime_guild_id;
-use tjarvis_discord::gateway::NormalizedGatewayEvent;
+use tjarvis_discord::gateway::{NormalizedGatewayEvent, SyncState};
 
 /// Independently resolved for one thread and its parent. Never construct this
 /// from the event itself. Unknown or stale access and intent must be false.
@@ -35,6 +35,68 @@ fn valid_resource(id: &str) -> bool {
             .any(|c| matches!(c, '*' | ':') || c.is_control() || c.is_whitespace())
 }
 
+fn current_sequence(scope: ThreadScope<'_>) -> Option<u64> {
+    if !scope.parent_access_current
+        || !scope.thread_access_current
+        || !scope.thread_intent
+        || !is_valid_runtime_guild_id(scope.guild_id)
+        || ![scope.guild_id, scope.thread_id, scope.parent_id]
+            .into_iter()
+            .all(valid_resource)
+        || scope.thread_id == scope.parent_id
+        || scope.thread_id == scope.guild_id
+    {
+        return None;
+    }
+    scope.ordered_sequence
+}
+
+/// Caller-verified shard and nonsecret epoch label. Rotate the label
+/// whenever continuity is lost, including after a new identification.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ThreadStream<'a> {
+    pub shard_id: u32,
+    pub gateway_epoch: &'a str,
+}
+
+/// One independently identified index slot, without names or message content.
+pub struct ThreadIndexEntry<'a> {
+    pub guild_id: &'a str,
+    pub parent_id: &'a str,
+    pub thread_id: &'a str,
+    pub state: ThreadState,
+    pub stream: ThreadStream<'a>,
+    /// Last verified stream position, including unrelated frames since the
+    /// last thread change. Withhold across gaps or an unverified session.
+    pub reconciled_through: Option<u64>,
+}
+
+/// Recheck a retained entry for an already authorized read. Resolve visibility
+/// and sync health for this exact slot on each read, independently of the entry.
+/// After revocation, withhold Healthy until reconciled in the current session.
+/// A matching sequence alone cannot establish continuity or grant access.
+pub fn visible_thread_state(
+    scope: ThreadScope<'_>,
+    entry: &ThreadIndexEntry<'_>,
+    current_stream: ThreadStream<'_>,
+    sync_state: &SyncState,
+) -> Option<ThreadState> {
+    if !matches!(sync_state, SyncState::Healthy)
+        || !valid_resource(current_stream.gateway_epoch)
+        || current_stream != entry.stream
+        || current_sequence(scope)? != entry.reconciled_through?
+        || scope.guild_id != entry.guild_id
+        || scope.parent_id != entry.parent_id
+        || scope.thread_id != entry.thread_id
+    {
+        return None;
+    }
+    match entry.state {
+        ThreadState::Live | ThreadState::Archived => Some(entry.state),
+        ThreadState::Absent | ThreadState::Deleted => None,
+    }
+}
+
 /// Return only changed observations for a known, current index entry. None
 /// leaves it untouched and does not acknowledge a frame or authorize a write.
 /// Raw frames must have unambiguous identifiers and archive metadata before
@@ -47,17 +109,8 @@ pub fn observe_thread(
     use ThreadState::*;
 
     if event.source_op != 0
-        || !scope.parent_access_current
-        || !scope.thread_access_current
-        || !scope.thread_intent
-        || scope.ordered_sequence? != event.sequence?
-        || !is_valid_runtime_guild_id(scope.guild_id)
+        || current_sequence(scope)? != event.sequence?
         || event.guild_id.as_deref() != Some(scope.guild_id)
-        || ![scope.guild_id, scope.thread_id, scope.parent_id]
-            .into_iter()
-            .all(valid_resource)
-        || scope.thread_id == scope.parent_id
-        || scope.thread_id == scope.guild_id
         || event.payload.get("guild_id")?.as_str()? != scope.guild_id
         || event.payload.get("id")?.as_str()? != scope.thread_id
         || event.payload.get("parent_id")?.as_str()? != scope.parent_id
@@ -105,6 +158,132 @@ mod tests {
         });
         NormalizedGatewayEvent::from_raw(RawGatewayEvent::from_json_str(&raw.to_string()).unwrap())
             .unwrap()
+    }
+
+    const STREAM: ThreadStream<'static> = ThreadStream {
+        shard_id: 2,
+        gateway_epoch: "stream-a",
+    };
+
+    fn entry(state: ThreadState) -> ThreadIndexEntry<'static> {
+        ThreadIndexEntry {
+            guild_id: "guild",
+            parent_id: "parent",
+            thread_id: "thread",
+            state,
+            stream: STREAM,
+            reconciled_through: Some(41),
+        }
+    }
+
+    #[test]
+    fn equal_sequences_do_not_make_streams_interchangeable() {
+        let mut slot = entry(Live);
+        let read = |slot: &ThreadIndexEntry<'_>, stream| {
+            visible_thread_state(scope(), slot, stream, &SyncState::Healthy)
+        };
+        for current in [
+            ThreadStream {
+                shard_id: 3,
+                ..STREAM
+            },
+            ThreadStream {
+                gateway_epoch: "stream-b",
+                ..STREAM
+            },
+        ] {
+            slot.stream = STREAM;
+            assert_eq!(read(&slot, current), None);
+            slot.stream = current;
+            assert_eq!(read(&slot, current), Some(Live));
+            assert_eq!(read(&slot, STREAM), None);
+        }
+        for label in ["", "*", " stream-a", "a:b", "a\nb"] {
+            slot.stream = ThreadStream {
+                gateway_epoch: label,
+                ..STREAM
+            };
+            assert_eq!(read(&slot, slot.stream), None);
+        }
+    }
+
+    #[test]
+    fn restored_visibility_requires_a_reconciled_slot_even_without_a_new_thread_event() {
+        for state in [Live, Archived] {
+            let mut slot = entry(state);
+            let mut current = scope();
+            assert_eq!(
+                visible_thread_state(current, &slot, STREAM, &SyncState::Healthy),
+                Some(state)
+            );
+            current.thread_access_current = false;
+            assert_eq!(
+                visible_thread_state(current, &slot, STREAM, &SyncState::Healthy),
+                None
+            );
+            current = scope();
+            for health in [
+                SyncState::NeverSynced,
+                SyncState::Running,
+                SyncState::RequiresSync,
+                SyncState::Failed,
+            ] {
+                assert_eq!(visible_thread_state(current, &slot, STREAM, &health), None);
+            }
+            current.ordered_sequence = Some(47);
+            assert_eq!(
+                visible_thread_state(current, &slot, STREAM, &SyncState::Healthy),
+                None
+            );
+            slot.reconciled_through = Some(47);
+            assert_eq!(
+                visible_thread_state(current, &slot, STREAM, &SyncState::Healthy),
+                Some(state)
+            );
+        }
+    }
+
+    #[test]
+    fn hidden_or_unrelated_slots_disclose_no_state() {
+        let read = |scope, entry: &ThreadIndexEntry<'_>| {
+            visible_thread_state(scope, entry, STREAM, &SyncState::Healthy)
+        };
+        for state in [Absent, Deleted] {
+            assert_eq!(read(scope(), &entry(state)), None);
+        }
+        let mut slot = entry(Live);
+        let mut current = scope();
+        current.parent_access_current = false;
+        assert_eq!(read(current, &slot), None);
+        current = scope();
+        current.thread_intent = false;
+        assert_eq!(read(current, &slot), None);
+        current = scope();
+        current.ordered_sequence = None;
+        assert_eq!(read(current, &slot), None);
+        slot.reconciled_through = None;
+        assert_eq!(read(current, &slot), None);
+        assert_eq!(read(scope(), &slot), None);
+        for foreign in [
+            ThreadIndexEntry {
+                guild_id: "other",
+                ..entry(Live)
+            },
+            ThreadIndexEntry {
+                parent_id: "other",
+                ..entry(Live)
+            },
+            ThreadIndexEntry {
+                thread_id: "other",
+                ..entry(Live)
+            },
+            ThreadIndexEntry {
+                reconciled_through: Some(42),
+                ..entry(Live)
+            },
+        ] {
+            assert_eq!(read(scope(), &foreign), None);
+        }
     }
 
     #[test]
