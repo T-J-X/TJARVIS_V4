@@ -97,12 +97,13 @@ pub fn eligible_for_attempt(
         return false;
     }
 
+    // A 429 for this occurrence must follow an eligible attempt.
+    let earliest_attempt = requested.due_at.max(requested.cooldown_until);
     current.reminder == requested
         && current.as_of == now
         && current.bump_verified
         && current.cancellation_clear
-        && requested.due_at <= now
-        && requested.cooldown_until <= now
+        && earliest_attempt <= now
         && target.reminder == requested
         && target.as_of == now
         && target.module_enabled
@@ -116,7 +117,9 @@ pub fn eligible_for_attempt(
         && delivery.attempt_allowed
         && match delivery.attempt {
             Attempt::First => true,
-            Attempt::After429 { reset_at } => reset_at.is_some_and(|reset| reset <= now),
+            Attempt::After429 { reset_at } => {
+                reset_at.is_some_and(|reset| (earliest_attempt..=now).contains(&reset))
+            }
         }
 }
 
@@ -215,6 +218,30 @@ mod tests {
             let mut unknown = ready;
             unknown.delivery.attempt = Attempt::After429 { reset_at: None };
             assert!(!unknown.allows(REQUEST, now));
+        }
+    }
+
+    #[test]
+    fn reset_before_either_deadline_cannot_release_a_retry() {
+        let early = UNIX_EPOCH + STEP;
+        let eligible = early + STEP;
+        let now = eligible + STEP;
+        for (due_at, cooldown_until) in [(early, eligible), (eligible, early)] {
+            let request = Reminder {
+                due_at,
+                cooldown_until,
+                ..REQUEST
+            };
+            let retry = |reset| {
+                let attempt = Attempt::After429 {
+                    reset_at: Some(reset),
+                };
+                Evidence::fresh(request, now, attempt).allows(request, now)
+            };
+            assert!(!retry(early));
+            assert!(retry(eligible));
+            assert!(retry(now));
+            assert!(!retry(now + STEP));
         }
     }
 

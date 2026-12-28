@@ -67,6 +67,12 @@ occurrence with its current guild, channel, role, deadlines and delivery
 history. The role must still be able to see the destination. Bot send
 and mention permissions alone cannot establish that.
 
+Pin the due time and cooldown deadline to the same occurrence across
+retries. A reset from that occurrence's HTTP 429 must be at or after
+both deadlines and must have elapsed. Timing alone cannot identify the
+operation. Central delivery still verifies the reset's origin, current
+route and global limits, retry budget and prior outcomes.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Attempt | Run `cargo test --locked -p tjarvis-modules --lib bump::`. Require the due time and cooldown to have elapsed. Verify authorization, visibility, cancellation and central delivery clearance again on retry. |

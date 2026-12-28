@@ -227,3 +227,43 @@ fn reset_requires_a_fresh_eligible_plan_and_send_and_mention_rights() {
     assert!(!slot.observe(&restored, reset + TICK, Complete));
     assert_eq!((slot.attempts, slot.completions), (2, 1));
 }
+
+#[test]
+fn a_429_reset_before_either_pinned_deadline_cannot_qualify_on_replay() {
+    use SimulatedResult::Complete;
+    let a = plan(rows("a", 1, "live", &["active"]));
+    let b = plan(rows("b", 1, "live", &["active"]));
+    let early = UNIX_EPOCH + TICK;
+    let boundary = early + TICK;
+    for (due_at, cooldown_until) in [(boundary, early), (early, boundary), (boundary, boundary)] {
+        // Simulate independent central histories for the same local identifiers.
+        let retry = |guild, reset| {
+            let mut slot = Slot::new(guild);
+            slot.reminder.due_at = due_at;
+            slot.reminder.cooldown_until = cooldown_until;
+            slot.attempt = Attempt::After429 {
+                reset_at: Some(reset),
+            };
+            slot
+        };
+        let mut first = retry("a", early);
+        let mut second = retry("b", boundary);
+        assert_eq!(first.reminder.reminder_id, second.reminder.reminder_id);
+
+        // Both deadlines have elapsed. Only B's reset reaches the later one.
+        assert!(!first.observe(&a, boundary, Complete));
+        assert!(second.observe(&b, boundary, Complete));
+        assert!(!first.observe(&a, boundary + TICK, Complete));
+        assert_eq!((first.attempts, first.completions), (0, 0));
+
+        // Correct A's history without changing the occurrence or either deadline.
+        first.attempt = Attempt::After429 {
+            reset_at: Some(boundary),
+        };
+        assert!(first.observe(&a, boundary + TICK, Complete));
+        assert!(!first.observe(&a, boundary + TICK + TICK, Complete));
+        assert!(!second.observe(&b, boundary + TICK + TICK, Complete));
+        assert_eq!((first.attempts, first.completions), (1, 1));
+        assert_eq!((second.attempts, second.completions), (1, 1));
+    }
+}
