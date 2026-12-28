@@ -123,13 +123,16 @@ callback. Utilities keeps its own explicit grant. The same guild-local
 message IDs in a second guild cannot reuse the first receipt.
 
 The exercise separately passes either no grants or a manual View grant
-to the permission evaluator. Only the selected viewer gets a positive
-View decision. Neither case supplies Publish authority. These inputs
+to the permission evaluator. Only the context with that grant receives
+a positive View decision. Neither case supplies Publish authority. These inputs
 do not authenticate an actor, prove customer ownership or decide whether
 a real dashboard may display a record.
 
 Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch sku_mesh`.
-Both tests must run. The fixture supplies origin and intent separately,
+All three tests must run. A recorded one-way copy that conflicts with
+the pending mesh target makes the mapping ambiguous. Changing just its
+route ID to an unrelated one restores the expected destination.
+The fixture supplies origin and intent separately,
 uses no message bodies and performs no webhook, provider or billing call.
 It exercises fresh evaluations only. An old plan is still stale until
 the platform replaces or invalidates it.
@@ -137,11 +140,13 @@ the platform replaces or invalidates it.
 ### Native route preview
 
 Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch receipt_route`.
-Both tests use a synthetic guild grant, the worker's serialized plan,
+All three tests use a synthetic guild grant, the worker's serialized plan,
 compiled dispatch and a [one-way route](../modules/08-translations-and-language-mesh.md).
 An existing Spanish copy leaves one German destination on the same
 channel pair. Only that route should ask for a matching webhook alias.
 An empty, foreign, disabled or ambiguous alias result yields no target.
+If a recorded mesh copy conflicts with the pending route, planning stops
+before alias lookup. An unrelated mesh ID leaves the route available.
 Nothing switches to embedded delivery.
 
 Delete the only grant and compile again at the same instant. No module

@@ -2,8 +2,8 @@
 
 Use `main` in the private `T-J-X/TJARVIS_V4` repository as the source of
 truth. On 2026-12-28 the verified signed parent was
-`0216a88a97718c8aafd184cf032cea02e531a64d` with tree
-`f3239b103e82eeba400a128714e976002799636d`. Recheck the head and open
+`24f5c5ad25df6f8b2ae1c9fe93891213db7d5ad0` with tree
+`e90baa23cc9432fd2ff8dddc823d3dc5c7df7dcf`. Recheck the head and open
 reviews before editing or signing. Queued changes can advance independently.
 
 ## Foundation review
@@ -20,6 +20,7 @@ does not establish acceptance, deployment or customer availability.
 | Dashboard | Run `pnpm --dir apps/dashboard run test` with a populated Cargo cache, then `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
 | API | Compare the catalogue with all 35 manifest entries. The dashboard suite checks 11 anonymous reads and seven blocked actions. [Client checks](docs/anonymous-api-access.md#dashboard-response-checks) reject invalid recipients in returned rules. Before transport they block wildcard guilds on 15 routes and wildcard module targets on three actions. |
 | Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers), [message content](docs/gateway-normalization.md#message-content) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope` and `compiled_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
+| Dispatch | Recheck [nested actor IDs](docs/gateway-normalization.md#nested-user-and-author-ids) and [interaction message IDs](docs/gateway-normalization.md#interaction-message-source) through compiled handlers. Check the [worker version range](docs/compiled-gateway.md#worker-version-range) before selecting a handler. |
 | Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. [Compare two role checks](docs/catalogue-routing-tests.md#when-the-bots-highest-role-changes) after hierarchy or channel access changes. |
 | Webhooks | Check [alias scope](docs/webhook-projection.md) separately from an exact delivery target. Use synthetic identifiers without sending a message. |
 
@@ -29,19 +30,20 @@ does not establish acceptance, deployment or customer availability.
   the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
   in a fresh build directory, followed by the applicable browser suites.
   Verify the README images against the rendered preview if the dashboard changes.
-- **Access.** Recheck a synthetic Translations receipt and its revocation
-  alongside independent permission decisions and Utilities dispatch.
-  Use the [receipt and routing checks](docs/access-boundaries.md).
-  Confirm each filtered command ran tests. Keep receipt validity separate
-  from customer authentication and invalidation of cached plans.
+- **Access.** Extend the [receipt and routing checks](docs/access-boundaries.md)
+  to edits and deletes of recorded one-way copies. Recompile after revocation
+  and at expiry. Check that Utilities keeps its own grant and that viewer
+  permissions cannot reactivate Translations. Keep customer authentication
+  and invalidation of cached plans separate.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
   and the catalogue differences below before enabling real access.
   Absent or ambiguous grants stay locked.
 - **Module work.** Follow the [locked build order](README.md#build-order-lock).
-  For the next dashboard checks, try a disabled Moderation example,
-  then welcome and goodbye messages. In Events, compare each selected
-  channel with the exact webhook destination. Check each example when
-  switching servers. Keep actions disabled while prerequisites are open.
+  Retest the [eight example modules](implementation/28-codex-workspace-setup.md#reproduce-checks)
+  when switching servers. Include disabled Moderation, welcome and goodbye
+  messages and the Events destination picker. Next, check how one sample
+  event appears on a card, in a channel, at signup, on a waitlist and as a
+  reminder. Keep actions disabled while prerequisites are open.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
 
@@ -66,14 +68,14 @@ These offline slices use synthetic inputs and leave live operations disabled.
 
 | Module | What the slice checks |
 | --- | --- |
-| [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Notification examples, anonymous history isolation and [staff channel privacy](modules/05-activity-and-audit-logging.md#recheck-the-staff-channel) |
-| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Panel binding, duplicate interactions, [required fields](modules/02-tickets-and-transcripts.md#required-fields-on-a-selected-form) and [staff claims](modules/02-tickets-and-transcripts.md#staff-claim-preview) |
-| [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Ban checks, [private case links](modules/04-moderation-and-auto-mod.md#private-case-links) and [message-specific read permission](modules/04-moderation-and-auto-mod.md#custom-auto-mod-content-readiness) |
-| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | [Welcome channels](modules/03-onboarding-welcome-and-goodbye.md#welcome-and-goodbye-channels), intent, hierarchy and [initial and delayed role checks](modules/03-onboarding-welcome-and-goodbye.md#delayed-welcome-roles) |
-| [Events](modules/07-events.md#local-acceptance--reminder-selection) | Reminder timing, [occurrence channels](modules/07-events.md#channels-for-scheduled-occurrences) and [private signup counts](modules/07-events.md#private-signup-counts) |
-| [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Mesh destinations, echo suppression, [route overlap](modules/08-translations-and-language-mesh.md#single-direction-route-preview) and [recorded copies](modules/08-translations-and-language-mesh.md#recorded-copy-selection) |
-| [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Exact join window, guild threshold, member intent and [verified role preflight](modules/12-verification-and-anti-raid.md#verified-role-preflight) |
-| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules and mandatory [DM and delete cooldown evidence](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) before content access |
+| [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Notification examples, anonymous history isolation, [staff channel privacy](modules/05-activity-and-audit-logging.md#recheck-the-staff-channel) and [severity counts](modules/05-activity-and-audit-logging.md#count-alias-activity-by-severity) |
+| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Panel binding, duplicate interactions, [required fields](modules/02-tickets-and-transcripts.md#required-fields-on-a-selected-form), [staff claims](modules/02-tickets-and-transcripts.md#staff-claim-preview) and [destination checks](modules/02-tickets-and-transcripts.md#recheck-ticket-destinations) |
+| [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Ban checks, [private case links](modules/04-moderation-and-auto-mod.md#private-case-links), [message-specific read permission](modules/04-moderation-and-auto-mod.md#custom-auto-mod-content-readiness) and [retry checks](modules/04-moderation-and-auto-mod.md#compare-a-recorded-ban-on-retry) |
+| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | [Welcome channels](modules/03-onboarding-welcome-and-goodbye.md#welcome-and-goodbye-channels), intent, hierarchy, [initial and delayed role checks](modules/03-onboarding-welcome-and-goodbye.md#delayed-welcome-roles) and [member joins](modules/03-onboarding-welcome-and-goodbye.md#check-a-member-join) |
+| [Events](modules/07-events.md#local-acceptance--reminder-selection) | Reminder timing, [occurrence channels](modules/07-events.md#channels-for-scheduled-occurrences), [private signup counts](modules/07-events.md#private-signup-counts) and [waitlist records](modules/07-events.md#compare-waitlist-records) |
+| [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Mesh destinations, echo suppression, [route overlap](modules/08-translations-and-language-mesh.md#single-direction-route-preview), [recorded copies](modules/08-translations-and-language-mesh.md#recorded-copy-selection) and [one-way copies](modules/08-translations-and-language-mesh.md#find-a-recorded-one-way-copy) |
+| [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Exact join window, guild threshold, member intent, [verified role preflight](modules/12-verification-and-anti-raid.md#verified-role-preflight) and [welcome channels](modules/12-verification-and-anti-raid.md#check-the-welcome-channel-before-verification) |
+| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules, mandatory [DM and delete cooldown evidence](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) before content access and [single-channel rules](modules/13-auto-responder-and-triggers.md#restrict-a-literal-rule-to-one-channel) |
 | [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and separate checks for repeated interactions and submissions |
 | [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join between two guild snapshots and a single usage increase |
 | [Trust and Watchlist](modules/28-trust-and-watchlist-system.md#local-acceptance--restricted-watchlist-check) | Current reviewer authority before a private member lookup |
