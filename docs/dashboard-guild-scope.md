@@ -20,6 +20,11 @@ module access before any real data or changes are enabled. See
 - [x] All 35 cards are visible. The 34 launch links preserve the server.
   Unknown modules return 404. Music stays on the roadmap. A known module
   without matching configuration shows an empty state.
+- [x] Each catalogue filter has a stable name, a separate count with
+  singular or plural units, and a pressed state. Tab reaches the first
+  filter from search. Space and Enter select filters without moving
+  focus. Counts describe each status across the selected server, while
+  the results line reflects the current search.
 - [x] Events and Translations show only their matching sample aliases and
   the shared alias in the scoped preview. Browsing aliases cannot authorize
   delivery. No test sends a Discord request or performs a write.

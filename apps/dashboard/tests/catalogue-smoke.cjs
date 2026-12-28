@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { expect } = require("playwright/test");
 
 async function checkCatalogue({ page, base, primary, width, fits }) {
   const path = base + "/modules";
@@ -13,6 +14,7 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
   const counts = primary
     ? { Attention: 1, Active: 1, Disabled: 32, Roadmap: 1 }
     : { "No status": 34, Roadmap: 1 };
+  const firstStatus = primary ? "Attention" : "No status";
   const order = Object.entries(counts).flatMap(([label, n]) => Array(n).fill(label));
 
   async function results(n) {
@@ -21,6 +23,36 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
     assert.equal(await cards.count(), n, path);
     assert.equal(new URL(page.url()).pathname, path);
     await fits(path);
+  }
+  async function checkFilters(selected) {
+    const seen = new Set();
+    assert.equal(await group.getByRole("button").count(), Object.keys(counts).length + 1);
+    for (const [name, n] of Object.entries({ All: 35, ...counts })) {
+      const option = button(name);
+      assert.equal(await option.count(), 1, "Expected one button named " + name);
+      assert.equal(await option.getAttribute("aria-pressed"), String(name === selected), name);
+      assert.equal(await option.getAttribute("aria-description"), null, name);
+      await expect(option).toHaveAccessibleDescription(n + (n === 1 ? " module" : " modules"));
+      const { id, visibleCount, clippedUnit } = await option.evaluate(node => {
+        const id = (node.getAttribute("aria-describedby") || "").trim();
+        const targets = Array.from(document.querySelectorAll("[id]")).filter(target => target.id === id);
+        const count = targets.length === 1 && node.contains(targets[0]) ? targets[0] : null;
+        const box = count?.getBoundingClientRect();
+        const unit = count?.querySelector("span");
+        const style = unit && getComputedStyle(unit);
+        return {
+          id,
+          visibleCount: !!box && box.width > 1 && box.height > 1 && getComputedStyle(count).visibility === "visible",
+          clippedUnit: !!unit && style.position === "absolute" && style.overflow === "hidden"
+            && unit.offsetWidth <= 1 && unit.offsetHeight <= 1,
+        };
+      });
+      assert.match(id, /^\S+$/, "One description reference for " + name);
+      assert.ok(!seen.has(id), "Reused description for " + name);
+      seen.add(id);
+      assert.ok(visibleCount && clippedUnit, "Expected a visible count and a screen reader unit for " + name);
+      assert.match(await option.innerText(), new RegExp("(?:^|\\D)" + n + "(?!\\d)"), name);
+    }
   }
   async function select(name) {
     const option = button(name);
@@ -48,13 +80,22 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
     await page.keyboard.press("Enter");
     assert.equal(await cards.first().locator("details").getAttribute("open"), null);
   }
-  assert.equal(await group.getByRole("button").count(), Object.keys(counts).length + 1);
-  for (const [name, n] of Object.entries({ All: 35, ...counts })) {
-    const option = button(name);
-    assert.equal(await option.getAttribute("aria-pressed"), String(name === "All"));
-    assert.equal(await option.getAttribute("aria-description"), n + (n === 1 ? " module" : " modules"));
-    assert.match(await option.innerText(), new RegExp("(?:^|\\D)" + n + "(?!\\d)"), name);
-  }
+  await checkFilters("All");
+
+  // Use the real tab order and Space at every width, including touch layouts.
+  await search.press("Tab");
+  assert.ok(await button("All").evaluate(node => node === document.activeElement));
+  await page.keyboard.press("Tab");
+  assert.ok(await button(firstStatus).evaluate(node => node === document.activeElement));
+  await page.keyboard.press("Space");
+  await results(counts[firstStatus]);
+  await checkFilters(firstStatus);
+  assert.ok(await button(firstStatus).evaluate(node => node === document.activeElement));
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await results(35);
+  assert.ok(await button("All").evaluate(node => node === document.activeElement));
+  await checkFilters("All");
   for (const [name, n] of Object.entries(counts)) {
     await select(name);
     await results(n);
@@ -81,8 +122,9 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
   assert.deepEqual((await cards.locator("h2, h3").allInnerTexts()).sort(),
     ["Server Management", "Translations & Language Mesh"]);
 
-  await select(primary ? "Attention" : "No status");
+  await select(firstStatus);
   await results(primary ? 1 : 2);
+  await checkFilters(firstStatus);
   assert.deepEqual(await cards.locator(".module-status-badge").allInnerTexts(),
     primary ? ["Attention"] : ["No status", "No status"]);
   assert.equal(await search.inputValue(), "Core");
@@ -92,7 +134,7 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
   await results(35);
   assert.ok(await search.evaluate((node) => node === document.activeElement));
   assert.equal(await search.inputValue(), "");
-  assert.equal(await button("All").getAttribute("aria-pressed"), "true");
+  await checkFilters("All");
   assert.equal(await clear.isVisible(), false);
   assert.deepEqual(await cards.locator(".module-status-badge").allInnerTexts(), order);
 }

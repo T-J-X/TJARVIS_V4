@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import type { displayStatus } from "@/app/components/module-health-badge";
 
 type Status = ReturnType<typeof displayStatus>;
@@ -19,6 +19,7 @@ export function CatalogueFilters({ items }: { items: ListingItem[] }): JSX.Eleme
   const [filter, setFilter] = useState<Filter>("All");
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  const descriptionPrefix = useId();
   const text = normalize(query);
   const ordered = [...items].sort((a, b) => priority.indexOf(a.status) - priority.indexOf(b.status));
   const visible = ordered.filter(({ fields, status }) =>
@@ -52,19 +53,23 @@ export function CatalogueFilters({ items }: { items: ListingItem[] }): JSX.Eleme
           />
         </label>
         <div className="catalogue-options" role="group" aria-label="Filter by status">
-          {filters.map((label) => {
+          {filters.map((label, index) => {
             const count = label === "All" ? items.length : items.filter((item) => item.status === label).length;
             if (label !== "All" && !count) return null;
+            const countId = `${descriptionPrefix}-count-${index}`;
             return (
               <button
                 key={label}
                 type="button"
                 aria-label={label}
-                aria-description={`${count} ${count === 1 ? "module" : "modules"}`}
+                aria-describedby={countId}
                 aria-pressed={filter === label}
                 onClick={() => setFilter(label)}
               >
-                {label} <span>{count}</span>
+                {label}{" "}
+                <span id={countId}>
+                  {count}<span className="sr-only">{count === 1 ? " module" : " modules"}</span>
+                </span>
               </button>
             );
           })}
