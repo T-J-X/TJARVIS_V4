@@ -12,7 +12,8 @@ use tjarvis_auth::{
 };
 use tjarvis_discord::gateway::{Capability, Dispatcher};
 use tjarvis_modules::translations::{
-    plan_mesh_create, MappingSnapshot, MeshNode, MeshSkip, MessageCreate, MessageMapping,
+    single_route::{RouteMapping, RouteSnapshot},
+    MeshNode, MeshSkip, MessageCreate, MessageMapping,
 };
 
 fn compile(guild: &str, snapshot: &[GuildReceipt<'_>], now: u64) -> CompiledRuntimeConfig {
@@ -61,12 +62,14 @@ enum Observation {
     NotRouted,
     UnknownOrigin,
     MissingIntent,
+    Skipped(MeshSkip),
     RemainingTarget,
 }
 
 struct Mesh {
     verified_origin: bool,
     intent: bool,
+    recorded_route: Option<&'static str>,
     seen: Cell<Observation>,
 }
 
@@ -101,37 +104,54 @@ impl Dispatcher for Mesh {
                 enabled: true,
             },
         );
-        let mappings = MappingSnapshot::new(
-            A,
-            &[MessageMapping {
+        let copied = RouteMapping {
+            route_id: None,
+            mapping: MessageMapping {
                 guild_id: A,
                 mesh_id: Some("mesh"),
                 source_channel_id: "original",
                 source_message_id: "message",
                 target_channel_id: "copied",
                 target_message_id: "copy",
-            }],
-        )
-        .unwrap();
+            },
+        };
+        let mut records = vec![copied];
+        if let Some(route_id) = self.recorded_route {
+            records.push(RouteMapping {
+                route_id: Some(route_id),
+                mapping: MessageMapping {
+                    mesh_id: None,
+                    target_channel_id: "remaining",
+                    target_message_id: "route-copy",
+                    ..copied.mapping
+                },
+            });
+        }
+        let snapshot = RouteSnapshot::new(A, &records).unwrap();
         let source = MessageCreate {
             guild_id: event.guild_id.as_deref().unwrap(),
             channel_id: event.payload["channel_id"].as_str().unwrap(),
             message_id: event.payload["id"].as_str().unwrap(),
         };
-        let result = plan_mesh_create(
+        let result = snapshot.plan_mesh_create(
             context.guild_id.as_deref().unwrap(),
             "mesh",
             self.intent,
             source,
             &nodes,
-            Some(&mappings),
         );
         if !self.intent {
             assert_eq!(result, Err(MeshSkip::MessageContentRequired));
             self.seen.set(Observation::MissingIntent);
             return DispatchResult::Ignored;
         }
-        let targets = result.unwrap();
+        let targets = match result {
+            Ok(targets) => targets,
+            Err(reason) => {
+                self.seen.set(Observation::Skipped(reason));
+                return DispatchResult::Ignored;
+            }
+        };
         assert_eq!(targets.len(), 1);
         let target = &targets[0];
         assert_eq!(
@@ -158,6 +178,16 @@ fn observe(
     verified_origin: bool,
     intent: bool,
 ) -> Observation {
+    observe_with_route(plan, guild, verified_origin, intent, None)
+}
+
+fn observe_with_route(
+    plan: &CompiledRuntimeConfig,
+    guild: &str,
+    verified_origin: bool,
+    intent: bool,
+    recorded_route: Option<&'static str>,
+) -> Observation {
     let frame = json!({"op":0,"s":1,"t":WIRE,"d":{"guild_id":guild,"channel_id":"original","id":"message"}});
     let raw = RawGatewayEvent::from_json_str(&frame.to_string()).unwrap();
     let event = NormalizedGatewayEvent::from_raw(raw).unwrap();
@@ -170,6 +200,7 @@ fn observe(
     let probe = Mesh {
         verified_origin,
         intent,
+        recorded_route,
         seen: Cell::new(Observation::NotRouted),
     };
     let result = dispatch_compiled(plan, &probe, &event, &context);
@@ -182,7 +213,10 @@ fn observe(
         (probe.seen.get(), result),
         (Observation::RemainingTarget, DispatchResult::Dispatched)
             | (
-                Observation::NotRouted | Observation::MissingIntent | Observation::UnknownOrigin,
+                Observation::NotRouted
+                    | Observation::MissingIntent
+                    | Observation::UnknownOrigin
+                    | Observation::Skipped(_),
                 DispatchResult::Ignored
             )
     ));
@@ -228,4 +262,17 @@ fn a_grant_cannot_establish_origin_intent_or_another_guild() {
     assert_eq!(observe(&a, B, true, true), Observation::NotRouted);
     assert_eq!(observe(&b, B, true, true), Observation::NotRouted);
     assert_eq!(observe(&a, A, true, true), Observation::RemainingTarget);
+}
+
+#[test]
+fn a_recorded_route_overlapping_the_pending_mesh_target_blocks_planning() {
+    let active = receipt("synthetic-current", 10, 40);
+    let plan = compile(A, &[active], 20);
+    // Only the recorded route ID changes. Both copies share the same original.
+    let check = |route_id| observe_with_route(&plan, A, true, true, Some(route_id));
+    assert_eq!(
+        check("mesh"),
+        Observation::Skipped(MeshSkip::AmbiguousMapping)
+    );
+    assert_eq!(check("other-route"), Observation::RemainingTarget);
 }

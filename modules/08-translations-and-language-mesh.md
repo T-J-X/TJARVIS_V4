@@ -109,11 +109,25 @@ the guild, alias, module and target channel. An unavailable or denied
 alias excludes that route. It never selects an embedded fallback. The
 embedded preview requires no alias lookup.
 
+For a guild using both modes, keep the route ID on every single-route
+copy. Use the same complete `RouteSnapshot` with `preview_single_routes`
+and `RouteSnapshot::plan_mesh_create`. The [mapping schema](../implementation/flagship-schemas/translations-schema.md#loop-prevention)
+uses the mesh or route ID in the loop key, then enforces uniqueness per
+destination. For the same guild, channel and original message, a recorded
+copy under the same ID and destination blocks a conflicting preview in
+either direction. The whole selection stops before an alias lookup.
+Distinct IDs or destinations remain independent.
+
+The mesh-only projection omits route IDs. It cannot check this overlap.
+Two previews against an empty snapshot cannot detect each other's
+pending selections. A preview never reserves the delivery.
+
 | Check | Command |
 | --- | --- |
 | Route selection, replay, language labels and mesh regressions | `cargo test --locked -p tjarvis-modules --lib translations::` |
 | Exact webhook scope and missing or ambiguous aliases | `cargo test --locked -p tjarvis-modules --test single_route_alias` |
 | Compiled dispatch, confirmed intent, grants and cross-guild isolation | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch single_route_dispatch::` |
+| Active receipt, mixed snapshots and exact overlap in both directions | `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch` |
 
 The caller verifies origin, current route mode, supported languages,
 access and channel capabilities independently. No message body, provider

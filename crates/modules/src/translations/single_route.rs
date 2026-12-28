@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use super::{
-    concrete_id, valid_language_label, MappingSnapshot, MeshSkip, MessageCreate, MessageMapping,
+    concrete_id, valid_language_label, MappingSnapshot, MeshNode, MeshSkip, MeshTarget,
+    MessageCreate, MessageMapping,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -66,11 +67,11 @@ impl<'a> RouteSnapshot<'a> {
         let mut copies = BTreeMap::new();
         for row in rows {
             let m = row.mapping;
-            if snapshot
+            let original = snapshot
                 .messages
                 .get(m.source_message_id)
-                .is_none_or(|binding| binding.is_copy)
-            {
+                .ok_or(MeshSkip::AmbiguousMapping)?;
+            if original.is_copy {
                 return Err(MeshSkip::AmbiguousMapping);
             }
             let route = match (row.route_id, m.mesh_id) {
@@ -79,7 +80,12 @@ impl<'a> RouteSnapshot<'a> {
                 (Some(_), None) => return Err(MeshSkip::InvalidIdentifier),
                 _ => return Err(MeshSkip::AmbiguousMapping),
             };
+            // Uniqueness covers the loop key and its destination together.
+            // The completed mesh index makes this independent of row order.
             if m.source_channel_id == m.target_channel_id
+                || original
+                    .mesh_targets
+                    .contains(&(route, m.target_channel_id))
                 || copies
                     .insert((m.source_message_id, route), m.target_channel_id)
                     .is_some()
@@ -88,6 +94,40 @@ impl<'a> RouteSnapshot<'a> {
             }
         }
         Ok(Self { snapshot, copies })
+    }
+
+    /// Use the complete, current route-aware index for a mixed guild. The
+    /// schema uses the mesh or route ID in the same loop key. If a recorded
+    /// route already occupies an eligible mesh destination under that ID,
+    /// withhold the entire preview. This does not reserve pending copies.
+    pub fn plan_mesh_create<'m>(
+        &self,
+        trusted_guild_id: &str,
+        mesh_id: &'m str,
+        message_content_confirmed: bool,
+        source: MessageCreate<'m>,
+        nodes: &[MeshNode<'m>],
+    ) -> Result<Vec<MeshTarget<'m>>, MeshSkip> {
+        let targets = super::plan_mesh_create(
+            trusted_guild_id,
+            mesh_id,
+            message_content_confirmed,
+            source,
+            nodes,
+            Some(&self.snapshot),
+        )?;
+        if self
+            .copies
+            .get(&(source.message_id, mesh_id))
+            .is_some_and(|&channel| {
+                targets
+                    .iter()
+                    .any(|target| target.target_channel_id == channel)
+            })
+        {
+            return Err(MeshSkip::AmbiguousMapping);
+        }
+        Ok(targets)
     }
 }
 
@@ -204,7 +244,8 @@ pub fn preview_single_routes<'a>(
     if current.snapshot.guild_id != trusted_guild_id {
         return Err(RouteSkip::ScopeMismatch);
     }
-    if let Some(binding) = current.snapshot.messages.get(source.message_id) {
+    let original = current.snapshot.messages.get(source.message_id);
+    if let Some(binding) = original {
         if binding.channel_id != source.channel_id {
             return Err(RouteSkip::AmbiguousMapping);
         }
@@ -224,6 +265,10 @@ pub fn preview_single_routes<'a>(
             return Err(RouteSkip::AmbiguousMapping);
         }
         let pending = route.enabled && from_source && previous.is_none();
+        let target = (route.route_id, route.target_channel_id);
+        if pending && original.is_some_and(|binding| binding.mesh_targets.contains(&target)) {
+            return Err(RouteSkip::AmbiguousMapping);
+        }
         let selector = (
             route.source_channel_id,
             route.target_channel_id,
@@ -465,6 +510,137 @@ mod tests {
             ),
             Err(RouteSkip::NoTargets)
         );
+    }
+
+    const OVERLAP: RouteMapping<'static> = RouteMapping {
+        route_id: None,
+        mapping: MessageMapping {
+            mesh_id: Some(NATIVE.route_id),
+            target_message_id: "mesh-copy",
+            ..COPY.mapping
+        },
+    };
+
+    #[test]
+    fn mesh_overlap_rejects_both_recording_orders() {
+        for rows in [[COPY, OVERLAP], [OVERLAP, COPY]] {
+            assert_eq!(
+                RouteSnapshot::new("guild", &rows).unwrap_err(),
+                MeshSkip::AmbiguousMapping
+            );
+        }
+    }
+
+    #[test]
+    fn mesh_overlap_requires_an_exact_pending_route_before_alias_lookup() {
+        let snapshot = RouteSnapshot::new("guild", &[OVERLAP]).unwrap();
+        let check = |routes: &[SingleRoute<'static>]| {
+            preview_single_routes("guild", true, SOURCE, routes, Some(&snapshot), no_lookup)
+        };
+        let earlier = SingleRoute {
+            route_id: "aa",
+            target_language: "fr",
+            ..NATIVE
+        };
+        for routes in [[earlier, NATIVE], [NATIVE, earlier]] {
+            assert_eq!(check(&routes), Err(RouteSkip::AmbiguousMapping));
+        }
+
+        // A different ID or destination remains independent.
+        let other = SingleRoute {
+            route_id: NATIVE.route_id,
+            target_channel_id: "elsewhere",
+            ..EMBED
+        };
+        assert_eq!(check(&[EMBED, other]).unwrap().len(), 2);
+        for inactive in [
+            SingleRoute {
+                enabled: false,
+                ..NATIVE
+            },
+            SingleRoute {
+                source_channel_id: "another",
+                ..NATIVE
+            },
+        ] {
+            let selected = check(&[inactive, EMBED]).unwrap();
+            assert_eq!(selected.len(), 1);
+            assert_eq!(selected[0].route().route_id, EMBED.route_id);
+        }
+    }
+
+    #[test]
+    fn mesh_overlap_blocks_the_entire_reverse_preview_only_for_an_eligible_target() {
+        let snapshot = RouteSnapshot::new("guild", &[COPY]).unwrap();
+        let [home, copied, other] =
+            [("from", "en"), ("to", "es"), ("other", "fr")].map(|(channel_id, language)| {
+                MeshNode {
+                    guild_id: SOURCE.guild_id,
+                    mesh_id: NATIVE.route_id,
+                    channel_id,
+                    language,
+                    enabled: true,
+                }
+            });
+        let plan = |nodes: &[MeshNode<'static>]| {
+            snapshot.plan_mesh_create("guild", NATIVE.route_id, true, SOURCE, nodes)
+        };
+        for nodes in [[home, copied, other], [other, copied, home]] {
+            assert_eq!(plan(&nodes), Err(MeshSkip::AmbiguousMapping));
+        }
+        let inactive = MeshNode {
+            enabled: false,
+            ..copied
+        };
+        for targets in [plan(&[home, inactive, other]), plan(&[home, other])] {
+            let selected = targets.unwrap();
+            assert_eq!(selected.len(), 1);
+            assert_eq!(selected[0].target_channel_id, "other");
+        }
+        let distinct = [home, copied].map(|node| MeshNode {
+            mesh_id: "independent",
+            ..node
+        });
+        let separate = snapshot
+            .plan_mesh_create("guild", "independent", true, SOURCE, &distinct)
+            .unwrap();
+        assert_eq!(separate.len(), 1);
+        assert_eq!(separate[0].target_channel_id, "to");
+    }
+
+    #[test]
+    fn mesh_overlap_preserves_identity_intent_and_echo_checks() {
+        let snapshot = RouteSnapshot::new("guild", &[COPY]).unwrap();
+        let nodes = [("from", "en"), ("to", "es")].map(|(channel_id, language)| MeshNode {
+            guild_id: SOURCE.guild_id,
+            mesh_id: NATIVE.route_id,
+            channel_id,
+            language,
+            enabled: true,
+        });
+        let plan = |guild, intent, source| {
+            snapshot.plan_mesh_create(guild, NATIVE.route_id, intent, source, &nodes)
+        };
+        let echo = MessageCreate {
+            channel_id: "to",
+            message_id: "copy",
+            ..SOURCE
+        };
+        assert_eq!(
+            plan("guild", false, SOURCE),
+            Err(MeshSkip::MessageContentRequired)
+        );
+        assert_eq!(plan("guild", true, echo), Err(MeshSkip::MappedEcho));
+        let foreign = MessageCreate {
+            guild_id: "other",
+            ..SOURCE
+        };
+        assert_eq!(plan("other", true, foreign), Err(MeshSkip::ScopeMismatch));
+        let unrelated = MessageCreate {
+            message_id: "other",
+            ..SOURCE
+        };
+        assert_eq!(plan("guild", true, unrelated).unwrap().len(), 1);
     }
 
     #[test]

@@ -91,6 +91,7 @@ enum Sample {
     UnknownOrigin,
     MissingIntent,
     RecordedCopy,
+    RecordedMesh(&'static str),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,7 +155,18 @@ impl Dispatcher for Native<'_> {
                 target_message_id: "copy",
             },
         };
-        let current = RouteSnapshot::new(A, &[mapped]).unwrap();
+        let mut records = vec![mapped];
+        if let Sample::RecordedMesh(mesh_id) = self.sample {
+            records.push(RouteMapping {
+                route_id: None,
+                mapping: MessageMapping {
+                    mesh_id: Some(mesh_id),
+                    target_message_id: "mesh-copy",
+                    ..mapped.mapping
+                },
+            });
+        }
+        let current = RouteSnapshot::new(A, &records).unwrap();
         let preview = preview_single_routes(
             context.guild_id.as_deref().unwrap(),
             !matches!(self.sample, Sample::MissingIntent),
@@ -343,4 +355,17 @@ fn a_receipt_never_supplies_origin_intent_or_a_native_alias() {
         );
     }
     assert_eq!(observe(&config, A, Original, &valid), (NativePreview, 1));
+}
+
+#[test]
+fn a_mesh_copy_overlapping_the_pending_native_route_stops_before_alias_lookup() {
+    let config = fresh(A, ReceiptState::Active, "live", false);
+    let aliases = [relay(A, true)];
+    // Keep the original, destination and recorded Spanish copy fixed.
+    let check = |mesh_id| observe(&config, A, Sample::RecordedMesh(mesh_id), &aliases);
+    assert_eq!(
+        check("route-de"),
+        (Observation::Skipped(RouteSkip::AmbiguousMapping), 0)
+    );
+    assert_eq!(check("other-mesh"), (Observation::NativePreview, 1));
 }
