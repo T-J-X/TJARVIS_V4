@@ -112,6 +112,9 @@ impl Probe {
                 name: "changed",
             },
             window: UpdateWindow {
+                guild_id: GUILD,
+                channel_id: TARGET.channel_id,
+                template_hash: "template-a",
                 now: last_success() + Duration::from_secs(600),
                 bucket_time: "window-b",
                 rate_limits_clear: true,
@@ -250,4 +253,42 @@ fn the_route_and_current_channel_must_both_allow_management() {
         probe.check(&active, &event, Skipped);
     }
     assert!(probe.keys.borrow().is_empty());
+}
+
+#[test]
+fn a_clear_window_for_another_rename_leaves_the_retry_key_unused() {
+    let config = plan(rows(GUILD, 1, "live", &["active"]));
+    let voice = frame(
+        "VOICE_STATE_UPDATE",
+        json!({"guild_id": GUILD, "channel_id": "voice", "user_id": "fixture"}),
+    );
+    let guild = scoped("GUILD_UPDATE", GUILD);
+    let current = Probe::due().window;
+    // Keep the bucket and instant fixed. The voice event prompts a check for display.
+    for other in [
+        UpdateWindow {
+            guild_id: "guild-b",
+            ..current
+        },
+        UpdateWindow {
+            channel_id: "voice",
+            ..current
+        },
+        UpdateWindow {
+            template_hash: "template-b",
+            ..current
+        },
+    ] {
+        let mut probe = Probe::due();
+        probe.window = other;
+        probe.check(&config, &voice, Skipped);
+        assert!(probe.keys.borrow().is_empty());
+
+        probe.window = current;
+        probe.check(&config, &voice, First);
+        probe.check(&config, &guild, Duplicate);
+        let keys = probe.keys.borrow();
+        assert_eq!(keys.len(), 1);
+        assert!(keys.contains("dynamic_channel:update:guild-a:display:template-a:window-b"));
+    }
 }

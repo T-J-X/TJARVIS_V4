@@ -68,6 +68,12 @@ render. Keep at least **600 elapsed seconds** between updates, even across
 window boundaries. Longer configured intervals still apply. No change
 means no candidate.
 
+Provide the guild, channel and template hash on `UpdateWindow` from the
+platform's independent rate-limit check. An open window for a different
+rename cannot be reused, even at the same instant with the same bucket
+label. Recheck the route and global limits for this target before retrying.
+An unrelated window leaves the retry key unused.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Cadence | Run `cargo test --locked -p tjarvis-modules dynamic_channels::`. Check elapsed time, template and channel identity, freshness, prior names and ambiguous keys. |
