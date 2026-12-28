@@ -32,6 +32,8 @@ mod currency_check;
 mod digest_preview;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
+#[path = "fixtures/giveaway_entry.rs"]
+mod giveaway_entry;
 #[path = "fixtures/inbox_review.rs"]
 mod inbox_review;
 #[path = "fixtures/invite_delta.rs"]
