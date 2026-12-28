@@ -7,7 +7,9 @@ use super::{
     exercise, frame, json, plan, rows, Cell, CompiledRuntimeConfig, Event, Excluded, InvalidScope,
     RawGatewayEvent, Subscribed, Unsupported,
 };
-use tjarvis_modules::utilities::{preview_poll, AnswerCount, PollAnswers, PollSnapshot};
+use tjarvis_modules::utilities::{
+    preview_poll, AnswerCount, Lead, PollAnswers, PollPreview, PollSnapshot, PollSummary,
+};
 
 const MODULE: &str = "utilities";
 
@@ -54,6 +56,38 @@ fn replayed_help_and_poll_votes_cannot_use_the_message_subscription() {
     }
 }
 
+// This test-only caller checks the worker plan and a separately supplied
+// visibility decision. The aggregate helper itself has no authority.
+fn request<'a>(
+    config: &CompiledRuntimeConfig,
+    trusted: PollSnapshot<'_>,
+    visibility: Option<(PollSnapshot<'_>, bool)>,
+    poll: PollAnswers<'a>,
+    counts: &[AnswerCount<'_>],
+    calls: &Cell<usize>,
+) -> Option<PollPreview<'a>> {
+    let enabled = config
+        .compiled_modules
+        .iter()
+        .any(|m| m.module_id == MODULE && m.enabled && !m.locked_by_entitlement);
+    if config.guild_id != trusted.guild_id || !enabled || visibility != Some((trusted, true)) {
+        return None;
+    }
+    calls.set(calls.get() + 1);
+    preview_poll(trusted, poll, counts)
+}
+
+#[track_caller]
+fn check_summary(summary: PollSummary, total: u64, expected: [(u64, &str, Option<Lead>); 2]) {
+    assert_eq!(summary.total_selections, total);
+    assert_eq!(summary.answers.len(), expected.len());
+    for (answer, (count, share, lead)) in summary.answers.iter().zip(expected) {
+        assert_eq!(answer.selections, count);
+        assert_eq!(answer.share.unwrap().to_string(), share);
+        assert_eq!(answer.lead, lead);
+    }
+}
+
 #[test]
 fn changing_guild_or_refreshing_answer_order_never_relabels_old_selections() {
     let a = PollSnapshot {
@@ -84,9 +118,18 @@ fn changing_guild_or_refreshing_answer_order_never_relabels_old_selections() {
         },
     ];
     let foreign = counts.map(|row| AnswerCount { snapshot: b, ..row });
-    let original = preview_poll(a, poll, &counts).unwrap();
+    let active = plan(rows("a", 1, "live", &["active"]));
+    let calls = Cell::new(0);
+    let original = request(&active, a, Some((a, true)), poll, &counts, &calls).unwrap();
+    assert_eq!(calls.replace(0), 1);
+    check_summary(
+        original.summary_for(poll).unwrap(),
+        4,
+        [(0, "0.00%", None), (4, "100.00%", Some(Lead::Sole))],
+    );
     assert_eq!(original.totals_for(poll).unwrap().selections, [0, 4]);
     assert!(original.totals_for(other).is_none());
+    assert!(original.summary_for(other).is_none());
     assert!(preview_poll(a, other, &foreign).is_none());
     assert!(preview_poll(b, other, &[foreign[0], counts[1]]).is_none());
     assert!(preview_poll(b, other, &foreign).is_some());
@@ -98,6 +141,7 @@ fn changing_guild_or_refreshing_answer_order_never_relabels_old_selections() {
         ..poll
     };
     assert!(original.totals_for(reordered).is_none());
+    assert!(original.summary_for(reordered).is_none());
     let now = PollSnapshot {
         as_of: UNIX_EPOCH + Duration::from_secs(1),
         ..a
@@ -106,27 +150,21 @@ fn changing_guild_or_refreshing_answer_order_never_relabels_old_selections() {
         snapshot: now,
         ..reordered
     };
+    assert!(original
+        .summary_for(PollAnswers {
+            snapshot: now,
+            ..poll
+        })
+        .is_none());
     let mut fresh = counts.map(|row| AnswerCount {
         snapshot: now,
         ..row
     });
     fresh[1].selections = 5;
     assert!(preview_poll(now, current, &[counts[0], fresh[1]]).is_none());
-    // This test-only caller checks the worker plan and a separately supplied
-    // visibility decision. The aggregate helper itself has no authority.
-    let calls = Cell::new(0);
-    let request = |config: &CompiledRuntimeConfig, visibility: Option<(PollSnapshot<'_>, bool)>| {
-        let enabled = config
-            .compiled_modules
-            .iter()
-            .any(|m| m.module_id == MODULE && m.enabled && !m.locked_by_entitlement);
-        if config.guild_id != now.guild_id || !enabled || visibility != Some((now, true)) {
-            return None;
-        }
-        calls.set(calls.get() + 1);
-        preview_poll(now, current, &fresh)
+    let refresh = |config: &CompiledRuntimeConfig, visibility: Option<(PollSnapshot<'_>, bool)>| {
+        request(config, now, visibility, current, &fresh, &calls)
     };
-    let active = plan(rows("a", 1, "live", &["active"]));
     let other_guild = PollSnapshot {
         guild_id: "b",
         ..now
@@ -137,20 +175,32 @@ fn changing_guild_or_refreshing_answer_order_never_relabels_old_selections() {
         Some((a, true)),
         Some((other_guild, true)),
     ] {
-        assert!(request(&active, access).is_none());
+        assert!(refresh(&active, access).is_none());
     }
     for config in [
         plan(rows("a", 2, "live", &[])),
         plan(rows("b", 1, "live", &["active"])),
     ] {
-        assert!(request(&config, Some((now, true))).is_none());
+        assert!(refresh(&config, Some((now, true))).is_none());
     }
     assert_eq!(calls.get(), 0);
-    let updated = request(&active, Some((now, true))).unwrap();
+    let updated = refresh(&active, Some((now, true))).unwrap();
     assert_eq!(calls.get(), 1);
     let totals = updated.totals_for(current).unwrap();
     assert_eq!(totals.selections, [4, 5]);
     assert_eq!(totals.total_selections, 9);
     assert_eq!(totals.leader_indices, [1]);
+    check_summary(
+        updated.summary_for(current).unwrap(),
+        9,
+        [(4, "≈44.44%", None), (5, "≈55.56%", Some(Lead::Sole))],
+    );
+    assert!(updated
+        .summary_for(PollAnswers {
+            snapshot: other_guild,
+            ..current
+        })
+        .is_none());
     assert!(updated.totals_for(reordered).is_none());
+    assert!(updated.summary_for(reordered).is_none());
 }

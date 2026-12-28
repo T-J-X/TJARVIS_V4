@@ -75,3 +75,20 @@ The total counts selections. It cannot establish how many people voted.
 
 No voter identities, question text or ballots enter the calculation.
 Commands, live ingestion, persistence and publication remain open.
+
+### Share of selections
+
+`PollPreview::summary_for` returns one entry per answer in the original
+order. Recheck the exact guild, channel, message, answer list and read
+time before displaying it. Discard the summary after a refresh. The
+caller must independently confirm current access and a complete read.
+
+Use the exact counts to identify a sole leader or tied leaders. Percentages
+show each answer’s share of all selections. A poll with no selections has
+no shares or leaders. The display marks rounded values with `≈` and uses
+`<0.01%` or `>99.99%` near the limits. Shares can round to the same
+percentage without tying, and the displayed total can differ from 100%.
+
+The two commands above exercise zero counts, ties, rounding, large totals
+and reordered or stale answer lists. These private summaries cannot
+identify voters, determine a final winner or authorize publication.
