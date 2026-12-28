@@ -75,6 +75,22 @@ before inspecting the channel or session.
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch voice_observation`. Replay a departure after a rejoin. Verify that a second guild needs its own evidence. |
 | Cleanup | A departure proves neither room ownership nor vacancy. Require both checks, current channel permissions and idempotent delivery before any cleanup. |
 
+### Recheck a temporary room
+
+After an explicit departure, `temporary_room_health` checks one current
+observation of the previous room. The caller must confirm ownership by
+this module and an empty room. Match the guild, member, voice session,
+shard, gateway epoch and departure sequence. Use a new nonsecret epoch
+label whenever continuity is lost. Matching sequence numbers alone
+cannot identify a stream.
+
+An unverified, occupied or ambiguous room yields no report. A mismatched
+observation time requires a fresh sync. Check access to this room and
+its effective `discord.channels.manage` capability, including overrides.
+`Ready` only describes the room at evaluation time. Recheck vacancy and
+authority before any future cleanup and claim the operation atomically.
+This diagnostic takes no action.
+
 The caller must refresh evidence after each accepted change and withhold
 it across unknown gaps. Live session tracking, retention, XP, dashboard
 controls and all Discord operations remain open.
