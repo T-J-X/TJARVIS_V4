@@ -48,6 +48,8 @@ mod join_rate;
 mod mesh_create;
 #[path = "fixtures/message_batch.rs"]
 mod message_batch;
+#[path = "fixtures/poll_preview.rs"]
+mod poll_preview;
 #[path = "fixtures/private_watchlist.rs"]
 mod private_watchlist;
 #[path = "fixtures/quiz_completion.rs"]

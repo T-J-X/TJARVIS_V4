@@ -77,6 +77,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | Final-answer identity, progress, role hierarchy and interaction replay |
 | [Collaborative Story](modules/34-collaborative-story.md#local-acceptance--story-participation) | Distinct participants for one visible, validated chapter revision |
 | [Server Management and Automation](modules/01-server-management-and-automation.md#local-acceptance--reaction-role-references) | Per-choice channel and role diagnostics after a server change |
+| [Utilities](modules/06-utilities.md#local-acceptance--poll-preview) | Private aggregate poll results, ordered answers and tied leaders |
 
 ## Module assignment and review
 

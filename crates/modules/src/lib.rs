@@ -21,6 +21,7 @@ pub mod story;
 pub mod tags;
 pub mod tickets;
 pub mod translations;
+pub mod utilities;
 pub mod verification;
 pub mod watchlist;
 

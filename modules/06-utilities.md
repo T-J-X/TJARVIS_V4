@@ -59,3 +59,19 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · poll preview
+
+The [poll preview](../crates/modules/src/utilities.rs) matches aggregate
+counts to one independently selected guild, channel, poll message and
+instant. It preserves answer order and reports tied leaders by position.
+The total counts selections. It cannot establish how many people voted.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Counts | Run `cargo test --locked -p tjarvis-modules --lib utilities::`. Check ties, zeros, arbitrary row order, duplicate or missing rows and overflow. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch poll_preview`. Keep replayed help interactions and poll votes outside the message subscription. Check foreign, stale and reordered snapshots. |
+| Visibility | The caller must verify current access and source completeness before supplying aggregates. A matching timestamp cannot establish authority. |
+
+No voter identities, question text or ballots enter the calculation.
+Commands, live ingestion, persistence and publication remain open.
