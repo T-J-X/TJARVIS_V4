@@ -6,7 +6,8 @@ use super::{
 };
 use tjarvis_discord::gateway::{incremental_plan, GuildSyncTarget};
 use tjarvis_modules::boosters::{
-    classify_transition, BoostEvidence::*, BoostTransition, MemberObservation,
+    check_perk_removal, classify_transition, BoostEvidence::*, BoostTransition, MemberObservation,
+    PerkGrant, PerkRoleCheck, PerkTarget,
 };
 
 const MODULE: &str = "booster-perks";
@@ -203,4 +204,178 @@ fn uncertain_foreign_or_unrouted_updates_never_establish_a_boost() {
         ),
         Unrouted,
     );
+}
+
+// The role-specific probe is independent of the capability-free classifier.
+// Some(false) means we checked the evidence. None means the check never ran.
+struct Removal<'a> {
+    roles: &'a [PerkRoleCheck<'a>],
+    grants: &'a [PerkGrant<'a>],
+    decision: Cell<Option<bool>>,
+}
+
+impl Dispatcher for Removal<'_> {
+    fn module_id(&self) -> &'static str {
+        MODULE
+    }
+
+    fn required_capabilities(&self) -> &[Capability] {
+        &[Capability::DiscordRolesManage]
+    }
+
+    fn dispatch(&self, event: &Event, context: &DispatchContext) -> DispatchResult {
+        if event.event_type.as_str() == "GUILD_UPDATE" {
+            return DispatchResult::Ignored;
+        }
+        assert_eq!(event.event_type.as_str(), UPDATE);
+        let selected = PerkTarget {
+            guild_id: context.guild_id.as_deref().unwrap(),
+            member_id: event.payload["user"]["id"].as_str().unwrap_or_default(),
+            role_id: "perk",
+        };
+        // Replay one verified end with independently refreshed role and grant evidence.
+        let eligible = check_perk_removal(selected, true, ACTIVE, PRIOR, self.roles, self.grants);
+        assert_eq!(self.decision.replace(Some(eligible)), None);
+        DispatchResult::Dispatched
+    }
+}
+
+fn removal(
+    config: &CompiledRuntimeConfig,
+    event: &Event,
+    capabilities: Vec<Capability>,
+    roles: &[PerkRoleCheck<'_>],
+    grants: &[PerkGrant<'_>],
+) -> (DispatchResult, Option<bool>) {
+    let context = DispatchContext {
+        guild_id: Some(config.guild_id.clone()),
+        shard_id: event.source_shard,
+        event_sequence: event.sequence,
+        capabilities,
+    };
+    let probe = Removal {
+        roles,
+        grants,
+        decision: Cell::new(None),
+    };
+    let result = dispatch_compiled(config, &probe, event, &context);
+    (result, probe.decision.get())
+}
+
+#[test]
+fn replayed_end_rechecks_routing_permission_and_current_perk_ownership() {
+    use Capability::DiscordRolesManage;
+    use DispatchResult::{BlockedByCapability, Dispatched, Error, Ignored};
+    let guild = PRIOR.guild_id;
+    let live = plan(rows(guild, 1, "live", &["active"]));
+    let end = member(18, guild, None);
+    let target = PerkTarget {
+        guild_id: guild,
+        member_id: PRIOR.member_id,
+        role_id: "perk",
+    };
+    let role = PerkRoleCheck {
+        target,
+        current: true,
+        can_manage_role: true,
+        role_assignable: true,
+        target_position: Some(2),
+        bot_position: Some(3),
+    };
+    let owned = PerkGrant {
+        target,
+        current: true,
+        module_id: Some(MODULE),
+    };
+    let manual = PerkGrant {
+        module_id: None,
+        ..owned
+    };
+    let other = PerkGrant {
+        module_id: Some("onboarding-welcome-and-goodbye"),
+        ..owned
+    };
+    let foreign = PerkGrant {
+        target: PerkTarget {
+            guild_id: "guild-b",
+            ..target
+        },
+        ..owned
+    };
+    let check = |roles: &[PerkRoleCheck<'_>], grants: &[PerkGrant<'_>]| {
+        let (result, decision) = removal(&live, &end, vec![DiscordRolesManage], roles, grants);
+        assert!(matches!(result, Dispatched));
+        decision.expect("the compiled member update reached the probe")
+    };
+    assert!(check(&[role], &[owned]));
+    let stale = PerkGrant {
+        current: false,
+        ..owned
+    };
+    for grant in [manual, other, foreign, stale] {
+        assert!(!check(&[role], &[grant]));
+        assert!(!check(&[role], &[owned, grant]));
+    }
+    assert!(!check(&[role], &[]));
+    assert!(!check(&[role, role], &[owned]));
+    let drift = PerkRoleCheck {
+        can_manage_role: false,
+        ..role
+    };
+    assert!(!check(&[drift], &[owned]));
+    let moved = PerkRoleCheck {
+        target_position: role.bot_position,
+        ..role
+    };
+    assert!(!check(&[moved], &[owned]));
+
+    let route = |config: &CompiledRuntimeConfig, event: &Event, capabilities| {
+        removal(config, event, capabilities, &[role], &[owned])
+    };
+    for caps in [
+        vec![],
+        vec![Capability::Custom("discord.roles.manage".into())],
+    ] {
+        assert!(matches!(
+            route(&live, &end, caps),
+            (BlockedByCapability, None)
+        ));
+    }
+    for blocked in [
+        rows(guild, 2, "disabled", &["active"]),
+        rows(guild, 2, "live", &[]),
+    ] {
+        assert!(matches!(
+            route(&plan(blocked), &end, vec![DiscordRolesManage]),
+            (Ignored, None)
+        ));
+    }
+    let left = frame(
+        "GUILD_MEMBER_REMOVE",
+        json!({"guild_id":guild, "user":{"id":PRIOR.member_id}}),
+    );
+    let total = frame(
+        "GUILD_UPDATE",
+        json!({"id":guild, "premium_subscription_count":0}),
+    );
+    for skipped in [left, total] {
+        assert!(matches!(
+            route(&live, &skipped, vec![DiscordRolesManage]),
+            (Ignored, None)
+        ));
+    }
+    let foreign_end = member(18, "guild-b", None);
+    assert!(matches!(
+        route(&live, &foreign_end, vec![DiscordRolesManage]),
+        (Error(_), None)
+    ));
+    let wrong_member = frame(
+        UPDATE,
+        json!({"guild_id":guild, "user":{"id":"other"}, "premium_since":null}),
+    );
+    assert!(matches!(
+        route(&live, &wrong_member, vec![DiscordRolesManage]),
+        (Dispatched, Some(false))
+    ));
+    assert!(check(&[role], &[owned]));
 }
