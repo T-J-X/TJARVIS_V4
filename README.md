@@ -1,12 +1,12 @@
 <picture>
   <source media="(max-width: 640px)" srcset="docs/readme-assets/tjarvis-narrow.svg">
-  <img src="docs/readme-assets/tjarvis-wide.svg" width="100%" alt="">
+  <img src="docs/readme-assets/tjarvis-wide.svg" width="100%" alt="TJARVIS V4 by TJX, modular Discord community administration.">
 </picture>
 
 <h1 align="center">TJARVIS V4</h1>
 
 <p align="center">
-  <strong>A modular Discord bot by TJX</strong><br>
+  <strong>Modular Discord community administration by TJX</strong><br>
   Rust · Axum · Next.js
 </p>
 
@@ -17,9 +17,14 @@
   <a href="#run-locally">Setup</a>
 </p>
 
-TJARVIS is designed for communities that want to choose and pay for
-individual modules. A server could add **Translations** and keep its
-existing tools for events, moderation and support.
+Choose the capabilities your community needs, without paying for every
+module. TJARVIS V4 is the modular SaaS under development by TJX: a server
+could add **Translations**, then keep its existing event, moderation and
+support workflow.
+
+**Product direction:** 34 launch-target modules, one roadmap entry, and
+independent module access. No pricing, checkout, public bot installation
+or live billing is enabled in this source build.
 
 ## Development status
 
@@ -33,7 +38,20 @@ you can test today and the [build order](#build-order-lock) for the planned roll
 | [Bot](apps/bot) | A disconnected bootstrap and [routing tests](docs/compiled-gateway.md) use synthetic Discord events. The live gateway loop is pending. |
 | [Worker](apps/worker) | A [configuration compiler](apps/worker/src/runtime_config_compiler.rs) builds per-server plans. The CLI does not start a publisher. |
 | [API](apps/api) | The [OpenAPI contract](apps/api/openapi/openapi.yaml) describes the scaffold. Anonymous setup stays blocked. The seven action routes return HTTP 501. |
-| [Dashboard](apps/dashboard) | Search the catalogue and try [eight local examples](implementation/28-codex-workspace-setup.md#reproduce-checks). Sign-in, saved settings and publishing are pending. |
+| [Dashboard](apps/dashboard) | Search the catalogue and try [the local examples](implementation/28-codex-workspace-setup.md#reproduce-checks). Sign-in, saved settings and publishing are pending. |
+
+## How a module reaches a server
+
+```mermaid
+flowchart LR
+    C["Server selection"] --> E["Module entitlement + configuration"]
+    E --> P["Member access and intent"]
+    P --> R["Scoped event routing"]
+    R --> D["Review / preview"]
+    D -. "Live execution not enabled" .-> X["Discord"]
+```
+
+This is the current source boundary: every layer must agree before a real action is allowed. The isolated examples exercise these rules without customer payment, real Discord messages or live publishing.
 
 ## Dashboard preview
 
@@ -47,6 +65,8 @@ You can also [compare welcome and goodbye messages](modules/03-onboarding-welcom
 or [try the role hierarchy check](modules/04-moderation-and-auto-mod.md#try-the-ban-check-example).
 Switch to **Creator Hub** to see the catalogue without a setup snapshot.
 Both servers use synthetic data. Nothing is saved or sent to Discord.
+The captures below are authentic earlier local build screenshots; they are
+not a claim that current active module work or public SaaS is finished.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/images/modules-mobile.png">
