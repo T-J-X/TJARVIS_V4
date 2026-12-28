@@ -1,5 +1,7 @@
-//! Offline diagnostic for the guild join threshold in the Verification and
-//! Anti-Raid schema. No member identities or join history are needed.
+//! Offline checks for the Verification and Anti-Raid workflow. The join-rate
+//! diagnostic needs no member identities or join history.
+
+pub mod verified_role;
 
 /// Current compiled settings for the independently selected guild.
 #[derive(Clone, Copy)]

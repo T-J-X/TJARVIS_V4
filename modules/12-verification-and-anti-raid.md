@@ -84,3 +84,21 @@ of ten, the eleventh join exceeds it.
 The [verification workflow](../implementation/high-risk-schemas/verification-anti-raid-schema.md)
 still requires a trusted counter, per-user and per-guild throttles, audited
 decisions, a fresh role hierarchy check, owner controls and dashboard tests.
+
+### Verified role preflight
+
+Check a single verified role for an independently authenticated member.
+The attempt and role observations must both describe the exact guild,
+user, attempt and configured role at the same trusted instant. The caller
+must verify expiry, membership continuity, supersession and current
+configuration. Never include a challenge answer, risk score or rejection
+reason in this check.
+
+| Check | Evidence |
+| --- | --- |
+| Current evidence | Run `cargo test --locked -p tjarvis-modules --lib verification::verified_role::`. Missing or duplicate observations, uncertain eligibility, non-passed attempts, an unassignable role and unknown or insufficient hierarchy fail closed. |
+| Guild isolation | Run `cargo test --locked -p tjarvis-modules --test verified_check`. A second guild can have the same local IDs and a different outcome. A join count supplies no role authority. Recheck both sources after a role change. |
+
+The check cannot grant a role or decide lockdown. The platform still
+owns authorization, attempt throttling, duplicate prevention, assignment
+and audit. No verification attempt is stored or updated.
