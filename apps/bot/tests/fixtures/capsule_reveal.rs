@@ -4,7 +4,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::{exercise, plan, rows, scoped, Excluded, InvalidScope, Subscribed, Unsupported};
 use tjarvis_modules::capsule::{
-    eligible_for_reveal, Audience, DeliveryCheck, Reveal, RevealAccess, SealedCapsule,
+    eligible_for_reveal, reveal_countdown, Audience, DeliveryCheck, Reveal, RevealAccess,
+    SealedCapsule,
 };
 
 const MODULE: &str = "time-capsule";
@@ -91,6 +92,14 @@ impl Slot {
         }
     }
 
+    fn sealed(&self, as_of: SystemTime) -> SealedCapsule<'static> {
+        SealedCapsule {
+            reveal: self.reveal,
+            as_of,
+            cancellation_clear: !self.canceled,
+        }
+    }
+
     fn reserve(
         &mut self,
         guild: &str,
@@ -98,11 +107,6 @@ impl Slot {
         visibility: RevealAccess<'_>,
         attempt_allowed: bool,
     ) -> bool {
-        let sealed = SealedCapsule {
-            reveal: self.reveal,
-            as_of: now,
-            cancellation_clear: !self.canceled,
-        };
         let check = DeliveryCheck {
             reveal: self.reveal,
             as_of: now,
@@ -113,7 +117,7 @@ impl Slot {
             guild,
             self.reveal,
             now,
-            Some(sealed),
+            Some(self.sealed(now)),
             Some(visibility),
             Some(check),
         ) {
@@ -177,4 +181,131 @@ fn canceled_and_restricted_retries_leave_only_one_independent_reservation() {
         assert!(!b.reserve("b", now, access(second, now), true));
     }
     assert!(a.reserved.is_none() && b.reserved == Some(second));
+}
+
+#[test]
+fn equal_capsule_ids_in_two_guilds_keep_independent_countdowns_and_reservations() {
+    let a = plan(rows("a", 1, "live", &["active"]));
+    let b = plan(rows("b", 1, "live", &["active"]));
+    let due = UNIX_EPOCH + Duration::from_secs(1);
+    let tick = Duration::from_nanos(1);
+    let before = due - tick;
+    let initial = before - tick;
+    let first = Reveal {
+        guild_id: "a",
+        capsule_id: "sealed",
+        audience: Audience::Individual("pinned"),
+        due_at: due,
+    };
+    let second = Reveal {
+        guild_id: "b",
+        ..first
+    };
+    let mut kept = Slot::new(first);
+    let mut withdrawn = Slot::new(second);
+    // The compiled message subscription supplies no countdown or delivery authority.
+    let remaining = |guild: &str, request, slot: &Slot, now| {
+        reveal_countdown(
+            guild,
+            request,
+            now,
+            Some(slot.sealed(now)),
+            Some(access(request, now)),
+        )
+    };
+    for (config, request, slot) in [(&a, first, &kept), (&b, second, &withdrawn)] {
+        let guild = &config.guild_id;
+        exercise(
+            config,
+            MODULE,
+            &scoped("MESSAGE_CREATE", guild),
+            guild,
+            Subscribed,
+        );
+        assert_eq!(remaining(guild, request, slot, initial), Some(tick + tick));
+        assert!(slot.reserved.is_none());
+    }
+    assert_eq!(remaining(&b.guild_id, first, &kept, initial), None);
+    assert_eq!(remaining(&a.guild_id, first, &withdrawn, initial), None);
+    withdrawn.canceled = true;
+    assert_eq!(remaining(&b.guild_id, second, &withdrawn, before), None);
+    assert_eq!(remaining(&a.guild_id, first, &kept, before), Some(tick));
+    assert!(!kept.reserve(&a.guild_id, before, access(first, before), true));
+    assert_eq!(remaining(&a.guild_id, first, &kept, due), None);
+    assert_eq!(remaining(&b.guild_id, second, &withdrawn, due), None);
+
+    // The same absent countdown has different outcomes on an independent due check.
+    assert!(!withdrawn.reserve(&b.guild_id, due, access(second, due), true));
+    assert!(kept.reserve(&a.guild_id, due, access(first, due), true));
+    assert!(withdrawn.reserved.is_none() && kept.reserved == Some(first));
+}
+
+#[test]
+fn countdown_rechecks_each_source_for_the_pinned_destination() {
+    let active = plan(rows("a", 1, "live", &["active"]));
+    let now = UNIX_EPOCH + Duration::from_secs(1);
+    let remaining = Duration::from_secs(9);
+    let request = Reveal {
+        guild_id: "a",
+        capsule_id: "sealed",
+        audience: Audience::Server("pinned"),
+        due_at: now + remaining,
+    };
+    let slot = Slot::new(request);
+    let sealed = slot.sealed(now);
+    let current = access(request, now);
+    let count = |seal, decision| {
+        reveal_countdown(&active.guild_id, request, now, Some(seal), Some(decision))
+    };
+    assert_eq!(count(sealed, current), Some(remaining));
+    assert_eq!(count(slot.sealed(UNIX_EPOCH), current), None);
+    assert_eq!(count(sealed, access(request, UNIX_EPOCH)), None);
+    for decision in [
+        RevealAccess {
+            module_authorized: false,
+            ..current
+        },
+        RevealAccess {
+            caller_authorized: false,
+            ..current
+        },
+        RevealAccess {
+            audience_visible: false,
+            ..current
+        },
+        RevealAccess {
+            can_deliver: false,
+            ..current
+        },
+    ] {
+        assert_eq!(count(sealed, decision), None);
+    }
+    for changed in [
+        Reveal {
+            guild_id: "b",
+            ..request
+        },
+        Reveal {
+            capsule_id: "replacement",
+            ..request
+        },
+        Reveal {
+            audience: Audience::Individual("pinned"),
+            ..request
+        },
+        Reveal {
+            audience: Audience::Server("other"),
+            ..request
+        },
+        Reveal {
+            due_at: request.due_at + remaining,
+            ..request
+        },
+    ] {
+        let other = Slot::new(changed).sealed(now);
+        assert_eq!(count(other, current), None);
+        assert_eq!(count(sealed, access(changed, now)), None);
+        assert_eq!(count(other, access(changed, now)), None);
+    }
+    assert_eq!(count(sealed, current), Some(remaining));
 }

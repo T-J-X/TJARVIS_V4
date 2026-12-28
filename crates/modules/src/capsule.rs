@@ -2,7 +2,7 @@
 //! participant identity is needed. These projections are private to the
 //! evaluation and define no storage, command or delivery format.
 
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 /// The reference pins an immutable audience, including its destination.
 /// Supply an opaque reference, never a member identifier or recipient list.
@@ -55,6 +55,51 @@ pub struct DeliveryCheck<'a> {
     pub attempt_allowed: bool,
 }
 
+fn confirmed_deadline(
+    trusted_guild_id: &str,
+    requested: Reveal<'_>,
+    now: SystemTime,
+    sealed: Option<SealedCapsule<'_>>,
+    access: Option<RevealAccess<'_>>,
+) -> Option<SystemTime> {
+    let sealed = sealed?;
+    let access = access?;
+    let audience = match requested.audience {
+        Audience::Server(reference) | Audience::Individual(reference) => reference,
+    };
+    (requested.guild_id == trusted_guild_id
+        && [trusted_guild_id, requested.capsule_id, audience]
+            .into_iter()
+            .all(crate::valid_key_segment)
+        && sealed.reveal == requested
+        && sealed.as_of == now
+        && sealed.cancellation_clear
+        && access.reveal == requested
+        && access.as_of == now
+        && access.module_authorized
+        && access.caller_authorized
+        && access.audience_visible
+        && access.can_deliver)
+        .then_some(sealed.reveal.due_at)
+}
+
+/// Private, offline countdown for the same authorized caller and sealed
+/// audience as the reveal. Resolve evidence afresh on every observation.
+/// Return only a positive interval. An absent countdown never means that
+/// a reveal is due or that delivery is permitted.
+pub fn reveal_countdown(
+    trusted_guild_id: &str,
+    requested: Reveal<'_>,
+    now: SystemTime,
+    sealed: Option<SealedCapsule<'_>>,
+    access: Option<RevealAccess<'_>>,
+) -> Option<Duration> {
+    confirmed_deadline(trusted_guild_id, requested, now, sealed, access)?
+        .duration_since(now)
+        .ok()
+        .filter(|remaining| !remaining.is_zero())
+}
+
 /// Check an independently trusted guild and instant against fresh evidence.
 /// Each source must attest to the snapshot at `now`. Use None for missing,
 /// ambiguous or unverified evidence. Never accept request-supplied grants.
@@ -71,26 +116,11 @@ pub fn eligible_for_reveal(
     access: Option<RevealAccess<'_>>,
     delivery: Option<DeliveryCheck<'_>>,
 ) -> bool {
-    let (Some(sealed), Some(access), Some(delivery)) = (sealed, access, delivery) else {
+    let Some(delivery) = delivery else {
         return false;
     };
-    let audience = match requested.audience {
-        Audience::Server(reference) | Audience::Individual(reference) => reference,
-    };
-    requested.guild_id == trusted_guild_id
-        && [trusted_guild_id, requested.capsule_id, audience]
-            .into_iter()
-            .all(|id| id != "*" && crate::valid_key_segment(id))
-        && requested.due_at <= now
-        && sealed.reveal == requested
-        && sealed.as_of == now
-        && sealed.cancellation_clear
-        && access.reveal == requested
-        && access.as_of == now
-        && access.module_authorized
-        && access.caller_authorized
-        && access.audience_visible
-        && access.can_deliver
+    confirmed_deadline(trusted_guild_id, requested, now, sealed, access)
+        .is_some_and(|deadline| deadline <= now)
         && delivery.reveal == requested
         && delivery.as_of == now
         && delivery.idempotency_clear
@@ -100,7 +130,7 @@ pub fn eligible_for_reveal(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, UNIX_EPOCH};
+    use std::time::UNIX_EPOCH;
 
     const TICK: Duration = Duration::from_nanos(1);
     const REQUEST: Reveal<'static> = Reveal {
@@ -152,6 +182,65 @@ mod tests {
                 Some(self.delivery),
             )
         }
+    }
+
+    #[test]
+    fn countdown_preserves_subseconds_and_ends_without_authorizing_delivery() {
+        let step = Duration::from_millis(250);
+        for audience in [REQUEST.audience, Audience::Server("audience-1")] {
+            let request = Reveal {
+                audience,
+                due_at: UNIX_EPOCH + step + step,
+                ..REQUEST
+            };
+            let countdown = |now| {
+                let checks = Checks::fresh(request, now);
+                reveal_countdown(
+                    request.guild_id,
+                    request,
+                    now,
+                    Some(checks.sealed),
+                    Some(checks.access),
+                )
+            };
+            assert_eq!(countdown(UNIX_EPOCH), Some(step + step));
+            assert_eq!(countdown(UNIX_EPOCH + step), Some(step));
+            assert_eq!(countdown(request.due_at), None);
+            assert_eq!(countdown(request.due_at + step), None);
+            let mut due = Checks::fresh(request, request.due_at);
+            due.delivery.attempt_allowed = false;
+            assert!(!due.allows(request, request.due_at));
+        }
+    }
+
+    #[test]
+    fn countdown_rechecks_cancellation_and_visibility_before_the_deadline() {
+        let request = Reveal {
+            due_at: UNIX_EPOCH + Duration::from_secs(60),
+            ..REQUEST
+        };
+        let now = UNIX_EPOCH + Duration::from_secs(1);
+        let fresh = Checks::fresh(request, now);
+        let countdown = |checks: Checks| {
+            reveal_countdown(
+                request.guild_id,
+                request,
+                now,
+                Some(checks.sealed),
+                Some(checks.access),
+            )
+        };
+        assert_eq!(countdown(fresh), Some(Duration::from_secs(59)));
+        let missing = |seal, access| reveal_countdown(request.guild_id, request, now, seal, access);
+        assert_eq!(missing(None, Some(fresh.access)), None);
+        assert_eq!(missing(Some(fresh.sealed), None), None);
+        let mut cancelled = fresh;
+        cancelled.sealed.cancellation_clear = false;
+        assert_eq!(countdown(cancelled), None);
+        let mut hidden = fresh;
+        hidden.access.audience_visible = false;
+        assert_eq!(countdown(hidden), None);
+        assert_eq!(countdown(Checks::fresh(request, UNIX_EPOCH)), None);
     }
 
     #[test]
@@ -291,6 +380,21 @@ mod tests {
                 },
             ] {
                 assert!(!Checks::fresh(request, UNIX_EPOCH).allows(request, UNIX_EPOCH));
+                let future = Reveal {
+                    due_at: UNIX_EPOCH + TICK,
+                    ..request
+                };
+                let checks = Checks::fresh(future, UNIX_EPOCH);
+                assert_eq!(
+                    reveal_countdown(
+                        future.guild_id,
+                        future,
+                        UNIX_EPOCH,
+                        Some(checks.sealed),
+                        Some(checks.access),
+                    ),
+                    None
+                );
             }
         }
     }
