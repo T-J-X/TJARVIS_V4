@@ -474,3 +474,39 @@ fn actor_paths_are_checked_before_materialization_from_bytes_or_a_reader() {
         assert!(serde_json::from_reader::<_, RawGatewayEvent>(bytes).is_err());
     }
 }
+
+#[test]
+fn repeated_message_sources_reject_an_ambiguous_interaction() {
+    for kind in ["INTERACTION_CREATE", "MESSAGE_UPDATE", "UNKNOWN_EVENT"] {
+        for members in [
+            r#""message":null,"mess\u0061ge":{"id":"tenant-alpha"}"#,
+            r#""message":{"id":"tenant-alpha"},"message":null"#,
+            r#""message":{},"message":{}"#,
+            r#""message":{"id":"tenant-alpha","i\u0064":"tenant-beta"}"#,
+            r#""message":{"id":"resource-gamma","id":"resource-gamma"}"#,
+            r#""message":{"\u0069d":null,"id":7423579}"#,
+        ] {
+            reject_duplicate(kind, members);
+        }
+    }
+}
+
+#[test]
+fn message_sources_have_one_exact_path_and_do_not_coerce_ids() {
+    for frame in [
+        r#"{"op":0,"t":"INTERACTION_CREATE","d":{
+            "message_id":"other","message":{"id":"source","detail":{"id":1,"id":2}},
+            "nested":{"message":1,"message":2},
+            "items":[{"message":{"id":null,"id":"opaque"}}]
+        }}"#,
+        r#"{"op":0,"d":{"message":null}}"#,
+        r#"{"op":0,"d":{"message":{"id":false}}}"#,
+        r#"{"op":0,"d":{"message":[{"id":"opaque","id":null}]}}"#,
+        r#"{"op":1,"d":[{"message":{"id":1,"id":2}}]}"#,
+    ] {
+        let expected: Value = serde_json::from_str(frame).unwrap();
+        for raw in parse_both(frame) {
+            assert_eq!(raw.unwrap().d, expected["d"]);
+        }
+    }
+}

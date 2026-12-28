@@ -47,7 +47,7 @@ impl<'de> de::Visitor<'de> for Payload {
                     }
                     fields.next_value_seed(Payload::Member)?
                 }
-                (Payload::Root, "user" | "author") | (Payload::Member, "user") => {
+                (Payload::Root, "user" | "author" | "message") | (Payload::Member, "user") => {
                     if object.contains_key(&key) {
                         return Err(de::Error::custom("duplicate gateway identity"));
                     }

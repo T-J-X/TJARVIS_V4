@@ -14,8 +14,8 @@ keys, so escaped spellings count. Even equal values or an initial null fail.
 The duplicate error contains no key or value.
 
 A second null cannot overwrite a voice channel ID. A single null remains
-distinct from an absent field. Nested checks cover the identity paths and
-thread archive flag described below.
+distinct from an absent field. Nested checks cover user, author and message
+identities and the thread archive flag described below.
 
 A single resource ID and a single guild ID can coexist. The existing
 [guild checks](gateway-dispatch-scope.md) still enforce agreement for guild
@@ -34,6 +34,18 @@ The three paths remain distinct. A member, author and user can coexist
 in one payload. Unrelated keys and array elements keep their existing
 behavior. Missing or single values pass through unchanged. The consumer
 still checks type, membership, origin and authority independently.
+
+## Interaction message source
+
+The [ticket claim example](../apps/bot/tests/fixtures/ticket_claim.rs)
+compares the source of a verified component with `d.message.id` before
+a private lookup. The original frame must contain at most one `d.message`
+and at most one direct `id` inside it. A repeated key fails decoding
+even when its two values agree. This check applies to every event name.
+
+The separate direct `d.message_id` field cannot replace the nested ID.
+Single values retain their original JSON type. No signature, staff
+authority or right to read a ticket follows from a matching ID.
 
 ## Message content
 
@@ -100,6 +112,7 @@ The tests need no Discord connection, gateway session or persistence.
 cargo test --locked --offline -p tjarvis-discord
 cargo test --locked --offline -p tjarvis-discord --test gateway_duplicate_scope
 cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch ambiguous_nested_identities
+cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch ambiguous_message_sources
 cargo test --locked --offline -p tjarvis-bot --test gateway_event_fixtures --test compiled_scope
 cargo clippy --locked --offline -p tjarvis-discord --all-targets --no-deps -- -D warnings
 ```

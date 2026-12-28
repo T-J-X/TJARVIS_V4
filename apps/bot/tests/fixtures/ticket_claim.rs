@@ -269,3 +269,44 @@ fn a_refreshed_claim_rechecks_tenant_state_and_global_interaction_history() {
     lookalike.replay.unclaimed = false;
     lookalike.check(&b, &other, NoLookup);
 }
+
+#[test]
+fn ambiguous_message_sources_stop_before_the_compiled_claim_lookup() {
+    let active = plan(rows(REQUEST.target.guild_id, 1, "live", &["active"]));
+    let probe = Probe::current(REQUEST, UNIX_EPOCH);
+    let control = json!({
+        "op": 0, "s": 17, "t": "INTERACTION_CREATE", "d": interaction(REQUEST, 17).payload
+    });
+    let frame = control.to_string();
+    let source = r#""message":{"id":"source"}"#;
+    assert_eq!(frame.matches(source).count(), 1);
+    let deliver = |fields: &str| {
+        // Insert the original fragment as text so duplicate keys reach the decoder.
+        let raw = frame.replacen(source, fields, 1);
+        RawGatewayEvent::from_json_str(&raw).map(|decoded| {
+            let event = Event::from_raw(decoded).unwrap();
+            probe.run(&active, &event, true)
+        })
+    };
+    for fields in [
+        source,
+        r#""mess\u0061ge":{"\u0069d":"source","extra":{"id":null,"id":"opaque"}}"#,
+    ] {
+        assert!(matches!(
+            deliver(fields),
+            Ok((DispatchResult::Dispatched, Previewed))
+        ));
+    }
+    for fields in [
+        r#""message":null,"mess\u0061ge":{"id":"source"}"#,
+        r#""message":{"id":"source"},"message":{"id":"source"}"#,
+        r#""message":{"id":"other","i\u0064":"source"}"#,
+        r#""message":{"id":"source","id":"source"}"#,
+    ] {
+        // A lossy JSON parse would produce the same lookup-eligible interaction.
+        let collapsed: serde_json::Value =
+            serde_json::from_str(&frame.replacen(source, fields, 1)).unwrap();
+        assert!(collapsed == control);
+        assert!(deliver(fields).is_err());
+    }
+}
