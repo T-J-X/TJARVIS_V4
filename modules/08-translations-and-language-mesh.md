@@ -60,6 +60,36 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## Inspect a webhook destination
+
+Open **Translations & Language Mesh** in the synthetic Acme Operations
+dashboard. Under **Routing and targets**, choose a target channel. The
+example checks the module scope, channel scope and exact destination
+before offering an alias. You always choose the alias yourself.
+
+| Target channel | Expected choice |
+| --- | --- |
+| `#alerts` | `translations-forward` |
+| `#general` | `global-fallback` |
+| `#announcements` | None. The Events alias stays out of this list. |
+
+Changing channels clears the alias. **Reset selection** clears both
+choices. Switch to Creator Hub to check that no sample destination
+appears, then return to a fresh selection. Missing or ambiguous server
+data must never expose an unfiltered list.
+
+The example uses only display names from a synthetic setup snapshot.
+It creates no draft, saves no route, grants no access and sends nothing.
+The module stays at **Attention**. Automatic mirroring requires confirmed
+Message Content Intent. Delivery still requires a current entitlement,
+permission checks, the webhook manager and usage limits.
+
+Run `pnpm --dir apps/dashboard run test` for the [resolver checks](../apps/dashboard/tests/translation-destinations.test.cjs).
+Use the [loopback browser checks](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+to exercise the selector and server switch on desktop, tablet and mobile.
+Language selection, the mesh editor and a Discord message preview remain
+separate work.
+
 ## Local acceptance · automatic mesh destinations
 
 The [mesh planner](../crates/modules/src/translations.rs) selects destination

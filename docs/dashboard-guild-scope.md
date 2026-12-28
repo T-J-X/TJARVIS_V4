@@ -28,6 +28,10 @@ module access before any real data or changes are enabled. See
 - [x] Events and Translations show only their matching sample aliases and
   the shared alias in the scoped preview. Browsing aliases cannot authorize
   delivery. No test sends a Discord request or performs a write.
+- [x] The [translation example](../modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination)
+  narrows the list to an exact channel. Reset and server changes clear
+  the choice. A missing fixture has no destination controls in the page
+  or channel and alias labels in the streamed response.
 
 ## Platform administration
 

@@ -37,10 +37,11 @@ you can test today and the [build order](#build-order-lock) for the planned roll
 
 ## Dashboard preview
 
-**Acme Operations** shows Translations waiting for setup and Events
-ready to inspect. **Creator Hub** has no module status snapshot. Switch
-between the two to see how the catalogue changes. All names, access
-labels and health checks in these captures are synthetic.
+In **Acme Operations**, open **Translations & Language Mesh** and try
+[`#alerts` and `#announcements`](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination).
+Only the first has a matching translation alias. Switch to **Creator Hub**
+to see the catalogue without a setup snapshot. Both servers use synthetic
+data. The example saves nothing and sends no messages.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/images/modules-mobile.png">

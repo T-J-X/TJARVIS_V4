@@ -13,6 +13,8 @@ import { ticketExample } from "@/app/lib/ticket-example";
 import { VerificationPreview } from "@/app/components/verification-preview";
 import { verificationExample } from "@/app/lib/verification-example";
 import { responderExample, responderHealthSample } from "@/app/lib/responder-example";
+import { TranslationDestinationPreview } from "@/app/components/translation-destination-preview";
+import { translationDestinations } from "@/app/lib/translation-destinations";
 
 export default function ModuleDetailPage({
   params,
@@ -31,6 +33,7 @@ export default function ModuleDetailPage({
   const ticket = ticketExample(context, moduleId);
   const verification = verificationExample(context, moduleId);
   const responder = responderExample(context, moduleId, responderHealthSample);
+  const destinations = translationDestinations(context, moduleId);
 
   return (
     <div className="space-y-4">
@@ -54,8 +57,21 @@ export default function ModuleDetailPage({
           <section className="app-card space-y-3">
             <h2 className="section-title">Routing and targets</h2>
             <RoleSelect options={objects.roles} />
-            <ChannelSelect options={objects.channels} />
-            <WebhookAliasSelect aliases={objects.webhookAliases} moduleId={moduleId} />
+            {moduleId === "translations-and-language-mesh" ? (
+              destinations ? (
+                <TranslationDestinationPreview key={guild.id} destinations={destinations} />
+              ) : (
+                <EmptyState
+                  title="Translation destinations unavailable"
+                  detail="Check the server’s channels and webhook aliases before choosing a destination."
+                />
+              )
+            ) : (
+              <>
+                <ChannelSelect options={objects.channels} />
+                <WebhookAliasSelect aliases={objects.webhookAliases} moduleId={moduleId} />
+              </>
+            )}
           </section>
           <PermissionHealthPanel checks={health.checks} moduleName={name} />
         </>

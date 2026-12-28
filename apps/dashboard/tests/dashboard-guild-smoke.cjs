@@ -8,6 +8,7 @@ const { checkTicketPreview, ticketMarkers } = require("./ticket-preview.cjs");
 const { ticketFlights, checkTicketSwitch } = require("./ticket-switch.cjs");
 const { checkVerificationPreview, verificationFlights } = require("./verification-preview.cjs");
 const { checkResponderExample, responderFlights } = require("./responder-preview.cjs");
+const { checkTranslationPreview, translationFlights, translationMarkers } = require("./translation-preview.cjs");
 
 const target = new URL(process.argv[2] || process.env.DASHBOARD_URL || "http://127.0.0.1:3000");
 assert.equal(target.protocol, "http:");
@@ -25,7 +26,9 @@ const routes = new Map([
 const viewports = [[1440, 960], [820, 1180], [390, 844], [320, 740]];
 const workspaceData = /Acme Operations|Creator Hub|Founder · Lifetime|Dispatcher healthy|First-run onboarding|Module Control Centre/;
 const primaryData = /Founder · Lifetime|Dispatcher healthy|First-run onboarding|discord.events.create|#announcements|primary-events|translations-forward|global-fallback|98[.]7%|Calendar sync|permission checks and module prerequisites|Webhook management for translations/;
-const unknownGuildData = new RegExp([workspaceData.source, primaryData.source, ticketMarkers.source].join("|"), "i");
+const unknownGuildData = new RegExp([
+  workspaceData.source, primaryData.source, ticketMarkers.source, translationMarkers.source,
+].join("|"), "i");
 const moduleData = /primary-events|translations-forward|global-fallback|Feature preview|Routing and targets/;
 const notFound = /NEXT_NOT_FOUND|NEXT_HTTP_ERROR_FALLBACK/;
 
@@ -43,6 +46,7 @@ async function checkViewport(browser, width, height) {
   const ticketChecks = ticketFlights();
   const verificationChecks = verificationFlights();
   const responderChecks = responderFlights();
+  const translationChecks = translationFlights();
   try {
     await context.routeWebSocket("**/*", (socket) => {
       blocked.push("websocket");
@@ -69,6 +73,7 @@ async function checkViewport(browser, width, height) {
         await ticketChecks.inspect(request, response);
         await verificationChecks.inspect(request, response);
         await responderChecks.inspect(request, response);
+        await translationChecks.inspect(request, response);
         await route.fulfill({ response });
       } finally {
         await response.dispose();
@@ -123,7 +128,7 @@ async function checkViewport(browser, width, height) {
     const [first, second] = [...new Set(paths)];
 
     for (const id of ["unknown-guild", "__proto__", "constructor"]) {
-      for (const suffix of [...routes.keys(), "/modules/tickets-and-transcripts"]) {
+      for (const suffix of [...routes.keys(), "/modules/tickets-and-transcripts", "/modules/translations-and-language-mesh"]) {
         const path = "/server/" + id + suffix;
         const response = await visit(path);
         assert.equal(response.status(), 404, path);
@@ -293,6 +298,9 @@ async function checkViewport(browser, width, height) {
     await flight(secondary, false, primaryData);
     await switchServer(first);
     await checkAuditSwitch({ page, first, second, width, fits, switchServer, flights });
+    await checkTranslationPreview({
+      page, first, second, visit, flight, fits, width, switchServer, flights: translationChecks,
+    });
     // The last reload can still have a static asset or link prefetch in flight.
     // Finish those guarded requests before closing their page.
     await Promise.all(pending);
@@ -306,7 +314,7 @@ async function checkViewport(browser, width, height) {
   }
   assert.deepEqual(blocked, [], "Unexpected external request or write");
   assert.deepEqual(errors, [], "Unexpected browser exceptions");
-  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, responder, verification, ticket and audit preview switching");
+  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, translations, responder, verification, ticket and audit preview switching");
 }
 
 async function main() {
