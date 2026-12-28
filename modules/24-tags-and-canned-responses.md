@@ -59,3 +59,19 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · tag resolution
+
+The [metadata check](../crates/modules/src/tags.rs) compares a pre-parsed
+key against one current binding for the authenticated user, guild, channel
+and message. The lookup runs only after authorization, role and content
+checks pass. A result lets the caller compare one pinned reference.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Access | Run `cargo test --locked -p tjarvis-modules --lib tags::`. Check time, identity and invocation before lookup. Refuse conflicting, deleted or stale metadata. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch tag_resolution`. Remove one server's tag while the same key remains live elsewhere. Check revoked roles and missing content separately. |
+| Delivery | Resolve the trigger, content intent, alias rules and fallback before intake. Test mention suppression in substituted variables before sending. |
+
+The check never retrieves templates, follows aliases, counts usage or
+renders a response. Storage, retention and delivery remain open.

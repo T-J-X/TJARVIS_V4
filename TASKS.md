@@ -71,6 +71,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Social Alerts](modules/09-social-alerts.md#local-acceptance--feed-boundaries) | Provider reference changes, alias targets and unsupported trigger claims |
 | [Engagement and Fun](modules/10-engagement-and-fun.md#local-acceptance--giveaway-entry) | First participation, self-reactions and existing entries |
 | [Counting, Trivia and Mini-Games](modules/19-counting-trivia-and-mini-games.md#local-acceptance--counting-turns) | Accepted turns in one ordered session, redacted input and retries |
+| [Tags and Canned Responses](modules/24-tags-and-canned-responses.md#local-acceptance--tag-resolution) | Current role access before a lookup of one live tag revision |
 
 ## Module assignment and review
 

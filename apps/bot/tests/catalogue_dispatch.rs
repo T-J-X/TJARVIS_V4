@@ -56,6 +56,8 @@ mod social_triggers;
 mod sticky_repost;
 #[path = "fixtures/suggestion_votes.rs"]
 mod suggestion_votes;
+#[path = "fixtures/tag_resolution.rs"]
+mod tag_resolution;
 #[path = "fixtures/thread_index.rs"]
 mod thread_index;
 #[path = "fixtures/ticket_intake.rs"]

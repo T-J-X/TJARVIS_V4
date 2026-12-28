@@ -13,6 +13,7 @@ pub mod moderation;
 pub mod personalizer;
 pub mod spotlight;
 pub mod sticky;
+pub mod tags;
 pub mod tickets;
 pub mod translations;
 pub mod verification;
