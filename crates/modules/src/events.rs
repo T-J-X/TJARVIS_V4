@@ -1,5 +1,6 @@
-//! Offline reminder checks and private signup previews for one event instance.
+//! Offline reminder, scheduled event link and private signup checks.
 
+pub mod references;
 pub mod rsvps;
 
 use std::{fmt, time::SystemTime};

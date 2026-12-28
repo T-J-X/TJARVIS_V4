@@ -83,6 +83,28 @@ deleted Discord event does not establish cancellation on its own.
 The scheduler, late-delivery policy, recurrence, editor, calendar sync and
 actual sends remain outside this review.
 
+### Scheduled event links after sync
+
+An occurrence can exist without a Discord scheduled event. For a linked
+occurrence, a deletion signal requests a [refresh](../docs/gateway-dispatch-scope.md).
+It does not cancel the occurrence or dispatch a new Events action.
+
+After an authorized, complete read, compare the selected guild's
+[occurrence links](../implementation/flagship-schemas/events-schema.md)
+with its [synced inventory](../crates/modules/src/events/references.rs).
+Only positions with a missing Discord reference are returned. Discard
+the result when the occurrence list changes. Missing, stale, partial,
+ambiguous or cross-guild evidence withholds the entire report.
+
+| Local check | Command |
+| --- | --- |
+| Optional links, exact identity, duplicates and freshness | `cargo test --locked -p tjarvis-modules --lib events::references::` |
+| Compiled update and deletion routes, refresh plan and restored link | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch event_reference_sync::` |
+
+The caller supplies fresh configuration and sync evidence separately.
+Live sync, status changes, persistence and customer-facing diagnostics
+remain outside this check. Reminder delivery still needs its own checks.
+
 ### Private signup counts
 
 Preview the current going, maybe, declined and waitlisted totals for
