@@ -2,6 +2,7 @@
 pub mod counting;
 pub mod gateway;
 pub mod giveaway;
+pub mod moderation;
 pub mod onboarding;
 pub mod suggestions;
 pub mod threads;

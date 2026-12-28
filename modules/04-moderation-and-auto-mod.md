@@ -92,8 +92,16 @@ complete `MESSAGE_CREATE` in the selected guild. The caller supplies
 current read authority and intent independently of the frame. Missing or
 revoked evidence leaves the content callback untouched.
 
+The [bot check](../apps/bot/src/moderation.rs) takes one current read
+decision for the exact guild, rule, channel and message after routing.
+Compare the direct identifiers on the original frame. A decision for
+another channel or message cannot be reused in the same guild. Supply
+fresh evidence on retry. A duplicate or conflicting decision prevents
+the deferred read. The caller still verifies origin and completeness.
+
 | Check | Local evidence |
 | --- | --- |
+| Event binding | Run `cargo test --locked --offline -p tjarvis-bot --lib moderation::`. Missing direct identifiers, conflicting decisions, stale observations and foreign scope must prevent content access. |
 | Selection and privacy | `cargo test --locked -p tjarvis-modules --lib moderation::content_check::` checks exact scope, intent changes, empty text and unavailable fields. The result contains no body. |
 | Worker and dispatch | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch automod_dispatch::` checks excluded routes, conflicting grants, foreign rules and simulated frame claims. A member update may reach Moderation without reading content. |
 | Manual controls | Ban preflight still requires its own current capability and hierarchy decision. The optional intent supplies no action permissions. |

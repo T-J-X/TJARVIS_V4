@@ -1,11 +1,14 @@
 //! Offline readiness only. The fixture supplies current read authority, intent
 //! and completeness independently of the synthetic frame. No enforcement.
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use super::{
-    dispatch_compiled, frame, json, plan, rows, scoped, Capability, Cell, CompiledRuntimeConfig,
+    dispatch_compiled, frame, json, plan, rows, Capability, Cell, CompiledRuntimeConfig,
     DispatchContext, DispatchResult, Dispatcher, Event,
 };
+use tjarvis_bot::moderation::{check_event_content, ContentEvidence};
 use tjarvis_modules::moderation::{
-    content_check::{check_content, ContentContext, ContentEvent, ContentReadiness, ContentRule},
+    content_check::{ContentContext, ContentReadiness, ContentRule},
     preflight_ban, BanCapability, BanCase, BanCheck, TargetRole,
 };
 
@@ -13,13 +16,31 @@ const MODULE: &str = "moderation-and-auto-mod";
 const GUILD: &str = "guild-a";
 const CREATE: &str = "MESSAGE_CREATE";
 
-#[derive(Debug, Clone, Copy)]
+const GRANT: ContentEvidence<'static> = ContentEvidence {
+    guild_id: GUILD,
+    rule_id: "rule-a",
+    channel_id: "channel-a",
+    message_id: "fixture",
+    as_of: UNIX_EPOCH,
+    read_authorized: true,
+    content_complete: true,
+};
+const REVOKED: ContentEvidence<'static> = ContentEvidence {
+    read_authorized: false,
+    ..GRANT
+};
+const PARTIAL: ContentEvidence<'static> = ContentEvidence {
+    content_complete: false,
+    ..GRANT
+};
+
+#[derive(Clone, Copy)]
 struct Evidence {
     module_enabled: bool,
     rule_id: &'static str,
     rule_enabled: bool,
-    authorized: bool,
-    complete: bool,
+    now: SystemTime,
+    rows: &'static [ContentEvidence<'static>],
     intent: Option<bool>,
 }
 
@@ -27,8 +48,8 @@ const CURRENT: Evidence = Evidence {
     module_enabled: true,
     rule_id: "rule-a",
     rule_enabled: true,
-    authorized: true,
-    complete: true,
+    now: UNIX_EPOCH,
+    rows: &[GRANT],
     intent: Some(true),
 };
 
@@ -48,7 +69,7 @@ impl Dispatcher for Probe {
     }
 
     fn dispatch(&self, event: &Event, context: &DispatchContext) -> DispatchResult {
-        let outcome = check_content(
+        let outcome = check_event_content(
             ContentContext {
                 trusted_guild_id: context.guild_id.as_deref().unwrap(),
                 trusted_rule_id: "rule-a",
@@ -60,15 +81,13 @@ impl Dispatcher for Probe {
                 rule_id: self.evidence.rule_id,
                 enabled: self.evidence.rule_enabled,
             },
-            ContentEvent {
-                guild_id: event.guild_id.as_deref().unwrap(),
-                event_type: event.event_type.as_str(),
-                read_authorized: self.evidence.authorized,
-                content_complete: self.evidence.complete,
-            },
-            || {
+            event,
+            self.evidence.now,
+            self.evidence.rows,
+            |bound| {
+                assert!(std::ptr::eq(bound, event));
                 self.reads.set(self.reads.get() + 1);
-                event.payload["content"].as_str()
+                bound.payload["content"].as_str()
             },
         );
         let ready = outcome == ContentReadiness::Ready;
@@ -104,8 +123,8 @@ fn check(
         capabilities: vec![],
     };
     let result = dispatch_compiled(config, &probe, event, &context);
-    assert_eq!(probe.reads.get(), reads, "{evidence:?}");
-    assert_eq!(probe.outcome.take(), expected, "{evidence:?}");
+    assert_eq!(probe.reads.get(), reads);
+    assert_eq!(probe.outcome.take(), expected);
     if event.guild_id != context.guild_id {
         assert!(matches!(result, DispatchResult::Error(_)));
     } else if expected == Some(ContentReadiness::Ready) {
@@ -118,7 +137,7 @@ fn check(
 fn sample(wire: &str, guild: &str) -> Event {
     frame(
         wire,
-        json!({"guild_id": guild, "id": "fixture", "content": "synthetic"}),
+        json!({"guild_id": guild, "id": "fixture", "channel_id": "channel-a", "content": "synthetic"}),
     )
 }
 
@@ -128,15 +147,16 @@ fn only_authorized_complete_creates_can_read_once() {
     let active = plan(rows(GUILD, 1, "live", &["active"]));
     let event = sample(CREATE, GUILD);
     check(&active, &event, CURRENT, Some(Ready), 1);
-    let empty = frame(CREATE, json!({"guild_id": GUILD, "content": ""}));
-    check(&active, &empty, CURRENT, Some(Empty), 1);
-    check(
-        &active,
-        &scoped(CREATE, GUILD),
-        CURRENT,
-        Some(Unavailable),
-        1,
+    let empty = frame(
+        CREATE,
+        json!({"guild_id": GUILD, "id": "fixture", "channel_id": "channel-a", "content": ""}),
     );
+    check(&active, &empty, CURRENT, Some(Empty), 1);
+    let missing = frame(
+        CREATE,
+        json!({"guild_id": GUILD, "id": "fixture", "channel_id": "channel-a"}),
+    );
+    check(&active, &missing, CURRENT, Some(Unavailable), 1);
 
     for evidence in [
         Evidence {
@@ -152,11 +172,11 @@ fn only_authorized_complete_creates_can_read_once() {
             ..CURRENT
         },
         Evidence {
-            authorized: false,
+            rows: &[REVOKED],
             ..CURRENT
         },
         Evidence {
-            complete: false,
+            rows: &[PARTIAL],
             ..CURRENT
         },
     ] {
@@ -182,6 +202,66 @@ fn only_authorized_complete_creates_can_read_once() {
 }
 
 #[test]
+fn evidence_cannot_be_reused_for_another_message_or_after_revocation() {
+    use ContentReadiness::{Ineligible, Ready};
+    const DENIED: &[&[ContentEvidence<'static>]] = &[
+        &[],
+        &[GRANT, GRANT],
+        &[GRANT, REVOKED],
+        &[REVOKED, GRANT],
+        &[REVOKED],
+        &[ContentEvidence {
+            guild_id: "guild-b",
+            ..GRANT
+        }],
+        &[ContentEvidence {
+            rule_id: "rule-b",
+            ..GRANT
+        }],
+    ];
+    let active = plan(rows(GUILD, 1, "live", &["active"]));
+    let event = sample(CREATE, GUILD);
+    check(&active, &event, CURRENT, Some(Ready), 1);
+    for &rows in DENIED {
+        check(
+            &active,
+            &event,
+            Evidence { rows, ..CURRENT },
+            Some(Ineligible),
+            0,
+        );
+    }
+    let later = Evidence {
+        now: UNIX_EPOCH + Duration::from_secs(1),
+        ..CURRENT
+    };
+    check(&active, &event, later, Some(Ineligible), 0);
+
+    for (field, value) in [
+        ("channel_id", json!("channel-b")),
+        ("id", json!("another")),
+        ("channel_id", json!(null)),
+        ("id", json!(null)),
+    ] {
+        let mut changed = event.clone();
+        changed.payload[field] = value;
+        check(&active, &changed, CURRENT, Some(Ineligible), 0);
+    }
+
+    // Even an exact match cannot turn a blank message ID into a valid scope.
+    let mut invalid = event;
+    invalid.payload["id"] = json!("");
+    let blank = Evidence {
+        rows: &[ContentEvidence {
+            message_id: "",
+            ..GRANT
+        }],
+        ..CURRENT
+    };
+    check(&active, &invalid, blank, Some(Ineligible), 0);
+}
+
+#[test]
 fn frame_fields_cannot_supply_authority_or_replace_missing_text() {
     use ContentReadiness::{Ineligible, IntentRequired, Unavailable};
     let active = plan(rows(GUILD, 1, "live", &["active"]));
@@ -194,13 +274,15 @@ fn frame_fields_cannot_supply_authority_or_replace_missing_text() {
     ] {
         let malformed = frame(
             CREATE,
-            json!({"guild_id": GUILD, "content": body, "referenced_message": {"content":"synthetic"}}),
+            json!({"guild_id": GUILD, "id": "fixture", "channel_id": "channel-a",
+                   "content": body, "referenced_message": {"content":"synthetic"}}),
         );
         check(&active, &malformed, CURRENT, Some(Unavailable), 1);
     }
     let claims = frame(
         CREATE,
-        json!({"guild_id": GUILD, "content":"synthetic", "read_authorized":true,
+        json!({"guild_id": GUILD, "id": "fixture", "channel_id": "channel-a",
+               "content":"synthetic", "read_authorized":true,
                "message_content_intent":true, "content_complete":true, "owner":true}),
     );
     check(
@@ -217,7 +299,7 @@ fn frame_fields_cannot_supply_authority_or_replace_missing_text() {
         &active,
         &claims,
         Evidence {
-            authorized: false,
+            rows: &[REVOKED],
             ..CURRENT
         },
         Some(Ineligible),
@@ -227,7 +309,7 @@ fn frame_fields_cannot_supply_authority_or_replace_missing_text() {
         &active,
         &claims,
         Evidence {
-            complete: false,
+            rows: &[PARTIAL],
             ..CURRENT
         },
         Some(Ineligible),
