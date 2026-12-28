@@ -88,6 +88,31 @@ roles, verify fresh permissions and membership at execution time, and
 coordinate delayed retries. Delivery, role assignment, the visual editor,
 Studio access decisions and full module acceptance remain open.
 
+### Welcome and goodbye channels
+
+The [destination check](../apps/bot/src/onboarding/messages.rs) selects
+welcome channels on a member join and goodbye channels on departure.
+It returns the original setting positions and
+[health states](../implementation/20-module-health-check-contract.md).
+No matching targets yields an empty list. Foreign scope or unrelated
+frames withhold the whole report. Discard positions when settings change.
+
+Each channel needs one current, accessible reference in the selected
+guild and the typed send capability after channel overwrites. A global
+grant alone is insufficient. The same channel can serve both events.
+Repeated targets for one event or duplicate observations cannot prove
+which destination is current.
+
+| Acceptance check | Command |
+| --- | --- |
+| Channel, intent and delayed role checks | `cargo test --locked -p tjarvis-bot --lib onboarding::` |
+| Compiled routes and synthetic tenant isolation | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch message_destinations::` |
+
+The caller still supplies complete synced data, current authority and
+trusted evaluation time. A healthy channel grants no delivery rights.
+Message drafts, webhook resolution, rate limiting and audit remain open.
+The diagnostic never queues a message, stores a member or assigns a role.
+
 ### Delayed welcome roles
 
 A delayed welcome role belongs to one verified join. Pin the original

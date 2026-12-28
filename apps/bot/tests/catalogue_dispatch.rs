@@ -54,6 +54,8 @@ mod mapped_grants;
 mod mesh_create;
 #[path = "fixtures/message_batch.rs"]
 mod message_batch;
+#[path = "fixtures/message_destinations.rs"]
+mod message_destinations;
 #[path = "fixtures/poll_preview.rs"]
 mod poll_preview;
 #[path = "fixtures/private_watchlist.rs"]

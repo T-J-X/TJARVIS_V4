@@ -1,9 +1,16 @@
-//! Offline diagnostics and retry checks for a configured welcome role.
+//! Offline channel diagnostics and welcome role checks for member events.
 
+pub mod messages;
 pub mod retry;
 
 use tjarvis_core::is_valid_runtime_guild_id;
 use tjarvis_discord::gateway::{Capability, DispatchContext, ModuleHealthState, SyncState};
+
+fn concrete(id: &str) -> bool {
+    !id.is_empty()
+        && !id.contains(['*', ':', '@', '<', '>', ','])
+        && !id.chars().any(|c| c.is_control() || c.is_whitespace())
+}
 
 /// Current, upstream-verified evidence for one guild. Refresh after role changes.
 /// The caller supplies only candidates eligible for manual assignment, excluding

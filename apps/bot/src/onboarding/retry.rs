@@ -1,7 +1,7 @@
 //! Offline recheck for a welcome role delayed after a verified member join.
 //! No gateway payload, display name or full member role list is needed.
 
-use super::{welcome_role_health, WelcomeRoleEvidence};
+use super::{concrete, welcome_role_health, WelcomeRoleEvidence};
 use std::time::SystemTime;
 use tjarvis_discord::gateway::{DispatchContext, ModuleHealthState};
 
@@ -36,12 +36,6 @@ pub struct CurrentWelcome<'a> {
     pub idempotency_clear: bool,
     pub context: &'a DispatchContext,
     pub roles: &'a WelcomeRoleEvidence<'a>,
-}
-
-fn concrete(id: &str) -> bool {
-    !id.is_empty()
-        && !id.contains(['*', ':', '@', '<', '>', ','])
-        && !id.chars().any(|c| c.is_control() || c.is_whitespace())
 }
 
 /// Check a due retry in an independently selected guild. Pass all matching
