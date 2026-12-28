@@ -68,6 +68,12 @@ references to the selected guild, submission and report. Neither message
 content nor submitter identity is an input. Keep the match private and
 discard it after this evaluation. It cannot authorize later access.
 
+Pass the trusted evaluation instant to `ReportMatch::matches` along
+with the original target. A different instant fails even when the same
+report still exists. Equal clock readings cannot distinguish attempts.
+Always recheck the reviewer and fetch fresh metadata on retry, in that
+order. A rejected decision makes no private lookup.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Before lookup | Run `cargo test --locked -p tjarvis-modules inbox::`. Check a unique, current decision for the authenticated reviewer and exact report before querying any metadata. |

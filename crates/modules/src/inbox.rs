@@ -32,12 +32,17 @@ pub struct ReportMetadata<'a> {
 }
 
 /// Private indication for this evaluation only. Never log, publish or reuse
-/// it as authority. It retains only the caller's original target.
-pub struct ReportMatch<'a>(ReportTarget<'a>);
+/// it as authority. It retains only the original target and evaluation instant.
+pub struct ReportMatch<'a> {
+    target: ReportTarget<'a>,
+    as_of: SystemTime,
+}
 
 impl ReportMatch<'_> {
-    pub fn matches(&self, target: ReportTarget<'_>) -> bool {
-        self.0 == target
+    /// Supply the current trusted evaluation instant independently. On retry,
+    /// call `review_report` again with fresh eligibility and report metadata.
+    pub fn matches(&self, target: ReportTarget<'_>, as_of: SystemTime) -> bool {
+        self.as_of == as_of && self.target == target
     }
 }
 
@@ -83,7 +88,7 @@ pub fn review_report<'a, 'b>(
     if report.target != target || report.as_of != as_of {
         return None;
     }
-    Some(ReportMatch(target))
+    Some(ReportMatch { target, as_of })
 }
 
 #[cfg(test)]
@@ -153,11 +158,38 @@ mod tests {
     #[test]
     fn a_match_is_bound_to_one_guild_submission_and_report() {
         let matched = check(&[REPORT]).unwrap();
-        assert!(matched.matches(TARGET));
+        assert!(matched.matches(TARGET, UNIX_EPOCH));
         for target in other_targets("Other") {
-            assert!(!matched.matches(target));
+            assert!(!matched.matches(target, UNIX_EPOCH));
             assert!(check(&[ReportMetadata { target, ..REPORT }]).is_none());
         }
+    }
+
+    #[test]
+    fn a_retry_needs_a_fresh_match_even_for_the_same_target() {
+        let first = check(&[REPORT]).unwrap();
+        let retry = UNIX_EPOCH + Duration::from_micros(1);
+        assert!(!first.matches(TARGET, retry));
+
+        let decision = ReviewEligibility {
+            as_of: retry,
+            ..REVIEW
+        };
+        let rows = [ReportMetadata {
+            as_of: retry,
+            ..REPORT
+        }];
+        let current = review_report(
+            TARGET.guild_id,
+            REVIEW.reviewer_user_id,
+            TARGET,
+            &[decision],
+            retry,
+            |_| &rows,
+        )
+        .unwrap();
+        assert!(current.matches(TARGET, retry));
+        assert!(!current.matches(TARGET, UNIX_EPOCH));
     }
 
     #[test]
