@@ -22,6 +22,9 @@ pub struct GiveawayScope<'a> {
     pub open: Option<bool>,
     /// Independently confirmed GUILD_MESSAGE_REACTIONS availability.
     pub reactions_intent: Option<bool>,
+    /// Nonsecret label for the independently verified gateway stream.
+    /// Change it when continuity is lost. Never use a Discord session ID.
+    pub gateway_epoch: &'a str,
     pub shard_id: u32,
     /// Last processed sequence in the same shard session.
     pub previous_sequence: u64,
@@ -37,6 +40,8 @@ pub struct GiveawayScope<'a> {
 pub struct EntrantEvidence<'a> {
     pub target: GiveawayRef<'a>,
     pub user_id: &'a str,
+    /// Bind these decisions to the stream where they were verified.
+    pub gateway_epoch: &'a str,
     pub shard_id: u32,
     pub sequence: u64,
     pub current: Option<bool>,
@@ -72,12 +77,14 @@ pub fn is_first_candidate(
     };
     let target = scope.target;
     if entrant.target != target
+        || entrant.gateway_epoch != scope.gateway_epoch
         || !is_valid_runtime_guild_id(target.guild_id)
         || ![
             target.guild_id,
             target.channel_id,
             target.message_id,
             scope.bot_user_id,
+            scope.gateway_epoch,
             entrant.user_id,
         ]
         .into_iter()
@@ -127,6 +134,7 @@ mod tests {
         authorized: Some(true),
         open: Some(true),
         reactions_intent: Some(true),
+        gateway_epoch: "stream-a",
         shard_id: 1,
         previous_sequence: 40,
         ordered_sequence: Some(42),
@@ -134,6 +142,7 @@ mod tests {
     const FACTS: EntrantEvidence<'static> = EntrantEvidence {
         target: POST,
         user_id: "member",
+        gateway_epoch: "stream-a",
         shard_id: 1,
         sequence: 42,
         current: Some(true),
@@ -230,6 +239,40 @@ mod tests {
             for scope in [closed, no_access, no_intent] {
                 assert!(!is_first_candidate(&event, scope, &[FACTS]));
             }
+        }
+    }
+
+    #[test]
+    fn reused_shard_and_sequence_cannot_reuse_previous_stream_decisions() {
+        let mut event = frame("member", 42);
+        let next = GiveawayScope {
+            gateway_epoch: "stream-b",
+            ..SCOPE
+        };
+        // Payload metadata cannot attest to the stream that supplied the facts.
+        event.payload["gateway_epoch"] = json!(FACTS.gateway_epoch);
+        assert!(!is_first_candidate(&event, next, &[FACTS]));
+        let fresh = EntrantEvidence {
+            gateway_epoch: next.gateway_epoch,
+            ..FACTS
+        };
+        assert!(!is_first_candidate(&event, SCOPE, &[fresh]));
+        assert!(is_first_candidate(&event, next, &[fresh]));
+    }
+
+    #[test]
+    fn matching_invalid_stream_labels_cannot_establish_continuity() {
+        let event = frame("member", 42);
+        for gateway_epoch in ["", "*", "run:*", "test run", "stream\n"] {
+            let scope = GiveawayScope {
+                gateway_epoch,
+                ..SCOPE
+            };
+            let facts = EntrantEvidence {
+                gateway_epoch,
+                ..FACTS
+            };
+            assert!(!is_first_candidate(&event, scope, &[facts]));
         }
     }
 

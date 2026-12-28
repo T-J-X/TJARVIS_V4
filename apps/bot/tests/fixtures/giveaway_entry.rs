@@ -52,6 +52,7 @@ impl Probe {
                 authorized: Some(true),
                 open: Some(true),
                 reactions_intent: Some(true),
+                gateway_epoch: "stream-a",
                 shard_id: 1,
                 previous_sequence: 40,
                 ordered_sequence: Some(42),
@@ -59,6 +60,7 @@ impl Probe {
             evidence: EntrantEvidence {
                 target: POST,
                 user_id: "participant",
+                gateway_epoch: "stream-a",
                 shard_id: 1,
                 sequence: 42,
                 current: Some(true),
@@ -162,4 +164,37 @@ fn foreign_plans_missing_grants_and_removals_never_admit_a_local_candidate() {
     ] {
         probe.check(&active, &frame(wire, event.payload.clone()), None);
     }
+}
+
+#[test]
+fn a_reused_gateway_key_requires_independent_stream_and_entry_checks() {
+    let active = plan(rows("a", 1, "live", &["active"]));
+    let original = reaction("a", "participant", 42);
+    let reused = reaction("a", "participant", 42);
+    assert_eq!(original.source_shard, reused.source_shard);
+    assert_eq!(original.sequence, reused.sequence);
+    assert!(original.dedupe_key == reused.dedupe_key);
+
+    let mut prior = Probe::fresh();
+    prior.check(&active, &original, Some(true));
+    // Advancing the stream alone excludes an ordinary replay.
+    prior.scope.previous_sequence = 42;
+    prior.check(&active, &original, Some(false));
+
+    // The replacement stream independently verifies the same shard and sequence.
+    // Neither the prior facts nor the prior stream bounds can cross that boundary.
+    let mut current = Probe::fresh();
+    current.scope.gateway_epoch = "stream-b";
+    current.check(&active, &reused, Some(false));
+    let mut stale_scope = Probe::fresh();
+    stale_scope.evidence.gateway_epoch = "stream-b";
+    stale_scope.check(&active, &reused, Some(false));
+
+    current.evidence.gateway_epoch = "stream-b";
+    current.scope.ordered_sequence = None;
+    current.check(&active, &reused, Some(false));
+    current.scope.ordered_sequence = Some(42);
+    current.check(&active, &reused, Some(true));
+    current.evidence.already_entered = Some(true);
+    current.check(&active, &reused, Some(false));
 }

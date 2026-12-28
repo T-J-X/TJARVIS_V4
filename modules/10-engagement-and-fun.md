@@ -67,10 +67,16 @@ reaction on one giveaway post. It requires current eligibility, an open
 giveaway, a verified non-bot participant and explicit confirmation of no
 prior entry. It also rejects the bot's own ID independently.
 
+Supply the same nonsecret `gateway_epoch` in `GiveawayScope` and
+`EntrantEvidence`. Change the label when the verified gateway stream
+changes, even if the shard and sequence repeat. The caller must verify
+the frame's origin and order independently. Never copy a session ID,
+payload field or deduplication key into this label.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Before entry | Run `cargo test --locked -p tjarvis-bot --lib giveaway::`. Verify the exact reaction, user, intent, event order and continuity within the same shard session. |
-| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch giveaway_entry`. Refresh evidence after admission. Check foreign scope, expired grants, disabled plans and replays. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch giveaway_entry`. Refresh evidence after admission. Check foreign scope, expired grants, disabled plans, replays and reused sequences after a restart. |
 | Concurrency | Identical positive evidence can pass twice. An actual entry needs a separate atomic check and reservation. |
 
 The manifest omits `GUILD_MESSAGE_REACTIONS`. Participation rules,
