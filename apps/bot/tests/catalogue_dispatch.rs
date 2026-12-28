@@ -28,6 +28,8 @@ mod channel_rename;
 mod currency_check;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
+#[path = "fixtures/inbox_review.rs"]
+mod inbox_review;
 #[path = "fixtures/invite_delta.rs"]
 mod invite_delta;
 #[path = "fixtures/join_rate.rs"]

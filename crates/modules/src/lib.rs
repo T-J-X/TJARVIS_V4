@@ -6,6 +6,7 @@ pub mod boosters;
 pub mod dynamic_channels;
 pub mod economy;
 pub mod events;
+pub mod inbox;
 pub mod invites;
 pub mod moderation;
 pub mod personalizer;
