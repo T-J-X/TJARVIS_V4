@@ -148,3 +148,28 @@ Keep counts private. This calculation cannot authenticate a reviewer,
 prove snapshot freshness or detect conflicts outside the supplied read.
 It does not assign points, decide escalation, modify history or expose a
 command. The caller still owns authorization, bounded reads and refresh.
+
+### Compare a recorded ban on retry
+
+The [offline comparison](../crates/modules/src/moderation/ban_retry.rs)
+requires the original ban identity and one independently authorized,
+complete and current case observation. Confirm the exact guild, target,
+case ID and action. Compare the [guild's case number](../implementation/flagship-schemas/moderation-schema.md)
+separately. The [idempotency key](../implementation/04-rate-limit-idempotency-contract.md)
+does not contain it. Preserve the recorded signed integer without
+renumbering. Keep both the case and the key private.
+
+Run the ban preflight again with fresh platform evidence for this guild
+and target. Require a current ban-specific grant and evidence that the
+target ranks strictly below the bot. A missing, stale, conflicting or
+duplicate observation also withholds confirmation. Neither outcome
+authorizes another attempt.
+
+| Check | Command |
+| --- | --- |
+| Identity and fresh preflight | `cargo test --locked --offline -p tjarvis-modules --lib moderation::ban_retry::` |
+| Guild separation, ambiguous reads and unchanged ledger counts | `cargo test --locked --offline -p tjarvis-modules --test ban_retry --test moderation_ban` |
+
+The comparison reads no reason or message content. It cannot confirm
+delivery or reserve a case number. Atomic duplicate protection,
+authorization, current case status, audit and execution remain separate.
