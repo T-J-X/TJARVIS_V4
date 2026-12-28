@@ -83,3 +83,21 @@ The caller must resolve access, conditions and origin independently. This
 slice excludes ungrouped rules, bot and webhook responses, regex execution,
 slash fallback, storage and delivery. [Timeout protection, cooldowns](../implementation/high-risk-schemas/auto-responder-triggers-schema.md),
 idempotency, the editor and full module acceptance remain open.
+
+### DM and delete cooldowns
+
+For a grouped literal rule that would send a direct message or delete
+a message, use `match_with_cooldown` before reading content. Supply one
+trusted summary of applicable fires at the evaluation instant. An explicit
+absence of prior fires differs from missing evidence. If a prior fire
+exists, the entire positive configured duration must have elapsed.
+
+| Check | Evidence |
+| --- | --- |
+| Cooldown evidence | Run `cargo test --locked -p tjarvis-modules --lib auto_responder::cooldown::`. A conflicting or stale observation, wildcard identity, changed action, future timestamp or unelapsed interval stops before content access. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch trigger_check`. Check guild and grant isolation, intent, one eligible body read and an incomplete edit. A delete response does not subscribe to message deletions. |
+
+The existing literal matcher alone checks the configured duration only.
+The caller determines which prior fires apply and must enforce current
+authorization, conditions, atomic cooldown reservation, rate limits and
+deduplication before delivery. Neither check sends or deletes a message.

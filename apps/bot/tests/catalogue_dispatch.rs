@@ -78,6 +78,8 @@ mod thread_index;
 mod ticket_claim;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
+#[path = "fixtures/trigger_check.rs"]
+mod trigger_check;
 #[path = "fixtures/vanity_route.rs"]
 mod vanity_route;
 #[path = "fixtures/voice_observation.rs"]

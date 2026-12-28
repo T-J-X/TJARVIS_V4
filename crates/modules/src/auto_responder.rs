@@ -1,6 +1,8 @@
 //! Offline literal matching for a single grouped Auto-Responder rule.
 //! A match conveys no authority to act and reserves no delivery or cooldown.
 
+pub mod cooldown;
+
 /// Current module state resolved for an independently trusted guild.
 #[derive(Clone, Copy)]
 pub struct TriggerContext<'a> {
@@ -71,7 +73,9 @@ impl MatchOutcome {
 ///
 /// The caller must first check current access, capabilities, rule conditions,
 /// response authorization and cooldown state. This check only validates the
-/// configured duration. Delivery still requires rate limits and deduplication.
+/// configured duration. Use [`cooldown::match_with_cooldown`] for a DM or
+/// deletion with trusted fire history. Delivery still requires rate limits
+/// and deduplication.
 pub fn match_literal<'body>(
     context: TriggerContext<'_>,
     group: TriggerGroup<'_>,

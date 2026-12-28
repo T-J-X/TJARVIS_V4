@@ -51,7 +51,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Events](modules/07-events.md#local-acceptance--reminder-selection) | Due reminders, cancellation, rescheduling and [private signup counts](modules/07-events.md#private-signup-counts) |
 | [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Guild-scoped mesh destinations, echo suppression and [recorded copy selection](modules/08-translations-and-language-mesh.md#recorded-copy-selection) |
 | [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Per-guild join thresholds, member intent and [verified role preflight](modules/12-verification-and-anti-raid.md#verified-role-preflight) |
-| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules and content access on eligible creates and edits |
+| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules, eligible content access and [DM and delete cooldowns](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) |
 | [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and interaction replay |
 | [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join, two guild snapshots and a single usage increase |
 | [Trust and Watchlist](modules/28-trust-and-watchlist-system.md#local-acceptance--restricted-watchlist-check) | Current reviewer authority before a private member lookup |
