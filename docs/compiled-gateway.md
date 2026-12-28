@@ -27,6 +27,20 @@ labels have no direct mapping here. `timer_tick` is internal.
 `audit_log`, `audit_log_entry` and `guild_voice_state_update` are not
 substituted for other Discord events. New protocol mappings require review.
 
+### Decode the original plan
+
+Deserialize the worker's original JSON directly into `CompiledRuntimeConfig`.
+The decoder rejects a second occurrence of a decoded field name in the
+receiver map or either kind of feature flag map, even if its value agrees.
+Each map is independent. A module's flags can still appear in the aggregate
+view. An intermediate JSON object or store that collapses duplicate names
+loses this evidence before the decoder can check it.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch compiled_keys`.
+Two subscribers should receive the normal synthetic frame. Repeated names
+must stop decoding before the first callback, including reversed values
+and equivalent JSON escapes. The error omits the submitted key.
+
 ## Selective access
 
 The offline test sends synthetic guild IDs without message bodies through
