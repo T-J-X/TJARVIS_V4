@@ -16,6 +16,7 @@ pub mod management;
 pub mod moderation;
 pub mod personalizer;
 pub mod quiz;
+pub mod social_alerts;
 pub mod spotlight;
 pub mod sticky;
 pub mod story;

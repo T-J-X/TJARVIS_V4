@@ -1,10 +1,14 @@
 //! Synthetic subscriptions only. Neither a membership callback nor a sync
 //! plan represents an external feed, provider credential or delivery.
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use super::{
     exercise, frame, json, plan, rows, scoped, Excluded, InvalidScope, ModuleSettingRow,
     RuntimeConfigInputs, Subscribed, Unsupported,
 };
 use tjarvis_discord::gateway::{incremental_plan, GuildSyncTarget};
+use tjarvis_modules::social_alerts::{check_destination, ChannelCheck, FeedDestination};
+use tjarvis_webhooks::{WebhookAlias, WebhookAliasId, WebhookAliasScope};
 
 const MODULE: &str = "social-alerts";
 const MEMBERSHIP: [&str; 2] = ["GUILD_MEMBER_ADD", "GUILD_MEMBER_REMOVE"];
@@ -119,4 +123,163 @@ fn matching_route_views_cannot_turn_external_or_setup_signals_into_alerts() {
             exercise(other, MODULE, &event, &other.guild_id, foreign);
         }
     }
+}
+
+// The selected destination is pinned independently of the alias returned on retry.
+const PIN: FeedDestination<'static> = FeedDestination {
+    guild_id: "a",
+    alias_id: "relay",
+    channel_id: "updates",
+};
+const CHANNEL: ChannelCheck<'static> = ChannelCheck {
+    guild_id: "a",
+    channel_id: "updates",
+    accessible: true,
+    webhook_access: true,
+    as_of: UNIX_EPOCH,
+};
+
+fn relay() -> WebhookAlias {
+    WebhookAlias::new(
+        WebhookAliasId::new("relay"),
+        "a",
+        "fixture",
+        "ref-a",
+        "updates",
+        WebhookAliasScope::as_rule(vec![MODULE.into()], vec!["updates".into(), "other".into()]),
+        true,
+    )
+}
+
+fn inspect(
+    guild: &str,
+    now: SystemTime,
+    channels: &[ChannelCheck<'_>],
+    aliases: &[&WebhookAlias],
+) -> (bool, usize) {
+    let mut lookups = 0;
+    let healthy = check_destination(guild, now, PIN, channels, |owner, id, module, channel| {
+        lookups += 1;
+        assert_eq!(
+            (owner, id, module, channel),
+            (guild, "relay", MODULE, "updates")
+        );
+        // Supply every row of the exact lookup, including disabled matches.
+        let [alias] = aliases else { return false };
+        alias.matches_delivery_scope(owner, id, module, channel)
+    });
+    (healthy, lookups)
+}
+
+#[test]
+fn only_current_local_channel_access_reaches_the_alias_manager() {
+    let alias = relay();
+    let active = plan(membership("a"));
+    let later = UNIX_EPOCH + Duration::from_secs(1);
+    let fresh = ChannelCheck {
+        as_of: later,
+        ..CHANNEL
+    };
+    let retry =
+        |channels: &[ChannelCheck<'_>]| inspect(&active.guild_id, later, channels, &[&alias]);
+    assert_eq!(retry(&[]), (false, 0));
+    assert_eq!(retry(&[CHANNEL]), (false, 0));
+    assert_eq!(retry(&[fresh, fresh]), (false, 0));
+    let foreign = ChannelCheck {
+        guild_id: "b",
+        ..fresh
+    };
+    for wrong in [
+        foreign,
+        ChannelCheck {
+            channel_id: "other",
+            ..fresh
+        },
+        ChannelCheck {
+            accessible: false,
+            ..fresh
+        },
+        ChannelCheck {
+            webhook_access: false,
+            ..fresh
+        },
+    ] {
+        assert_eq!(retry(&[wrong]), (false, 0));
+        assert_eq!(retry(&[fresh, wrong]), (false, 0));
+    }
+    assert_eq!(inspect("b", later, &[foreign], &[&alias]), (false, 0));
+    assert_eq!(retry(&[fresh]), (true, 1));
+}
+
+#[test]
+fn each_attempt_requires_one_enabled_alias_still_bound_to_the_exact_scope() {
+    let alias = relay();
+    let check = |rows: &[&WebhookAlias]| inspect("a", UNIX_EPOCH, &[CHANNEL], rows);
+    assert_eq!(check(&[&alias]), (true, 1));
+    assert_eq!(check(&[]), (false, 1));
+    assert_eq!(check(&[&alias, &alias]), (false, 1));
+    let mut disabled = alias.clone();
+    disabled.enabled = false;
+    assert_eq!(check(&[&disabled]), (false, 1));
+    assert_eq!(check(&[&disabled, &alias]), (false, 1));
+    assert_eq!(check(&[&alias, &disabled]), (false, 1));
+
+    let changed = |alter: fn(&mut WebhookAlias)| {
+        let mut row = alias.clone();
+        alter(&mut row);
+        check(&[&row])
+    };
+    // Both channels are allowed, but only the original destination is pinned.
+    assert_eq!(
+        changed(|r| r.target_channel_id = "other".into()),
+        (false, 1)
+    );
+    assert_eq!(changed(|r| r.guild_id = "b".into()), (false, 1));
+    assert_eq!(
+        changed(|r| r.id = WebhookAliasId::new("replacement")),
+        (false, 1)
+    );
+    assert_eq!(
+        changed(|r| r.scope = WebhookAliasScope::with_module("events")),
+        (false, 1)
+    );
+    assert_eq!(
+        changed(|r| r.scope = WebhookAliasScope::with_channel("other")),
+        (false, 1)
+    );
+}
+
+#[test]
+fn a_scope_match_cannot_confirm_a_subscription_or_provider_reference() {
+    let mut alias = relay();
+    let reference = alias.to_public().provider_ref_id;
+    assert_eq!(inspect("a", UNIX_EPOCH, &[CHANNEL], &[&alias]), (true, 1));
+    alias.provider_ref_id = "ref-b".into();
+    assert!(alias.to_public().provider_ref_id != reference);
+    // Neither a subscription ID nor its public provider reference enters this check.
+    assert_eq!(inspect("a", UNIX_EPOCH, &[CHANNEL], &[&alias]), (true, 1));
+
+    let mut input = membership("a");
+    let config = plan(input.clone());
+    input.entitlements.clear();
+    let locked = plan(input);
+    exercise(
+        &locked,
+        MODULE,
+        &scoped("GUILD_MEMBER_ADD", "a"),
+        "a",
+        Excluded,
+    );
+    let update = frame(
+        "WEBHOOKS_UPDATE",
+        json!({"guild_id":"a","channel_id":"updates"}),
+    );
+    exercise(&config, MODULE, &update, "a", Unsupported);
+    exercise(
+        &config,
+        MODULE,
+        &scoped("RSS_ITEM_CREATED", "a"),
+        "a",
+        Unsupported,
+    );
 }
