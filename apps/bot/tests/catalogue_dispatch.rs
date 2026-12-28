@@ -70,6 +70,8 @@ mod reaction_role_health;
 mod relay_consent;
 #[path = "fixtures/reminder_attempt.rs"]
 mod reminder_attempt;
+#[path = "fixtures/single_route_dispatch.rs"]
+mod single_route_dispatch;
 #[path = "fixtures/social_triggers.rs"]
 mod social_triggers;
 #[path = "fixtures/sticky_repost.rs"]

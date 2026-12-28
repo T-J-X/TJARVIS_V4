@@ -1,6 +1,7 @@
-//! Metadata-only planning for new mesh messages and recorded copies.
+//! Metadata-only planning for one-way routes, mesh messages and recorded copies.
 
 pub mod mapped_changes;
+pub mod single_route;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -68,7 +69,13 @@ pub enum MeshSkip {
 }
 
 fn concrete_id(value: &str) -> bool {
-    value != "*" && crate::valid_key_segment(value)
+    crate::valid_key_segment(value)
+}
+
+fn valid_language_label(language: &str) -> bool {
+    language.trim() == language
+        && !language.chars().any(char::is_control)
+        && language.chars().any(char::is_alphabetic)
 }
 
 /// A reusable index of current mappings for one guild. All IDs are borrowed.
@@ -97,6 +104,15 @@ impl<'a> MappingSnapshot<'a> {
     pub fn new(
         trusted_guild_id: &'a str,
         mappings: &[MessageMapping<'a>],
+    ) -> Result<Self, MeshSkip> {
+        Self::from_rows(trusted_guild_id, mappings.iter().copied())
+    }
+
+    // Route-aware snapshots share these exact identity and echo checks
+    // without copying the entire guild inventory into a temporary vector.
+    fn from_rows(
+        trusted_guild_id: &'a str,
+        mappings: impl IntoIterator<Item = MessageMapping<'a>>,
     ) -> Result<Self, MeshSkip> {
         if !concrete_id(trusted_guild_id) {
             return Err(MeshSkip::InvalidIdentifier);
@@ -217,10 +233,7 @@ pub fn plan_mesh_create<'a>(
             return Err(MeshSkip::ScopeMismatch);
         }
         // Preserve labels verbatim. Supported languages are checked separately.
-        if node.language.trim() != node.language
-            || node.language.chars().any(char::is_control)
-            || !node.language.chars().any(char::is_alphabetic)
-        {
+        if !valid_language_label(node.language) {
             return Err(MeshSkip::InvalidLanguage);
         }
         // The schema requires a unique (mesh_id, channel_id) even when disabled.

@@ -88,6 +88,38 @@ still precede real delivery. A mesh-only delivery needs an agreed route ID
 for the retry key. Manual translation, editing, deletion, reactions,
 retention jobs, the visual builder and full module acceptance remain open.
 
+### Single-direction route preview
+
+A server can route one source channel to another in more than one
+language. In the [local preview](../crates/modules/src/translations/single_route.rs),
+Spanish and German routes between the same channels have distinct
+[delivery keys](../implementation/04-rate-limit-idempotency-contract.md#idempotency-key-patterns).
+After the Spanish copy is recorded, only German remains eligible.
+A new message at the destination creates no reverse route.
+
+Supply only current `single` settings and a complete guild snapshot,
+including mesh and other route copies. Route identity stays explicit
+even when channel IDs match. Missing or conflicting mapping identities
+invalidate the snapshot. A recorded copy cannot start another translation.
+Keep the selected route and its retry key private.
+
+For webhook-native display, resolve exactly one current alias and check
+the [manager's delivery scope](../crates/webhooks/src/alias.rs) against
+the guild, alias, module and target channel. An unavailable or denied
+alias excludes that route. It never selects an embedded fallback. The
+embedded preview requires no alias lookup.
+
+| Check | Command |
+| --- | --- |
+| Route selection, replay, language labels and mesh regressions | `cargo test --locked -p tjarvis-modules --lib translations::` |
+| Exact webhook scope and missing or ambiguous aliases | `cargo test --locked -p tjarvis-modules --test single_route_alias` |
+| Compiled dispatch, confirmed intent, grants and cross-guild isolation | `cargo test --locked -p tjarvis-bot --test catalogue_dispatch single_route_dispatch::` |
+
+The caller verifies origin, current route mode, supported languages,
+access and channel capabilities independently. No message body, provider
+or billing data enters this preview. Atomic loop protection, metering,
+retention, throttling, delivery and the route editor remain open.
+
 ### Recorded copy selection
 
 For an automatic edit or deletion, select only existing copies of the

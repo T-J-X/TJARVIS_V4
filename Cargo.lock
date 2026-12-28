@@ -893,6 +893,9 @@ dependencies = [
 [[package]]
 name = "tjarvis-modules"
 version = "0.1.0"
+dependencies = [
+ "tjarvis-webhooks",
+]
 
 [[package]]
 name = "tjarvis-scheduler"
