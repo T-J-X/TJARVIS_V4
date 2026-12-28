@@ -18,6 +18,10 @@ pub struct VanityBinding<'a> {
 /// of servers. The platform can withhold evidence on conflict to avoid
 /// disclosing another guild. Leave `complete` false if either check is uncertain.
 pub struct VanityMatches<'a> {
+    /// The keys used for the lookup. A returned row may match just one key,
+    /// so copying these values from the row would lose the lookup scope.
+    pub queried_guild_id: &'a str,
+    pub queried_slug: &'a str,
     pub rows: &'a [VanityBinding<'a>],
     pub as_of: SystemTime,
     pub complete: bool,
@@ -63,6 +67,8 @@ impl<'a> VanityRoute<'a> {
             return false;
         }
         let Some(VanityMatches {
+            queried_guild_id,
+            queried_slug,
             rows: [row],
             as_of: observed,
             complete: true,
@@ -70,7 +76,12 @@ impl<'a> VanityRoute<'a> {
         else {
             return false;
         };
-        observed == as_of && row.enabled && row.guild_id == self.guild_id && row.slug == self.slug
+        observed == as_of
+            && queried_guild_id == self.guild_id
+            && queried_slug == self.slug
+            && row.enabled
+            && row.guild_id == self.guild_id
+            && row.slug == self.slug
     }
 }
 
@@ -101,6 +112,8 @@ mod tests {
 
     fn current<'a>(rows: &'a [VanityBinding<'a>]) -> VanityMatches<'a> {
         VanityMatches {
+            queried_guild_id: BINDING.guild_id,
+            queried_slug: BINDING.slug,
             rows,
             as_of: UNIX_EPOCH,
             complete: true,
@@ -143,6 +156,28 @@ mod tests {
             ..current(&[BINDING])
         };
         assert!(!route.matches_current(BINDING.guild_id, UNIX_EPOCH, Some(partial)));
+    }
+
+    #[test]
+    fn one_matching_row_does_not_prove_both_keys_were_checked() {
+        let route = pin();
+        // All three lookups can return this same row under guild OR slug.
+        // Only the first checked both unique keys of the pinned link.
+        for (queried_guild_id, queried_slug, expected) in [
+            (BINDING.guild_id, BINDING.slug, true),
+            (REASSIGNED.guild_id, BINDING.slug, false),
+            (BINDING.guild_id, RENAMED.slug, false),
+        ] {
+            let evidence = VanityMatches {
+                queried_guild_id,
+                queried_slug,
+                ..current(&[BINDING])
+            };
+            assert_eq!(
+                route.matches_current(BINDING.guild_id, UNIX_EPOCH, Some(evidence)),
+                expected
+            );
+        }
     }
 
     #[test]

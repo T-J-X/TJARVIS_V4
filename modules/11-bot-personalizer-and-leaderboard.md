@@ -68,6 +68,12 @@ must establish the guild independently. Supply only current metadata
 matched by either unique key in the [schema](../implementation/high-risk-schemas/bot-personalizer-leaderboard-schema.md).
 Include disabled records and count a row matching both keys once.
 
+Set `VanityMatches.queried_guild_id` and `queried_slug` from the actual
+lookup. A query for a different guild can return the same row through
+the slug alone. A query for a different slug can match by guild alone.
+Copying keys from that row hides the mismatch. Check the original pair
+and the evaluation time independently on every retry.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Uniqueness | Run `cargo test --locked -p tjarvis-modules personalizer::`. Only a single enabled, exact pair qualifies. Reject incomplete or conflicting results, including a disabled duplicate. |
