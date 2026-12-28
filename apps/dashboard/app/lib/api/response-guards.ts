@@ -221,7 +221,8 @@ export function responseContract(method: string, path: string): ResponseContract
     return undefined;
   }
   const guildId = decodedId(rawGuild);
-  if (!guildId) return undefined;
+  // As in the runtime compiler, a standalone wildcard cannot select a guild.
+  if (!guildId || guildId === "*") return undefined;
 
   const [kind, rawId, action] = tail;
   if (method === "GET" && tail.length <= 1) {

@@ -40,6 +40,13 @@ Both the named wrappers and `apiRequestJson` check the method and canonical
 path before fetching. Prefer the named wrappers for their route-specific
 TypeScript types. The generic type argument alone cannot verify a response.
 
+The client rejects a standalone `*` guild before any fetch, including for
+actions. This matches the [runtime guild check](../crates/core/src/runtime_config.rs).
+An embedded asterisk is literal. Pass the original guild ID to a named
+wrapper. For example, the literal ID `%2A` becomes the path segment
+`%252A`. A raw `%2A` segment is a noncanonical encoding of the wildcard.
+These client checks do not authorize calls made directly to the API.
+
 The 11 reads require HTTP 200, JSON, the expected placeholder and the
 complete route shape. The eight server reads must identify the requested
 guild. Nested health entries and module checks must agree with their parent.

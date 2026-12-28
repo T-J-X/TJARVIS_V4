@@ -56,7 +56,8 @@ const summary = root + "/access-summary";
 const health = root + "/health";
 const catalog = "/v1/modules/catalog";
 const modules = root + "/modules";
-const operations = [
+// Keep the Axum fixture paths fixed while varying the guild passed to each wrapper.
+const operationsFor = guild => [
   ["GET", "/v1/me", () => client.getMe()],
   ["GET", "/v1/me/guilds", () => client.getMeGuilds()],
   ["GET", root, () => client.getGuild(guild)],
@@ -80,6 +81,14 @@ const operations = [
   assert.ok(fixture, method + " " + path);
   return { ...fixture, invoke: () => wrapper(structuredClone(fixture.body)) };
 });
+
+const operations = operationsFor(guild);
+
+function guildOperations(id) {
+  const scoped = operationsFor(id).filter(op => op.path.startsWith(root));
+  assert.equal(scoped.length, 15);
+  return scoped;
+}
 
 function read(path) {
   return operations.find(row => row.method === "GET" && row.path === path);
@@ -110,7 +119,7 @@ async function send(op, reply, invoke = op.invoke) {
     assert.equal(init.method ?? "GET", op.method);
     const requestBody = init.body == null ? null : JSON.parse(init.body);
     // The dashboard currently sends {} for two actions without input in Axum.
-    const noInputAction = [modulePath + "/publish", modulePath + "/test"].includes(op.path);
+    const noInputAction = ["/modules/events/publish", "/modules/events/test"].some(end => op.path.endsWith(end));
     assert.deepEqual(requestBody, noInputAction && init.body != null ? {} : op.body);
     if (init.body != null) {
       assert.match(new Headers(init.headers).get("content-type"), /^application\/json(?:;|$)/i);
@@ -328,6 +337,13 @@ test("shared collection and permission fields cannot substitute for a different 
   await reject(health, wrongChecks, "nested checks as top-level string checks");
 });
 
+function guildSample(path, id) {
+  const body = sample(path);
+  body.guild_id = id;
+  for (const entry of body.module_health ?? []) entry.guild_id = id;
+  return body;
+}
+
 test("a second synthetic guild keeps its blocked preview and valid health entries", async () => {
   const other = "guild-b";
   for (const [path, invoke] of [
@@ -335,9 +351,7 @@ test("a second synthetic guild keeps its blocked preview and valid health entrie
     [summary, () => client.getAccessSummary(other)],
     [health, () => client.getHealth(other)],
   ]) {
-    const body = sample(path);
-    body.guild_id = other;
-    for (const entry of body.module_health ?? []) entry.guild_id = other;
+    const body = guildSample(path, other);
     const target = path.replace(guild, other);
     const op = { ...read(path), path: target };
     assert.deepEqual(await send(op, json(body), invoke), body);
@@ -409,6 +423,15 @@ test("noncanonical paths, unsupported methods and invalid IDs stop before transp
       rejected(await client.publishModule(guild, id), "module");
       rejected(await client.deleteAccessRule(guild, id), "rule");
     }
+    for (const op of guildOperations("*")) {
+      const label = op.method + " " + op.path;
+      rejected(await op.invoke(), label);
+      for (const segment of ["*", "%2A", "%2a", "tenant%2Awest"]) {
+        const path = op.path.replace(guild, segment);
+        rejected(await client.apiRequestJson(path, { method: op.method, body: op.body ?? undefined }), path);
+      }
+      assert.equal(calls, 0, label);
+    }
     for (const path of [
       "/v1", "/v1/me/", "/v1/guilds/%2E%2E", "/v1/guilds/%", "/v1/guilds//health",
       root + "/unknown", root + "/constructor", root + "?guild_id=b", root + "/../health",
@@ -431,6 +454,25 @@ test("opaque IDs round-trip exactly and obsolete or redirected replies cannot su
     const valid = { ...op.response, guild_id: id };
     assert.deepEqual(await send(op, json(valid)), valid);
     rejected(await send(op, json(op.response)), id);
+  }
+  // An interior star stays literal. A percent sign in a guild ID is encoded once.
+  for (const [id, segment, other] of [
+    ["tenant*west", "tenant*west", "%2A"],
+    ["%2A", "%252A", "tenant*west"],
+  ]) {
+    for (const fixture of guildOperations(id)) {
+      const op = { ...fixture, path: fixture.path.replace(guild, segment) };
+      const body = op.method === "GET" ? guildSample(fixture.path, id) : op.response;
+      const direct = () => client.apiRequestJson(op.path, { method: op.method, body: op.body ?? undefined });
+      for (const invoke of [op.invoke, direct]) {
+        assert.deepEqual(await send(op, json(body, op.status), invoke), body, op.path);
+        if (op.method === "GET") {
+          for (const foreign of [other, "*"]) {
+            rejected(await send(op, json(guildSample(fixture.path, foreign)), invoke), op.path);
+          }
+        }
+      }
+    }
   }
   const op = read(root);
   const redirect = json(op.response);
