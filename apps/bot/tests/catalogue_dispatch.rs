@@ -62,6 +62,8 @@ mod mesh_create;
 mod message_batch;
 #[path = "fixtures/message_destinations.rs"]
 mod message_destinations;
+#[path = "fixtures/permission_drift.rs"]
+mod permission_drift;
 #[path = "fixtures/poll_preview.rs"]
 mod poll_preview;
 #[path = "fixtures/private_watchlist.rs"]

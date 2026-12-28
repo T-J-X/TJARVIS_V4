@@ -20,7 +20,7 @@ does not establish acceptance, deployment or customer availability.
 | Dashboard | Run `pnpm --dir apps/dashboard run test` with a populated Cargo cache, then `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
 | API | Compare the catalogue with all 35 manifest entries. The dashboard suite checks 11 anonymous reads and seven blocked actions. [Client checks](docs/anonymous-api-access.md#dashboard-response-checks) reject invalid recipients in returned rules. Before transport they block wildcard guilds on 15 routes and wildcard module targets on three actions. |
 | Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers), [message content](docs/gateway-normalization.md#message-content) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope` and `compiled_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
-| Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. Refreshing an index must not subscribe a module. |
+| Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. [Compare two role checks](docs/catalogue-routing-tests.md#when-the-bots-highest-role-changes) after hierarchy or channel access changes. |
 | Webhooks | Check [alias scope](docs/webhook-projection.md) separately from an exact delivery target. Use synthetic identifiers without sending a message. |
 
 ## Next bounded tasks
@@ -38,10 +38,10 @@ does not establish acceptance, deployment or customer availability.
   and the catalogue differences below before enabling real access.
   Absent or ambiguous grants stay locked.
 - **Module work.** Follow the [locked build order](README.md#build-order-lock).
-  Preserve the first eight checks below. Next, verify the Social Alerts
-  feed against the current guild, destination and alias without fetching
-  a feed or sending a message. Recheck giveaway entries across gateway
-  restarts. Keep actions disabled until their prerequisites are complete.
+  For the next dashboard checks, try a disabled Moderation example,
+  then welcome and goodbye messages. In Events, compare each selected
+  channel with the exact webhook destination. Check each example when
+  switching servers. Keep actions disabled while prerequisites are open.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
 
@@ -90,16 +90,16 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Anonymous Inbox](modules/18-confession-and-anonymous-inbox.md#local-acceptance--private-report-match) | Reviewer eligibility before lookup and match lifetime within one private evaluation |
 | [Member Spotlight and Server Digest](modules/29-member-spotlight-and-server-digest.md#local-acceptance--digest-selection) | Consent and visibility tied to each attempt, even at identical timestamps |
 | [Time Capsule](modules/30-time-capsule.md#local-acceptance--reveal-eligibility) | Private countdown, exact audience, cancellation and separate reveal checks |
-| [Social Alerts](modules/09-social-alerts.md#local-acceptance--feed-boundaries) | Provider reference changes, alias targets and unsupported trigger claims |
-| [Engagement and Fun](modules/10-engagement-and-fun.md#local-acceptance--giveaway-entry) | First participation, self-reactions and existing entries |
-| [Counting, Trivia and Mini-Games](modules/19-counting-trivia-and-mini-games.md#local-acceptance--counting-turns) | Accepted turns in one ordered session, redacted input and retries |
-| [Tags and Canned Responses](modules/24-tags-and-canned-responses.md#local-acceptance--tag-resolution) | Current role access before a lookup of one live tag revision |
-| [Bump Reminders](modules/23-bump-reminders.md#local-acceptance--reminder-attempts) | Reminder cooldown, cancellation and role visibility after rate limiting |
-| [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member count changes, threshold crossings and rejected replays |
-| [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | Final-answer identity, progress, role hierarchy and interaction replay |
-| [Collaborative Story](modules/34-collaborative-story.md#local-acceptance--story-participation) | Distinct participants for one visible, validated chapter revision |
-| [Server Management and Automation](modules/01-server-management-and-automation.md#local-acceptance--reaction-role-references) | Per-choice channel and role diagnostics after a server change |
-| [Utilities](modules/06-utilities.md#local-acceptance--poll-preview) | Private aggregate poll results, ordered answers and tied leaders |
+| [Social Alerts](modules/09-social-alerts.md#local-acceptance--feed-boundaries) | Current channel access, provider references and exact webhook alias targets |
+| [Engagement and Fun](modules/10-engagement-and-fun.md#local-acceptance--giveaway-entry) | Giveaway eligibility, prior entries and reused sequences after a restart |
+| [Counting, Trivia and Mini-Games](modules/19-counting-trivia-and-mini-games.md#local-acceptance--counting-turns) | Channel health before reading a message, ordered turns and retries |
+| [Tags and Canned Responses](modules/24-tags-and-canned-responses.md#local-acceptance--tag-resolution) | Current role access and retries tied to the original tag and revision |
+| [Bump Reminders](modules/23-bump-reminders.md#local-acceptance--reminder-attempts) | Both due time and cooldown expiry constrain a rate-limit reset |
+| [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member counts above the target, progress segments and threshold crossings |
+| [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | All configured roles before a choice, then final-answer identity and replay |
+| [Collaborative Story](modules/34-collaborative-story.md#local-acceptance--story-participation) | Distinct participants across the exact current set of chapter posts |
+| [Server Management and Automation](modules/01-server-management-and-automation.md#refresh-after-a-configuration-change) | Reaction role diagnostics bound to one attempt and ordered set of choices |
+| [Utilities](modules/06-utilities.md#share-of-selections) | Selection shares and tied poll leaders based on exact counts |
 
 ## Module assignment and review
 
