@@ -84,3 +84,26 @@ shows no example. Unknown servers return a missing page.
 
 This example leaves the full module checklist open. It cannot test Discord
 delivery, grant access, publish settings or verify a server's permissions.
+
+### Recheck the staff channel
+
+The [destination check](../crates/modules/src/audit.rs) requires one
+enabled configuration and one current confirmation for its exact
+default channel. The caller supplies the trusted guild and confirms
+both staff-only visibility and effective posting access. A missing,
+stale, foreign or duplicate observation makes the destination unavailable.
+No fallback channel is selected.
+
+After a channel or role change, refresh the affected guild and repeat
+both checks. Withhold incomplete evidence. Matching timestamps alone
+cannot prove that a lookup was complete or current.
+
+| Check | Local evidence |
+| --- | --- |
+| Private destination | Run `cargo test --locked --offline -p tjarvis-modules --lib audit::` for ambiguous references, lost permissions and recovery. |
+| Scoped refresh | Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch audit_destination`. Inspect the refresh target and verify that the worker's requested route cannot start an Audit callback. |
+
+The check reads no history or message text and stores nothing. A positive
+result establishes channel health only. It cannot grant access or post a
+notification. [Permission drift](../implementation/22-permission-health-check-contract.md)
+still needs a trusted source of fresh channel and role observations.

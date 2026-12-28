@@ -18,6 +18,8 @@ use tjarvis_worker::runtime_config_compiler::RuntimeConfigCompilerService;
 
 #[path = "fixtures/application_review.rs"]
 mod application_review;
+#[path = "fixtures/audit_destination.rs"]
+mod audit_destination;
 #[path = "fixtures/auto_responder.rs"]
 mod auto_responder;
 #[path = "fixtures/automod_dispatch.rs"]

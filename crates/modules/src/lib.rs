@@ -1,6 +1,7 @@
 pub mod alliance;
 pub mod analytics;
 pub mod applications;
+pub mod audit;
 pub mod auto_responder;
 pub mod boosters;
 pub mod bump;
