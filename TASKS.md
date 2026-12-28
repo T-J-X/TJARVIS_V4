@@ -73,6 +73,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Counting, Trivia and Mini-Games](modules/19-counting-trivia-and-mini-games.md#local-acceptance--counting-turns) | Accepted turns in one ordered session, redacted input and retries |
 | [Tags and Canned Responses](modules/24-tags-and-canned-responses.md#local-acceptance--tag-resolution) | Current role access before a lookup of one live tag revision |
 | [Bump Reminders](modules/23-bump-reminders.md#local-acceptance--reminder-attempts) | Reminder cooldown, cancellation and role visibility after rate limiting |
+| [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member count changes, threshold crossings and rejected replays |
 
 ## Module assignment and review
 

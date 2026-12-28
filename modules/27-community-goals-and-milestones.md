@@ -59,3 +59,20 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · member progress
+
+The [progress check](../crates/modules/src/goals.rs) calculates the new
+member count and whether it crossed a positive goal. Reaching the target
+counts as crossing upward. Dropping below it counts as crossing downward.
+The caller must verify that both observations concern the same member and
+that the change follows the exact prior read.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Calculation | Run `cargo test --locked -p tjarvis-modules --lib goals::`. Check a single transition, an unchanged membership, a missing observation and the numeric bounds. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch goal_progress`. Move from 99 to 100 and back. Reject a known replay even after reversal. Check intent and isolation with the same local goal ID in another guild. |
+| Freshness | A new gateway sequence cannot establish a new change. An independent source must confirm ordering and duplicates. Reusing verified inputs repeats the calculation. |
+
+This check stores no identities or progress. Persistent counters, atomic
+claims, rejoin rules, announcements and rewards remain open.

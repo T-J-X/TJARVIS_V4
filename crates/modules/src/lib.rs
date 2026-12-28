@@ -8,6 +8,7 @@ pub mod capsule;
 pub mod dynamic_channels;
 pub mod economy;
 pub mod events;
+pub mod goals;
 pub mod inbox;
 pub mod invites;
 pub mod moderation;
