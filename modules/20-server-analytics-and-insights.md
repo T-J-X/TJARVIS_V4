@@ -67,6 +67,12 @@ message IDs within one caller-bounded batch of creates. It needs no
 content or user IDs and retains no identifiers after the call. A confirmed
 empty batch yields zero. A missing feed or mixed guilds yield no total.
 
+Construct `Coverage::Complete` with the checked guild and the exact
+borrowed rows. Pass that value directly to `count_message_creates`.
+There is no second slice to replace the original batch with a shorter
+one. Confirm each new batch separately, including an empty one. The
+caller still verifies intent, collection continuity and batch bounds.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Coverage | Run `cargo test --locked -p tjarvis-modules analytics::`. Require complete coverage for the exact guild and batch, including intent and uninterrupted collection. |

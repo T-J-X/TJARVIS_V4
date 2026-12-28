@@ -59,9 +59,13 @@ fn routed<'a>(config: &CompiledRuntimeConfig, event: &'a Event) -> MessageCreate
     }
 }
 
+fn complete<'a>(guild_id: &'a str, rows: &'a [MessageCreate<'a>]) -> Coverage<'a> {
+    Coverage::Complete { guild_id, rows }
+}
+
 #[test]
 fn one_complete_guild_batch_counts_distinct_messages_independently_of_sequence() {
-    use Coverage::{Complete, IntentDisabled, Missing, Partial};
+    use Coverage::{IntentDisabled, Missing, Partial};
     let a = plan(rows("a", 1, "live", &["active"]));
     let b = plan(rows("b", 1, "live", &["active"]));
     let first = create("a", "first", 17);
@@ -74,24 +78,58 @@ fn one_complete_guild_batch_counts_distinct_messages_independently_of_sequence()
 
     let batch = [&first, &second, &replay].map(|event| routed(&a, event));
     let local = routed(&b, &other);
-    let complete_a = Complete { guild_id: "a" };
-    let complete_b = Complete { guild_id: "b" };
-    assert_eq!(count_message_creates("a", complete_a, &batch), Some(2));
-    assert_eq!(count_message_creates("b", complete_b, &[local]), Some(1));
-    for coverage in [Partial, Missing, IntentDisabled, complete_b] {
-        assert_eq!(count_message_creates("a", coverage, &batch), None);
+    let complete_a = complete("a", &batch);
+    assert_eq!(count_message_creates(&a.guild_id, complete_a), Some(2));
+    assert_eq!(
+        count_message_creates(&b.guild_id, complete("b", &[local])),
+        Some(1)
+    );
+    // All rows belong to A, so only a check on the coverage itself can reject B's label.
+    for coverage in [Partial, Missing, IntentDisabled, complete("b", &batch)] {
+        assert_eq!(count_message_creates(&a.guild_id, coverage), None);
     }
     assert_eq!(
-        count_message_creates("a", complete_a, &[batch[0], local]),
+        count_message_creates(&a.guild_id, complete("a", &[batch[0], local])),
         None
     );
     let malformed = create("a", "", 19);
+    let invalid = [batch[0], routed(&a, &malformed)];
     assert_eq!(
-        count_message_creates("a", complete_a, &[batch[0], routed(&a, &malformed)]),
+        count_message_creates(&a.guild_id, complete("a", &invalid)),
         None
     );
-    // Previous evaluations consume no IDs. Never sum overlapping batches.
-    assert_eq!(count_message_creates("a", complete_a, &batch), Some(2));
+
+    // These are separate observations. Never sum overlapping batches.
+    let replay_only = complete("a", &batch[2..]);
+    let empty = complete("a", &[]);
+    assert_eq!(count_message_creates(&a.guild_id, empty), Some(0));
+    assert_eq!(count_message_creates(&b.guild_id, empty), None);
+    assert_eq!(count_message_creates(&a.guild_id, replay_only), Some(1));
+    assert_eq!(count_message_creates(&a.guild_id, complete_a), Some(2));
+}
+
+#[test]
+fn a_repeated_message_id_cannot_hide_a_foreign_routed_row() {
+    let a = plan(rows("a", 1, "live", &["active"]));
+    let b = plan(rows("b", 1, "live", &["active"]));
+    let first = create("a", "shared", 17);
+    let second = create("b", "shared", 17);
+    let local = routed(&a, &first);
+    let foreign = routed(&b, &second);
+    for mixed in [[local, foreign], [foreign, local]] {
+        assert_eq!(
+            count_message_creates(&a.guild_id, complete("a", &mixed)),
+            None
+        );
+    }
+    assert_eq!(
+        count_message_creates(&a.guild_id, complete("a", &[local])),
+        Some(1)
+    );
+    assert_eq!(
+        count_message_creates(&b.guild_id, complete("b", &[foreign])),
+        Some(1)
+    );
 }
 
 #[test]
