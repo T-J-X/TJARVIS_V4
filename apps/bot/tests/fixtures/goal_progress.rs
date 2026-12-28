@@ -6,8 +6,8 @@ use super::{
     RawGatewayEvent, Subscribed,
 };
 use tjarvis_modules::goals::{
-    observe_membership, ChangeEvidence, Crossing, GoalProgress, MembershipChange,
-    ProgressObservation,
+    observe_membership, preview_progress_bar, ChangeEvidence, Crossing, GoalProgress,
+    MembershipChange, ProgressObservation,
 };
 
 const MODULE: &str = "community-goals-and-milestones";
@@ -60,8 +60,21 @@ fn a_replayed_join_stays_ineligible_after_the_count_returns_to_99() {
     let leave = member("a", "GUILD_MEMBER_REMOVE", 18);
     let replay = member("a", "GUILD_MEMBER_ADD", 19);
     assert_ne!(join.dedupe_key, replay.dedupe_key);
-    let check = |event, prior, change| routed(&a, event, Some(true), Some(prior), change);
-    let up = check(&join, PRIOR, JOIN).unwrap();
+    let preview = |snapshot| preview_progress_bar(&a.guild_id, PRIOR.goal_id, snapshot, 4);
+    let below = "███░ 99/100";
+    let full = "████ 100/100";
+    assert_eq!(preview(None), None);
+    assert_eq!(preview(Some(PRIOR)).as_deref(), Some(below));
+    let check = |event, mut snapshot: GoalProgress<'static>, change, expected: &str| {
+        let observed = routed(&a, event, Some(true), Some(snapshot), change);
+        // The aggregate is independently current. A rejected change cannot move it.
+        if let Some(update) = observed {
+            snapshot.current = update.current;
+        }
+        assert_eq!(preview(Some(snapshot)).as_deref(), Some(expected));
+        observed
+    };
+    let up = check(&join, PRIOR, JOIN, full).unwrap();
     assert_eq!((up.current, up.crossing), (100, Crossing::Up));
     let reached = GoalProgress {
         current: up.current,
@@ -71,19 +84,19 @@ fn a_replayed_join_stays_ineligible_after_the_count_returns_to_99() {
         evidence: ChangeEvidence::Duplicate,
         ..JOIN
     };
-    assert_eq!(check(&join, reached, duplicate), None);
+    assert_eq!(check(&join, reached, duplicate, full), None);
     let departed = MembershipChange {
         was_member: Some(true),
         is_member: Some(false),
         ..JOIN
     };
-    let down = check(&leave, reached, departed).unwrap();
+    let down = check(&leave, reached, departed, below).unwrap();
     assert_eq!((down.current, down.crossing), (99, Crossing::Down));
     let refreshed = GoalProgress {
         current: down.current,
         ..PRIOR
     };
-    assert_eq!(check(&replay, refreshed, duplicate), None);
+    assert_eq!(check(&replay, refreshed, duplicate, below), None);
     assert_eq!(
         check(
             &replay,
@@ -91,11 +104,12 @@ fn a_replayed_join_stays_ineligible_after_the_count_returns_to_99() {
             MembershipChange {
                 evidence: ChangeEvidence::Unknown,
                 ..JOIN
-            }
+            },
+            below,
         ),
         None
     );
-    assert_eq!(check(&replay, refreshed, departed), None);
+    assert_eq!(check(&replay, refreshed, departed, below), None);
 }
 
 #[test]
@@ -154,4 +168,32 @@ fn identical_goal_and_member_ids_do_not_transfer_progress_between_guilds() {
     for wire in ["GUILD_MEMBER_UPDATE", "INTERACTION_CREATE"] {
         exercise(&b, MODULE, &scoped(wire, "b"), "b", Excluded);
     }
+}
+
+#[test]
+fn a_join_above_target_keeps_the_complete_total_in_its_own_goal() {
+    let active = plan(rows("b", 1, "live", &["active"]));
+    let event = member("b", "GUILD_MEMBER_ADD", 17);
+    let prior = GoalProgress {
+        guild_id: "b",
+        current: 100,
+        ..PRIOR
+    };
+    let change = MembershipChange {
+        guild_id: "b",
+        ..JOIN
+    };
+    let observed = routed(&active, &event, Some(true), Some(prior), change).unwrap();
+    assert_eq!(observed.crossing, Crossing::SameSide);
+    let snapshot = GoalProgress {
+        current: observed.current,
+        ..prior
+    };
+    let preview = |guild: &str, goal: &str| preview_progress_bar(guild, goal, Some(snapshot), 3);
+    assert_eq!(preview(PRIOR.guild_id, PRIOR.goal_id), None);
+    assert_eq!(preview(&active.guild_id, "Members"), None);
+    assert_eq!(
+        preview(&active.guild_id, PRIOR.goal_id).as_deref(),
+        Some("███ 101/100")
+    );
 }

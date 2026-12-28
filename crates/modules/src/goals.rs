@@ -1,4 +1,4 @@
-//! Offline observation of one change in a guild's current member count.
+//! Offline member count changes and progress bar previews for one guild goal.
 //! No member identifiers, stored counters, reward claims or deliveries.
 
 /// The trusted, current read immediately before the change. Membership may
@@ -9,6 +9,42 @@ pub struct GoalProgress<'a> {
     pub goal_id: &'a str,
     pub current: u64,
     pub target: u64,
+}
+
+impl GoalProgress<'_> {
+    fn matches_goal(&self, guild_id: &str, goal_id: &str) -> bool {
+        crate::valid_key_segment(guild_id)
+            && crate::valid_key_segment(goal_id)
+            && self.guild_id == guild_id
+            && self.goal_id == goal_id
+            && self.target > 0
+    }
+}
+
+/// Preview a member goal after the caller checks current view access. Supply
+/// a fresh aggregate for this exact goal or None if the count is uncertain.
+/// Only complete segments fill. The text retains the actual count even above
+/// target. A full bar alone cannot establish a crossing or authorize a send.
+pub fn preview_progress_bar(
+    trusted_guild_id: &str,
+    trusted_goal_id: &str,
+    snapshot: Option<GoalProgress<'_>>,
+    segments: u8,
+) -> Option<String> {
+    let progress = snapshot?;
+    if segments == 0 || !progress.matches_goal(trusted_guild_id, trusted_goal_id) {
+        return None;
+    }
+
+    let GoalProgress {
+        current, target, ..
+    } = progress;
+    // Widen before multiplying. A float can round target - 1 up to target.
+    let filled = u128::from(current.min(target)) * u128::from(segments) / u128::from(target);
+    let bar: String = (0..segments)
+        .map(|i| if u128::from(i) < filled { '█' } else { '░' })
+        .collect();
+    Some(format!("{bar} {current}/{target}"))
 }
 
 #[derive(Clone, Copy)]
@@ -59,15 +95,10 @@ pub fn observe_membership(
     change: MembershipChange<'_>,
 ) -> Option<ProgressObservation> {
     let prior = prior?;
-    if ![trusted_guild_id, trusted_goal_id]
-        .into_iter()
-        .all(|id| id != "*" && crate::valid_key_segment(id))
-        || prior.guild_id != trusted_guild_id
-        || prior.goal_id != trusted_goal_id
+    if !prior.matches_goal(trusted_guild_id, trusted_goal_id)
         || change.guild_id != trusted_guild_id
         || change.goal_id != trusted_goal_id
         || !matches!(change.evidence, ChangeEvidence::VerifiedFresh)
-        || prior.target == 0
     {
         return None;
     }
@@ -113,6 +144,56 @@ mod tests {
         change: MembershipChange<'_>,
     ) -> Option<ProgressObservation> {
         observe_membership(PRIOR.guild_id, PRIOR.goal_id, Some(prior), change)
+    }
+
+    #[test]
+    fn progress_bar_shows_complete_segments_and_the_actual_count() {
+        for (current, expected) in [
+            (0, "░░░░ 0/100"),
+            (24, "░░░░ 24/100"),
+            (25, "█░░░ 25/100"),
+            (99, "███░ 99/100"),
+            (100, "████ 100/100"),
+            (101, "████ 101/100"),
+        ] {
+            let snapshot = GoalProgress { current, ..PRIOR };
+            let preview = preview_progress_bar(PRIOR.guild_id, PRIOR.goal_id, Some(snapshot), 4);
+            assert_eq!(preview.as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn progress_bar_stays_one_segment_short_at_the_largest_target_minus_one() {
+        let snapshot = GoalProgress {
+            current: u64::MAX - 1,
+            target: u64::MAX,
+            ..PRIOR
+        };
+        let preview = preview_progress_bar(PRIOR.guild_id, PRIOR.goal_id, Some(snapshot), u8::MAX);
+        let expected = format!(
+            "{}░ {}/{}",
+            "█".repeat(254),
+            snapshot.current,
+            snapshot.target
+        );
+        assert_eq!(preview, Some(expected));
+    }
+
+    #[test]
+    fn progress_bar_requires_a_known_count_and_an_exact_valid_goal() {
+        let preview =
+            |snapshot, width| preview_progress_bar(PRIOR.guild_id, PRIOR.goal_id, snapshot, width);
+        assert_eq!(preview(None, 4), None);
+        assert_eq!(preview(Some(PRIOR), 0), None);
+        assert_eq!(preview(Some(GoalProgress { target: 0, ..PRIOR }), 4), None);
+        for (guild_id, goal_id) in [("guild-b", PRIOR.goal_id), (PRIOR.guild_id, "Members")] {
+            let foreign = GoalProgress {
+                guild_id,
+                goal_id,
+                ..PRIOR
+            };
+            assert_eq!(preview(Some(foreign), 4), None);
+        }
     }
 
     #[test]
@@ -213,6 +294,10 @@ mod tests {
                 };
                 assert_eq!(
                     observe_membership(guild_id, goal_id, Some(prior), change),
+                    None
+                );
+                assert_eq!(
+                    preview_progress_bar(guild_id, goal_id, Some(prior), 4),
                     None
                 );
             }

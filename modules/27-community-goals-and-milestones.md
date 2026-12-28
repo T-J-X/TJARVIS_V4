@@ -71,8 +71,14 @@ that the change follows the exact prior read.
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Calculation | Run `cargo test --locked -p tjarvis-modules --lib goals::`. Check a single transition, an unchanged membership, a missing observation and the numeric bounds. |
+| Private preview | Call `preview_progress_bar` with an authorized, fresh count and a positive number of segments. Wrong guilds, wrong goals and unknown counts withhold the preview. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch goal_progress`. Move from 99 to 100 and back. Reject a known replay even after reversal. Check intent and isolation with the same local goal ID in another guild. |
 | Freshness | A new gateway sequence cannot establish a new change. An independent source must confirm ordering and duplicates. Reusing verified inputs repeats the calculation. |
+
+At 99 members the four-segment preview shows `███░ 99/100`.
+At 100 the bar fills and the count continues
+to show the actual total, such as `████ 101/100`. Only the change check
+can establish a crossing. A full bar alone cannot justify a reward.
 
 This check stores no identities or progress. Persistent counters, atomic
 claims, rejoin rules, announcements and rewards remain open.
