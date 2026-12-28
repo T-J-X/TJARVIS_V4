@@ -107,6 +107,31 @@ and entitlements, and enforce [duplicate handling and rate limits](../implementa
 | Privacy and storage | Nothing is stored. Keep transcripts and staff notes inaccessible until tenant binding, export authority and retention are resolved. |
 | Remaining work | This slice cannot open a real ticket. Signed commands, durable reservations, the panel and form builder, staff workflow, audit emission, delivery and device checks remain open. |
 
+### Required fields on a selected form
+
+After verifying the panel and signed form selection, use the
+[completeness check](../crates/modules/src/tickets/forms.rs) before
+reserving either key. It compares field IDs against one current form
+definition and one submission for the exact panel, opener and interaction.
+It needs no answer text. An optional field may be omitted.
+
+| Result | Meaning |
+| --- | --- |
+| Missing positions | Use the original display order to point out required fields. |
+| Empty list | All required fields are present. Other intake checks still apply. |
+| Unavailable | Stop. Repeat the lookup if references, scope or evidence are uncertain. |
+
+Supply complete observations at the same trusted instant. Missing evidence
+cannot turn a selected form into a panel without a form. The caller still
+has to validate answers for each [field type](../implementation/flagship-schemas/tickets-schema.md).
+No field values, tickets or transcripts are stored.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib tickets::forms::`
+for missing fields, stale definitions and conflicting bindings. The
+`ticket_intake` command above also checks that incomplete submissions
+reserve nothing and that a complete interaction reserves once across
+replays. A panel with no selected form keeps its existing checks.
+
 ### Staff claim preview
 
 The [claim check](../crates/modules/src/tickets/claim.rs) requires current
