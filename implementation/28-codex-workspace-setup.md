@@ -58,14 +58,19 @@ export NEXT_TELEMETRY_DISABLED=1
 pnpm --dir apps/dashboard install --frozen-lockfile --offline --ignore-scripts
 pnpm --dir apps/dashboard run typecheck
 pnpm --dir apps/dashboard run lint
+pnpm --dir apps/dashboard run test
 pnpm --dir apps/dashboard run build
-pnpm --dir apps/dashboard exec node --test tests/api-client.test.cjs
 ```
 
 The disconnected bot should report an idle lifecycle and ignore its
-sample event. On the Audit switch branch, also run
-`pnpm --dir apps/dashboard exec node --test tests/audit-check.test.cjs`.
-Use one production build for both browser suites. With a compatible
+sample event. The dashboard test command runs each `*.test.cjs` file
+in a separate Node process. It checks the typed API client and local
+examples for Audit, Tickets, Verification and Auto-Responder. The API
+test invokes the locked Axum route fixture with Cargo in offline mode.
+Run it from a complete Rust workspace with cached dependencies. None
+of these tests needs a running server, browser or service credentials.
+
+Use one local production build for both browser suites. With a compatible
 Chromium on the runner, start the dashboard on loopback in one terminal.
 
 ```sh

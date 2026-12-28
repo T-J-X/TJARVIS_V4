@@ -33,7 +33,7 @@ you can test today and the [build order](#build-order-lock) for the planned roll
 | [Bot](apps/bot) | A disconnected bootstrap and [routing tests](docs/compiled-gateway.md) use synthetic Discord events. The live gateway loop is pending. |
 | [Worker](apps/worker) | A [configuration compiler](apps/worker/src/runtime_config_compiler.rs) builds per-server plans. The CLI does not start a publisher. |
 | [API](apps/api) | The [OpenAPI contract](apps/api/openapi/openapi.yaml) describes the scaffold. Anonymous setup stays blocked. The seven action routes return HTTP 501. |
-| [Dashboard](apps/dashboard) | Search the read-only catalogue, filter by setup status and inspect a module. Sign-in, settings changes and publishing are pending. |
+| [Dashboard](apps/dashboard) | Search the catalogue or try local examples for Audit, Tickets, Verification and Auto-Responder. Sign-in, saved settings and publishing are pending. |
 
 ## Dashboard preview
 
@@ -137,7 +137,8 @@ Discord capabilities to carry out the action.
 The [selective access test](apps/bot/tests/selective_dispatch.rs) changes a
 Translations grant in one synthetic server. Utilities keeps receiving events
 in both servers. The test uses supplied grants and mock handlers. It processes
-no payments or real messages.
+no payments or real messages. A standalone wildcard cannot select a server
+in the dashboard client or identify a permission recipient.
 
 ## Run locally
 
@@ -155,6 +156,8 @@ cargo run --locked -p tjarvis-bot
 
 The bot prints a bootstrap summary and exits. The sample READY event
 is ignored. No Discord token, customer account or live database is needed.
+Run these checks before the dashboard suite so its offline API test has
+the Rust dependencies cached.
 
 **Open the dashboard** in a separate shell from the repository root.
 
@@ -163,6 +166,7 @@ cd apps/dashboard
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run typecheck
 pnpm run lint
+pnpm run test
 pnpm run build
 pnpm run start --hostname 127.0.0.1 --port 3000
 ```
@@ -171,14 +175,18 @@ Visit [localhost on port 3000](http://127.0.0.1:3000) and select a sample
 server, then open **Modules**. Try searching for `translations` or
 filtering by **Attention**. Stop the local server with **Ctrl+C**.
 The initial dependency download needs registry access. With populated
-caches, use the offline flags for Cargo and pnpm install.
+caches, use the offline flags for Cargo and pnpm install. See the
+[workspace guide](implementation/28-codex-workspace-setup.md#reproduce-checks)
+for the separate browser checks.
 
 <details>
 <summary>Which build do the screenshots show?</summary>
 
 Both images show the same local Next.js build at 1440×960 and 390×844.
-Its dashboard directory has Git tree `76d7a8828f5d914db116d9030492f9afd3ea27b1`.
-Compare it with `git rev-parse HEAD:apps/dashboard` in your checkout.
+The original dashboard tree was `76d7a8828f5d914db116d9030492f9afd3ea27b1`.
+The build of `4d7fa80b5ef69f280949050bff6d43f5c6268585` reproduced both
+PNG files byte for byte. Use `git rev-parse HEAD:apps/dashboard` to
+identify your checkout.
 The [browser tests](apps/dashboard/tests/dashboard-guild-smoke.cjs)
 also exercise a small phone and tablet, keyboard navigation, server
 switching and access to the correct setup details.
@@ -188,9 +196,9 @@ switching and access to the correct setup details.
 ## Build order lock
 
 The [architecture pack](ARCHITECTURE-PACK.md#build-order-lock) puts shared
-services first. The next module work starts with audit logging, tickets,
-moderation and onboarding, then events, translations, verification and
-auto-response. Each module has its own [specification](modules/), branch,
+services first. The first eight modules have local checks for audit
+logging, tickets, moderation and onboarding, then events, translations,
+verification and auto-response. Each module has its own [specification](modules/), branch,
 review and [acceptance checklist](implementation/15-module-acceptance-checklist.md).
 
 [Architecture](architecture/01-platform-architecture.md) ·

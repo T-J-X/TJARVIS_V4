@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 --test-reporter=tap tests/*.test.cjs",
     "test:admin-access": "node tests/admin-access-smoke.cjs",
     "test:guild-scope": "node tests/dashboard-guild-smoke.cjs"
   },
