@@ -124,3 +124,27 @@ Only `match_with_cooldown` can match a DM or delete rule.
 The caller determines which prior fires apply and must enforce current
 authorization, conditions, atomic cooldown reservation, rate limits and
 deduplication before delivery. Neither check sends or deletes a message.
+
+### Restrict a literal rule to one channel
+
+The [channel matcher](../crates/modules/src/auto_responder/channel.rs)
+checks an explicit channel condition before reading content. Supply
+one independently resolved current scope for this guild, group and
+rule with its complete list of ignored channels. Pass no scope on an
+incomplete read. A missing, foreign, malformed or ambiguous binding
+stops the check. An ignored channel cannot match even when it is
+the configured target.
+
+An eligible create or update still needs confirmed Message Content
+Intent, a supported response and the existing literal checks. This path
+rejects DM and delete rules. Direct calls to the plain and cooldown
+matchers still require independent checks of all channel conditions.
+
+| Check | Command |
+| --- | --- |
+| Exact scope and ignored channels | `cargo test --locked --offline -p tjarvis-modules --lib auto_responder::channel::` |
+| Grant removal, reused IDs and deferred content access | `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch responder_channel::` |
+
+The caller verifies the rule, current channel configuration, member
+conditions and permission to read. No message body is retained and
+no response is sent. The matcher grants no access or cooldown exemption.

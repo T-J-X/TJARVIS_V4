@@ -1,6 +1,7 @@
 //! Offline literal matching for a single grouped Auto-Responder rule.
 //! A match conveys no authority to act and reserves no delivery or cooldown.
 
+pub mod channel;
 pub mod cooldown;
 
 /// Current module state resolved for an independently trusted guild.

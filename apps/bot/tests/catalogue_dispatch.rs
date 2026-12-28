@@ -76,6 +76,8 @@ mod reaction_role_health;
 mod relay_consent;
 #[path = "fixtures/reminder_attempt.rs"]
 mod reminder_attempt;
+#[path = "fixtures/responder_channel.rs"]
+mod responder_channel;
 #[path = "fixtures/route_change_dispatch.rs"]
 mod route_change_dispatch;
 #[path = "fixtures/single_route_dispatch.rs"]
