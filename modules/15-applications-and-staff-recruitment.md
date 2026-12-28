@@ -71,7 +71,7 @@ and posting capability. It never takes answers or reviewer notes as input.
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Destination | Run `cargo test --locked -p tjarvis-modules applications::`. Lost privacy, a channel change or an ineligible state must block selection. |
-| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch application_review`. Replaying one interaction under a new gateway sequence must keep the same interaction key. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch application_review`. Changing the gateway sequence cannot reopen a claimed interaction. A new interaction cannot create a second initial post for the same submission. |
 | Confidentiality | Withhold the post if the original binding or a current check is missing. A private channel alone cannot establish reviewer authority. Keep record identifiers and keys out of logs. |
 
 The [schema](../implementation/high-risk-schemas/applications-staff-recruitment-schema.md)
@@ -79,6 +79,14 @@ keeps the review channel on the mutable form. A retry cannot recover the
 original binding by rereading that form. The platform must authenticate
 intake and preserve the binding. The key makes no reservation and two
 different interactions for one submission have different keys.
+
+After rechecking the destination, call `initial_review_unclaimed` with
+one current observation. Check the [global interaction key](../implementation/25-discord-command-versioning-contract.md)
+and the first post for this guild and submission independently. A changed
+interaction or review channel cannot clear a prior submission claim.
+Withhold the post if either check is missing, stale or uncertain.
+The local fixture records outcomes in memory. A real sender would need
+to protect both claims atomically.
 
 This slice stores and sends nothing. Reviewer access, retention, durable
 duplicate suppression, role checks, decisions, notifications and the form

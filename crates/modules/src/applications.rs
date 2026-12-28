@@ -1,7 +1,7 @@
 //! Metadata-only preflight for the initial private review post.
 //! The caller keeps applicant answers and reviewer notes outside this check.
 
-use std::fmt;
+use std::{fmt, time::SystemTime};
 
 /// Trusted intake context for one authenticated Discord interaction. Resolve the
 /// applicant and submission binding independently of any form answers. Pin the
@@ -58,6 +58,20 @@ pub enum ReviewBlock {
     PostingRequired,
 }
 
+/// Current platform evidence for the initial post only. Resolve the global
+/// interaction key independently of the first post for this guild and
+/// submission. A new interaction or a changed channel cannot reset the latter.
+/// A prior claim, delivery or uncertain outcome cannot establish clearance.
+#[derive(Clone, Copy)]
+pub struct InitialReviewCheck<'a> {
+    pub guild_id: &'a str,
+    pub submission_id: &'a str,
+    pub interaction_key: &'a str,
+    pub as_of: SystemTime,
+    pub interaction_unclaimed: bool,
+    pub initial_post_unclaimed: bool,
+}
+
 /// The checked destination and a global duplicate-check key. No key has been
 /// reserved and the result confers no authority to disclose a submission.
 #[derive(PartialEq, Eq)]
@@ -90,6 +104,27 @@ impl ReviewDestination<'_> {
     /// modules. Keep the raw key out of logs.
     pub fn interaction_key(&self) -> &str {
         &self.interaction_key
+    }
+
+    /// Check both duplicate boundaries after a fresh destination preflight.
+    /// Supply every matching check at the trusted evaluation instant, or an
+    /// empty slice for incomplete evidence. This reserves nothing. The platform
+    /// must revalidate and guard both claims atomically before delivery.
+    #[must_use]
+    pub fn initial_review_unclaimed(
+        &self,
+        as_of: SystemTime,
+        checks: &[InitialReviewCheck<'_>],
+    ) -> bool {
+        let [check] = checks else {
+            return false;
+        };
+        check.as_of == as_of
+            && check.guild_id == self.guild_id
+            && check.submission_id == self.submission_id
+            && check.interaction_key == self.interaction_key()
+            && check.interaction_unclaimed
+            && check.initial_post_unclaimed
     }
 }
 
@@ -238,6 +273,73 @@ mod tests {
         let mut next = VALID;
         next.interaction.interaction_id = "42";
         assert_eq!(next.check().unwrap().interaction_key(), "interaction:42");
+    }
+
+    const CLEAR: InitialReviewCheck<'static> = InitialReviewCheck {
+        guild_id: VALID.guild,
+        submission_id: VALID.submission.submission_id,
+        interaction_key: "interaction:00042",
+        as_of: SystemTime::UNIX_EPOCH,
+        interaction_unclaimed: true,
+        initial_post_unclaimed: true,
+    };
+
+    #[test]
+    fn a_new_interaction_cannot_reopen_the_initial_post() {
+        let original = VALID.check().unwrap();
+        assert!(original.initial_review_unclaimed(CLEAR.as_of, &[CLEAR]));
+        let claimed = InitialReviewCheck {
+            interaction_unclaimed: false,
+            ..CLEAR
+        };
+        assert!(!original.initial_review_unclaimed(CLEAR.as_of, &[claimed]));
+
+        let mut next = VALID;
+        next.interaction.interaction_id = "42";
+        let destination = next.check().unwrap();
+        let fresh = InitialReviewCheck {
+            interaction_key: "interaction:42",
+            ..CLEAR
+        };
+        assert!(!destination.initial_review_unclaimed(CLEAR.as_of, &[CLEAR]));
+        assert!(destination.initial_review_unclaimed(CLEAR.as_of, &[fresh]));
+        let posted = InitialReviewCheck {
+            initial_post_unclaimed: false,
+            ..fresh
+        };
+        assert!(!destination.initial_review_unclaimed(CLEAR.as_of, &[posted]));
+    }
+
+    #[test]
+    fn replay_evidence_must_be_unique_current_and_scoped() {
+        use std::time::Duration;
+
+        let destination = VALID.check().unwrap();
+        let clear = |checks: &[InitialReviewCheck<'_>]| {
+            destination.initial_review_unclaimed(CLEAR.as_of, checks)
+        };
+        assert!(!clear(&[]));
+        assert!(!clear(&[CLEAR, CLEAR]));
+        let denied = InitialReviewCheck {
+            initial_post_unclaimed: false,
+            ..CLEAR
+        };
+        assert!(!clear(&[denied, CLEAR]));
+        assert!(!clear(&[CLEAR, denied]));
+        assert!(!clear(&[InitialReviewCheck {
+            guild_id: "Guild-a",
+            ..CLEAR
+        }]));
+        assert!(!clear(&[InitialReviewCheck {
+            submission_id: "Submission-c",
+            ..CLEAR
+        }]));
+        let later = CLEAR.as_of + Duration::from_secs(1);
+        assert!(!destination.initial_review_unclaimed(later, &[CLEAR]));
+        assert!(!clear(&[InitialReviewCheck {
+            as_of: later,
+            ..CLEAR
+        }]));
     }
 
     #[test]
