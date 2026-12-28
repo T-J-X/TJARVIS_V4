@@ -52,6 +52,8 @@ mod message_batch;
 mod private_watchlist;
 #[path = "fixtures/quiz_completion.rs"]
 mod quiz_completion;
+#[path = "fixtures/reaction_role_health.rs"]
+mod reaction_role_health;
 #[path = "fixtures/relay_consent.rs"]
 mod relay_consent;
 #[path = "fixtures/reminder_attempt.rs"]

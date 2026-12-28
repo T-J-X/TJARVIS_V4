@@ -11,6 +11,7 @@ pub mod events;
 pub mod goals;
 pub mod inbox;
 pub mod invites;
+pub mod management;
 pub mod moderation;
 pub mod personalizer;
 pub mod quiz;
