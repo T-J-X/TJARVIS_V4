@@ -59,3 +59,20 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · quiz completion
+
+The [completion check](../crates/modules/src/quiz.rs) requires a current
+verdict for the authenticated participant's exact quiz version, attempt,
+question, interaction and role. The caller verifies the signed interaction
+and branch before providing evidence. A zero version represents missing
+evidence in this check.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Final answer | Run `cargo test --locked -p tjarvis-modules --lib quiz::`. Require matching evidence at one instant, an open final step and an assignable role strictly below the bot. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch quiz_completion`. Check the role capability, a different participant and an already claimed interaction at a new sequence. |
+| Replay | Recheck authorization and atomically claim the interaction with the matching progress transition before any role change. The sequential fixture supplies claim history. |
+
+No answer text is retained and no role is assigned. Retake policy, answer
+visibility, durable progress, role delivery and audit retention remain open.

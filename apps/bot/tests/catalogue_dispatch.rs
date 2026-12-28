@@ -50,6 +50,8 @@ mod mesh_create;
 mod message_batch;
 #[path = "fixtures/private_watchlist.rs"]
 mod private_watchlist;
+#[path = "fixtures/quiz_completion.rs"]
+mod quiz_completion;
 #[path = "fixtures/relay_consent.rs"]
 mod relay_consent;
 #[path = "fixtures/reminder_attempt.rs"]

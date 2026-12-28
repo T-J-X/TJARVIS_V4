@@ -74,6 +74,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Tags and Canned Responses](modules/24-tags-and-canned-responses.md#local-acceptance--tag-resolution) | Current role access before a lookup of one live tag revision |
 | [Bump Reminders](modules/23-bump-reminders.md#local-acceptance--reminder-attempts) | Reminder cooldown, cancellation and role visibility after rate limiting |
 | [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member count changes, threshold crossings and rejected replays |
+| [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | Final-answer identity, progress, role hierarchy and interaction replay |
 
 ## Module assignment and review
 

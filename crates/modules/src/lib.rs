@@ -13,6 +13,7 @@ pub mod inbox;
 pub mod invites;
 pub mod moderation;
 pub mod personalizer;
+pub mod quiz;
 pub mod spotlight;
 pub mod sticky;
 pub mod tags;
