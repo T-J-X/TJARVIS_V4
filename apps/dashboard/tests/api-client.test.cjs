@@ -56,8 +56,8 @@ const summary = root + "/access-summary";
 const health = root + "/health";
 const catalog = "/v1/modules/catalog";
 const modules = root + "/modules";
-// Keep the Axum fixture paths fixed while varying the guild passed to each wrapper.
-const operationsFor = guild => [
+// Keep the Axum fixture paths fixed while varying the IDs passed to each wrapper.
+const operationsFor = (guild, moduleId = "events", ruleId = rule) => [
   ["GET", "/v1/me", () => client.getMe()],
   ["GET", "/v1/me/guilds", () => client.getMeGuilds()],
   ["GET", root, () => client.getGuild(guild)],
@@ -70,12 +70,12 @@ const operationsFor = guild => [
   ["GET", root + "/audit-logs", () => client.getAuditLogs(guild)],
   ["GET", root + "/health", () => client.getHealth(guild)],
   ["POST", root + "/sync", () => client.syncGuild(guild)],
-  ["PUT", modulePath, body => client.upsertModuleConfig(guild, "events", body)],
-  ["POST", modulePath + "/publish", () => client.publishModule(guild, "events")],
-  ["POST", modulePath + "/test", () => client.testModule(guild, "events")],
+  ["PUT", modulePath, body => client.upsertModuleConfig(guild, moduleId, body)],
+  ["POST", modulePath + "/publish", () => client.publishModule(guild, moduleId)],
+  ["POST", modulePath + "/test", () => client.testModule(guild, moduleId)],
   ["POST", rules, body => client.createAccessRule(guild, body)],
-  ["PATCH", rules + "/" + rule, body => client.updateAccessRule(guild, rule, body)],
-  ["DELETE", rules + "/" + rule, () => client.deleteAccessRule(guild, rule)],
+  ["PATCH", rules + "/" + rule, body => client.updateAccessRule(guild, ruleId, body)],
+  ["DELETE", rules + "/" + rule, () => client.deleteAccessRule(guild, ruleId)],
 ].map(([method, path, wrapper]) => {
   const fixture = fixtures.find(row => row.method === method && row.path === path);
   assert.ok(fixture, method + " " + path);
@@ -118,9 +118,12 @@ async function send(op, reply, invoke = op.invoke) {
     assert.equal(init.cache, "no-store");
     assert.equal(init.method ?? "GET", op.method);
     const requestBody = init.body == null ? null : JSON.parse(init.body);
-    // The dashboard currently sends {} for two actions without input in Axum.
-    const noInputAction = ["/modules/events/publish", "/modules/events/test"].some(end => op.path.endsWith(end));
-    assert.deepEqual(requestBody, noInputAction && init.body != null ? {} : op.body);
+    // Named publish/test calls send {}. Direct requests retain the empty Axum body.
+    const namedPost = invoke === op.invoke && op.method === "POST" &&
+      /\/modules\/[^/]+\/(?:publish|test)$/.test(op.path);
+    const expectedBody = namedPost ? {} : op.body;
+    assert.deepEqual(requestBody, expectedBody);
+    if (expectedBody === null) assert.equal(init.body, undefined);
     if (init.body != null) {
       assert.match(new Headers(init.headers).get("content-type"), /^application\/json(?:;|$)/i);
     }
@@ -482,4 +485,136 @@ test("opaque IDs round-trip exactly and obsolete or redirected replies cannot su
     new Response(JSON.stringify(op.response), { headers: { "Content-Type": "application/jsonp" } }),
     json({ ...op.response, placeholder: false }), json({ ...op.response, raw: marker }),
   ]) rejected(await send(op, reply), op.path);
+});
+
+function unverified(result, label) {
+  rejected(result, label);
+  assert.deepEqual(result.error, {
+    code: "NETWORK_ERROR",
+    message: "The API response could not be verified. Refresh the page and check the server state before retrying.",
+    details: "",
+  }, label);
+}
+
+async function checkBothReads(path, body, label, valid) {
+  const op = read(path);
+  body.placeholder_reason = marker;
+  for (const invoke of [op.invoke, () => client.apiRequestJson(path)]) {
+    const result = await send(op, json(body), invoke);
+    if (valid) assert.deepEqual(result, body, label);
+    else unverified(result, label);
+  }
+}
+
+// Change one module reference at a time, preserving agreement with any children.
+// Preserve a valid first row so a later wildcard has to invalidate the response.
+function* moduleSamples(module_id) {
+  const list = sample(catalog);
+  list.modules.findLast(row => row.module_id !== "music").module_id = module_id;
+  yield [catalog, list, "catalogue"];
+
+  const decisions = sample(summary);
+  decisions.module_permission_checks.at(-1).scope = "module:" + module_id;
+  yield [summary, decisions, "permission scope"];
+
+  const grants = sample(rules);
+  const grant = grants.rules.findLast(row => row.module_id !== "music");
+  grant.module_id = module_id;
+  grant.scope = "module:" + module_id;
+  yield [rules, grants, "matching rule scope"];
+
+  const permissions = sample(setup);
+  const checks = permissions.permission_snapshot.checks;
+  checks.push({ ...checks[0], module_id });
+  yield [setup, permissions, "setup check"];
+  for (const key of ["required_ids", "starter_ids", "selected_ids"]) {
+    const body = sample(setup);
+    body.starter_modules[key].push(module_id);
+    yield [setup, body, "starter_modules." + key];
+  }
+
+  for (const nested of [true, false]) {
+    const body = sample(health);
+    const entry = structuredClone(body.module_health[0]);
+    entry.module_id = module_id;
+    entry.checks = nested ? entry.checks.map(check => ({ ...check, module_id })) : [];
+    body.module_health.push(entry);
+    yield [health, body, nested ? "matching health checks" : "health without checks"];
+  }
+}
+
+test("matching wildcard module references invalidate the whole anonymous response", async () => {
+  for (const [path, body, label] of moduleSamples("*")) {
+    await checkBothReads(path, body, label, false);
+  }
+});
+
+test("embedded stars and literal percent text survive every module response field", async () => {
+  for (const id of ["event*west", "%2A"]) {
+    for (const [path, body, label] of moduleSamples(id)) {
+      await checkBothReads(path, body, label, true);
+    }
+  }
+});
+
+test("every returned grant requires a concrete unpadded recipient without controls", async () => {
+  const count = sample(rules).rules.length;
+  assert.ok(count > 0);
+  for (let i = 0; i < count; i++) {
+    for (const value of [
+      "*", "", "  ", " " + marker, marker + " ", "\u00a0" + marker,
+      marker + "\0x", marker + "\nx", marker + "\u0085x", null,
+    ]) {
+      const body = sample(rules);
+      body.rules[i].granted_to = value;
+      await checkBothReads(rules, body, "recipient in rule " + i, false);
+    }
+  }
+});
+
+test("distinct rule recipients preserve opaque punctuation, case and internal spaces", async () => {
+  for (const value of ["fixture:subject*west", "%2A", ".", "..", "Fixture:Two Words"]) {
+    const body = sample(rules);
+    body.rules[0].granted_to = value;
+    body.rules[1].rule_id = "*";
+    await checkBothReads(rules, body, "literal recipient and rule key", true);
+  }
+});
+
+test("wildcard module actions stop before transport for named and direct requests", async () => {
+  const actions = operationsFor(guild, "*").filter(op => op.path.startsWith(modulePath));
+  assert.equal(actions.length, 3);
+  let calls = 0;
+  transport = () => { calls++; throw new Error(marker); };
+  try {
+    for (const op of actions) {
+      unverified(await op.invoke(), op.path);
+      assert.equal(calls, 0, op.path);
+      for (const segment of ["*", "%2A", "%2a", "event%2Awest", "event%2awest"]) {
+        const path = op.path.replace(modulePath, modules + "/" + segment);
+        unverified(await client.apiRequestJson(path, { method: op.method, body: op.body ?? undefined }), path);
+        assert.equal(calls, 0, path);
+      }
+    }
+  } finally {
+    transport = undefined;
+  }
+});
+
+test("literal module and rule keys keep canonical paths, request bodies and route-specific 501 errors", async () => {
+  for (const [id, segment] of [["event*west", "event*west"], ["%2A", "%252A"], ["*", "*"]]) {
+    const actions = operationsFor(guild, id, id).filter(op =>
+      op.path === rules + "/" + rule || (id !== "*" && op.path.startsWith(modulePath)));
+    assert.equal(actions.length, id === "*" ? 2 : 5);
+    for (const fixture of actions) {
+      const path = fixture.path.startsWith(modulePath)
+        ? fixture.path.replace(modulePath, modules + "/" + segment)
+        : rules + "/" + segment;
+      const op = { ...fixture, path };
+      const direct = () => client.apiRequestJson(path, { method: op.method, body: op.body ?? undefined });
+      for (const invoke of [op.invoke, direct]) {
+        assert.deepEqual(await send(op, json(op.response, 501), invoke), op.response, path);
+      }
+    }
+  }
 });

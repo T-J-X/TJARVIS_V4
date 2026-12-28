@@ -12,8 +12,11 @@ const denied = (v: unknown): v is false => v === false;
 const yes = (v: unknown): v is true => v === true;
 const label = (v: unknown): v is string => text(v) && v.trim().length > 0;
 
-const identifier = (v: unknown): v is string =>
-  label(v) && v.trim() === v && !/[\p{Cc}]/u.test(v) && v !== "." && v !== "..";
+const unpadded = (v: unknown): v is string => label(v) && v.trim() === v && !/[\p{Cc}]/u.test(v);
+const identifier = (v: unknown): v is string => unpadded(v) && v !== "." && v !== "..";
+const moduleId = (v: unknown): v is string => identifier(v) && v !== "*";
+// Grant recipients are opaque subjects. They are never URL segments.
+const recipient = (v: unknown): v is string => unpadded(v) && v !== "*";
 
 function oneOf<const T extends string>(...choices: T[]): Guard<T> {
   const allowed = new Set<string>(choices);
@@ -59,7 +62,7 @@ const modules = shape<Api.ModulesResponse>({
 const catalog = shape<Api.ModuleCatalogResponse>({
   ...placeholder,
   modules: list(shape<Api.ModuleCatalogItem>({
-    module_id: identifier, name: text, summary: text, category: text, launch_status: text,
+    module_id: moduleId, name: text, summary: text, category: text, launch_status: text,
     pricing_class: text, required_permissions: strings, required_intents: strings, optional_intents: strings,
     webhooks_requested: flag, aliases_supported: flag, docs_slug: text, events_consumed: strings,
     commands_registered: strings, settings_schema_version: count, retention_policy: text,
@@ -80,7 +83,7 @@ const access = shape<Api.AccessSummaryResponse>({
 });
 const rules = shape<Api.AccessRulesResponse>({
   ...scoped, permission_model: text, rules: list(shape<Api.AccessRule>({
-    rule_id: identifier, module_id: identifier, scope: text, permission_level: levels, granted_to: text,
+    rule_id: identifier, module_id: moduleId, scope: text, permission_level: levels, granted_to: recipient,
     grant_source: text, soft_warning: flag, hard_denial: flag, rationale: text,
   })),
 });
@@ -91,13 +94,13 @@ const healthState = oneOf(
   "role_hierarchy_failed", "intent_required",
 );
 const checks = list(shape<Api.PermissionHealthCheck>({
-  capability: text, state: healthState, scope: text, module_id: identifier,
+  capability: text, state: healthState, scope: text, module_id: moduleId,
   blocking: flag, message: text, fix_hint: text,
 }));
 const health = shape<Api.HealthResponse>({
   ...scoped, status: text, checks: strings, checked_at: text,
   module_health: list(shape<Api.ModuleHealthEntry>({
-    module_id: identifier, guild_id: identifier, state: healthState,
+    module_id: moduleId, guild_id: identifier, state: healthState,
     severity: oneOf("info", "warning", "blocking", "critical"),
     summary: text, details: text, checks, checked_at: text,
   })),
@@ -142,7 +145,7 @@ const setup = shape<Api.SetupResponse>({
     state: oneOf("blocked"), checks, publish_ready: denied, test_ready: denied, note: text,
   }),
   starter_modules: shape<Api.SetupStarterModules>({
-    state, required_ids: strings, starter_ids: strings, selected_ids: strings, minimum_required: count,
+    state, required_ids: list(moduleId), starter_ids: list(moduleId), selected_ids: list(moduleId), minimum_required: count,
   }),
   publish_readiness: shape<Api.SetupPublishReadiness>({
     state: oneOf("blocked"), can_publish: denied, can_test: denied, blockers: strings, message: text,
@@ -165,7 +168,7 @@ function inactiveAccess(v: unknown): v is Api.AccessSummaryResponse {
   return access(v) && v.dashboard_access.scope === "guild.dashboard" &&
     v.module_permission_checks.length > 0 &&
     v.module_permission_checks.every(({ scope }) =>
-      scope.startsWith("module:") && identifier(scope.slice("module:".length)));
+      scope.startsWith("module:") && moduleId(scope.slice("module:".length)));
 }
 
 function scopedRules(v: unknown): v is Api.AccessRulesResponse {
@@ -233,7 +236,8 @@ export function responseContract(method: string, path: string): ResponseContract
   if (method === "POST" && tail.length === 1 && (kind === "sync" || kind === "access-rules")) {
     return { action: prefix + kind };
   }
-  if (!decodedId(rawId)) return undefined;
+  const id = decodedId(rawId);
+  if (!id || (kind === "modules" && !moduleId(id))) return undefined;
   if (tail.length === 2) {
     if (kind === "access-rules" && (method === "DELETE" || method === "PATCH")) {
       return { action: prefix + "access-rules/{rule_id}" };

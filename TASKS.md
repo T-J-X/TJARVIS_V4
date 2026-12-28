@@ -18,7 +18,7 @@ does not establish acceptance, deployment or customer availability.
 | Access | Retain [selective access](docs/access-boundaries.md), [anonymous API](docs/anonymous-api-access.md) and [compiled routing](docs/compiled-gateway.md) safeguards. |
 | Modules | [Worker-to-bot tests](docs/catalogue-routing-tests.md) cover all 35 entries. A mock callback verifies routing only. Audit and Bump Reminders have no supported Discord wire. Music stays on the roadmap. |
 | Dashboard | Run `pnpm --dir apps/dashboard run test` with a populated Cargo cache, then `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
-| API | Compare the catalogue with all 35 manifest entries. The dashboard suite checks 11 anonymous reads and seven blocked actions. A wildcard guild must stop before transport on all 15 guild routes. |
+| API | Compare the catalogue with all 35 manifest entries. The dashboard suite checks 11 anonymous reads and seven blocked actions. [Client checks](docs/anonymous-api-access.md#dashboard-response-checks) reject invalid recipients in returned rules. Before transport they block wildcard guilds on 15 routes and wildcard module targets on three actions. |
 | Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers), [message content](docs/gateway-normalization.md#message-content) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope` and `compiled_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
 | Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. Refreshing an index must not subscribe a module. |
 | Webhooks | Check [alias scope](docs/webhook-projection.md) separately from an exact delivery target. Use synthetic identifiers without sending a message. |
@@ -35,17 +35,29 @@ does not establish acceptance, deployment or customer availability.
   Confirm each filtered command ran tests. Keep receipt validity separate
   from customer authentication and invalidation of cached plans.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
-  before enabling real access. The Events catalogue and dashboard preview
-  disagree on a commercial label. Neither label grants access. Absent
-  or ambiguous grants stay locked.
+  and the catalogue differences below before enabling real access.
+  Absent or ambiguous grants stay locked.
 - **Module work.** Follow the [locked build order](README.md#build-order-lock).
-  Preserve the first eight checks below. The next private review fixture
-  should distinguish interaction replay from two attempts to open one
-  application review. Invite checks need observations on either side of
-  the selected join. Keep actions disabled until their platform
-  prerequisites and reviews are complete.
+  Preserve the first eight checks below. Next, verify the Social Alerts
+  feed against the current guild, destination and alias without fetching
+  a feed or sending a message. Recheck giveaway entries across gateway
+  restarts. Keep actions disabled until their prerequisites are complete.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
+
+### Catalogue differences to resolve
+
+Compare the [registry](crates/modules/src/lib.rs), [dashboard examples](apps/dashboard/app/lib/dashboard-data.ts)
+and [numbered briefs](modules/) before any customer-facing rollout.
+These observations describe existing labels. They cannot grant access.
+
+- Events (07) has `Mixed` in the registry and `Pro` in the example.
+- The registry says `Free` where 14 briefs start their pricing description
+  with `Pro` (09, 11, 16, 18, 21, 22, 23, 25, 27, 29, 30, 31, 34, 35).
+  Bump Reminders (23) explicitly leaves an alternative open.
+- The registry and example disable alias support where 21 briefs say
+  `Yes` (05, 06, 10, 11, 12, 13, 14, 16, 17, 19, 21, 22, 23, 24, 25,
+  27, 29, 30, 31, 32, 34). Keep alias use subject to platform checks.
 
 ## Local module checks
 
@@ -62,8 +74,8 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Mesh destinations, echo suppression, [route overlap](modules/08-translations-and-language-mesh.md#single-direction-route-preview) and [recorded copies](modules/08-translations-and-language-mesh.md#recorded-copy-selection) |
 | [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Exact join window, guild threshold, member intent and [verified role preflight](modules/12-verification-and-anti-raid.md#verified-role-preflight) |
 | [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules and mandatory [DM and delete cooldown evidence](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) before content access |
-| [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and interaction replay |
-| [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join, two guild snapshots and a single usage increase |
+| [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and separate checks for repeated interactions and submissions |
+| [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join between two guild snapshots and a single usage increase |
 | [Trust and Watchlist](modules/28-trust-and-watchlist-system.md#local-acceptance--restricted-watchlist-check) | Current reviewer authority before a private member lookup |
 | [Cross-Server Alliance](modules/32-cross-server-alliance-tools.md#local-acceptance--relay-consent) | Bilateral relay consent, revocation and emergency stops |
 | [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds and duplicate transaction keys |
@@ -72,12 +84,12 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 | [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |
 | [Server Analytics](modules/20-server-analytics-and-insights.md#local-acceptance--message-count) | Distinct messages in one complete guild batch |
-| [Voice Features](modules/21-voice-features.md#local-acceptance--voice-observations) | Session continuity, explicit departures and cross-guild replay |
-| [Thread Management](modules/25-thread-management.md#local-acceptance--thread-index) | Parent and thread visibility, archive state and deletion replay |
-| [Suggestions and Community Reports](modules/14-suggestions-and-community-reports.md#local-acceptance--public-suggestion-votes) | Distinct eligible voters on a public suggestion, private targets excluded |
-| [Anonymous Inbox](modules/18-confession-and-anonymous-inbox.md#local-acceptance--private-report-match) | Reviewer eligibility before any lookup, with no submitter identity |
-| [Member Spotlight and Server Digest](modules/29-member-spotlight-and-server-digest.md#local-acceptance--digest-selection) | Consent, source visibility and audience access on every preview and retry |
-| [Time Capsule](modules/30-time-capsule.md#local-acceptance--reveal-eligibility) | Deadline, exact audience, cancellation and retry evidence |
+| [Voice Features](modules/21-voice-features.md#local-acceptance--voice-observations) | Session continuity, explicit departures and vacant temporary room health |
+| [Thread Management](modules/25-thread-management.md#local-acceptance--thread-index) | Parent and thread visibility after revocation or restart, archive state and deletion replay |
+| [Suggestions and Community Reports](modules/14-suggestions-and-community-reports.md#local-acceptance--public-suggestion-votes) | Distinct public voters with fresh target and voter checks at review time |
+| [Anonymous Inbox](modules/18-confession-and-anonymous-inbox.md#local-acceptance--private-report-match) | Reviewer eligibility before lookup and match lifetime within one private evaluation |
+| [Member Spotlight and Server Digest](modules/29-member-spotlight-and-server-digest.md#local-acceptance--digest-selection) | Consent and visibility tied to each attempt, even at identical timestamps |
+| [Time Capsule](modules/30-time-capsule.md#local-acceptance--reveal-eligibility) | Private countdown, exact audience, cancellation and separate reveal checks |
 | [Social Alerts](modules/09-social-alerts.md#local-acceptance--feed-boundaries) | Provider reference changes, alias targets and unsupported trigger claims |
 | [Engagement and Fun](modules/10-engagement-and-fun.md#local-acceptance--giveaway-entry) | First participation, self-reactions and existing entries |
 | [Counting, Trivia and Mini-Games](modules/19-counting-trivia-and-mini-games.md#local-acceptance--counting-turns) | Accepted turns in one ordered session, redacted input and retries |
