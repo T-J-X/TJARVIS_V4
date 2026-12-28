@@ -10,6 +10,9 @@ pub struct MemberUpdate<'a> {
     pub guild_id: &'a str,
     pub user_id: &'a str,
     pub current: bool,
+    /// Evaluation instant covered by the platform's validation of this
+    /// update. Revalidate on retry, independently of the event timestamp.
+    pub as_of: SystemTime,
 }
 
 /// The platform verifies the viewer's authorised watchlist role in this
@@ -23,7 +26,7 @@ pub struct WatchlistRoleCheck<'a> {
 }
 
 /// Minimal projection of one current entry. Omit reasons and trust signals.
-/// Both `as_of` fields denote the instant for which the respective source
+/// All `as_of` fields denote the instant for which the respective source
 /// confirms validity, independent of record creation and update timestamps.
 #[derive(Clone, Copy)]
 pub struct WatchlistEntry<'a> {
@@ -42,11 +45,11 @@ pub struct PrivateMatch {
 
 /// After the platform checks the current route, flags, intent and entitlement,
 /// supply the authenticated viewer and trusted evaluation time independently
-/// of request claims. Resolve role evidence afresh on every call. Use None
+/// of request claims. Revalidate the member update and role on every call. Use None
 /// for absent or uncertain evidence, including ambiguous lookup results.
 ///
-/// The lookup runs only for an exact current role check. Every failed check
-/// yields `None`. A null expiry has no defined lifetime
+/// The lookup requires a current member update and an exact current role
+/// check. Every failed check yields `None`. A null expiry has no defined lifetime
 /// in the schema, so this check abstains until expiry can be established.
 pub fn passive_match<'a>(
     trusted_guild_id: &str,
@@ -58,6 +61,7 @@ pub fn passive_match<'a>(
 ) -> Option<PrivateMatch> {
     let role = role?;
     if !update.current
+        || update.as_of != as_of
         || !role.authorized
         || role.as_of != as_of
         || update.guild_id != trusted_guild_id
@@ -91,6 +95,7 @@ mod tests {
         guild_id: "Guild-A",
         user_id: "Member-001",
         current: true,
+        as_of: UNIX_EPOCH,
     };
     const ROLE: WatchlistRoleCheck<'static> = WatchlistRoleCheck {
         guild_id: UPDATE.guild_id,
@@ -154,6 +159,8 @@ mod tests {
         for as_of in [UNIX_EPOCH - tick, UNIX_EPOCH + tick] {
             let role = WatchlistRoleCheck { as_of, ..ROLE };
             no_lookup(guild, viewer, UPDATE, Some(role));
+            let update = MemberUpdate { as_of, ..UPDATE };
+            no_lookup(guild, viewer, update, Some(ROLE));
         }
     }
 
