@@ -248,6 +248,66 @@ fn absent_or_inconsistent_event_names_are_not_dispatchable() {
     ));
 }
 
+fn reject_envelope(op: i32, shard: u32, sequence: u64) -> DispatchResult {
+    use tjarvis_discord::gateway::dispatch::dispatch_if_subscribed;
+
+    let event = NormalizedGatewayEvent::from_raw(RawGatewayEvent {
+        op,
+        event_type: Some("MESSAGE_CREATE".into()),
+        sequence: Some(17),
+        shard: Some([1, 2]),
+        d: json!({"guild_id": GUILD}),
+    })
+    .unwrap();
+    let context = DispatchContext {
+        guild_id: Some(GUILD.into()),
+        shard_id: Some(shard),
+        event_sequence: Some(sequence),
+        capabilities: vec![Capability::DiscordMessagesSend],
+    };
+    dispatch_if_subscribed(&NoAccess, &event, &context, |_| {
+        panic!("invalid envelope reached subscription lookup")
+    })
+}
+
+#[test]
+fn non_dispatch_opcodes_stop_before_subscription() {
+    for op in [-1, 1, 10, 11] {
+        assert!(matches!(
+            reject_envelope(op, 1, 17),
+            DispatchResult::Ignored
+        ));
+    }
+}
+
+#[test]
+fn conflicting_source_metadata_stops_before_subscription() {
+    for (shard, sequence) in [(0, 17), (1, 0), (1, 16), (1, 18), (1, (1_u64 << 32) + 17)] {
+        assert!(matches!(
+            reject_envelope(0, shard, sequence),
+            DispatchResult::Error(_)
+        ));
+    }
+}
+
+#[test]
+fn matching_zero_or_absent_metadata_preserves_guild_dispatch() {
+    for (shard, sequence) in [(Some([0, 2]), Some(0)), (None, None)] {
+        let event = NormalizedGatewayEvent::from_raw(RawGatewayEvent {
+            op: 0,
+            event_type: Some("MESSAGE_CREATE".into()),
+            sequence,
+            shard,
+            d: json!({"guild_id": GUILD}),
+        })
+        .unwrap();
+        assert!(matches!(
+            probe(&event, Some(GUILD), true),
+            (DispatchResult::Dispatched, 1)
+        ));
+    }
+}
+
 #[test]
 fn malformed_custom_requirement_never_matches_an_equally_malformed_claim() {
     struct Requirement([Capability; 1]);

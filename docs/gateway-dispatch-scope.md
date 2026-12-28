@@ -29,12 +29,23 @@ cargo test --locked --offline -p tjarvis-discord --test guild_dispatch
 cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch wildcard_guild
 ```
 
-READY stays a session event. It returns Ignored without inspecting
-the module. Missing or contradictory guilds, absent names and malformed
+READY stays a session event. It and nonzero opcodes return Ignored
+without inspecting the module. Missing or contradictory guilds, absent names and malformed
 event kinds return a fixed error without including identifiers. An
 unrecognized but correctly scoped event can still pass this check.
 Custom capability keys must be nonempty, unpadded and free of control
 characters. All required capabilities must match their exact variants.
+
+When the normalized frame and context both supply a shard ID or both
+supply an event sequence, the reported values must agree before
+subscription lookup. An omitted value remains unknown. Zero is a real
+observation. Individual diagnostics can require stronger evidence.
+This comparison does not check replay, sequence ordering or shard ownership.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test compiled_scope`
+alongside the Discord dispatch tests above. The fixtures stop on any
+subscription check for a control frame or conflicting metadata. Both
+absent and matching zero values keep their original behavior.
 
 This check assumes a trusted caller supplies the guild's capabilities
 and selects the handler from the current compiled routing table. It does
