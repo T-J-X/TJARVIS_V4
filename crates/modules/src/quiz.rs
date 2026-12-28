@@ -1,7 +1,8 @@
-//! Offline completion check for one role-bearing questionnaire branch.
+//! Offline role diagnostics for a quiz and completion checks for one branch.
 //! Only opaque references and decisions cross this boundary. No answer text,
 //! scoring rules, retake policy or role assignment belongs here.
 
+use std::collections::{HashMap, HashSet};
 use std::time::SystemTime;
 
 /// Identity of a final interaction. Authenticate the participant and verify
@@ -115,13 +116,133 @@ pub fn eligible_for_completion(
         && access.participant_authorized
         && access.can_manage_role
         && access.role_assignable
-        && matches!(
-            (access.target_position, access.bot_position),
-            (Some(target), Some(bot)) if target < bot
-        )
+        && below_bot(access.target_position, access.bot_position) == Some(true)
         && replay.answer == answer
         && replay.as_of == now
         && replay.unclaimed
+}
+
+/// One independently selected questionnaire at the trusted evaluation instant.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct QuizRevision<'a> {
+    pub guild_id: &'a str,
+    pub quiz_id: &'a str,
+    pub quiz_version: u64,
+    pub as_of: SystemTime,
+}
+
+/// One configured role reference. Multiple branches may use the same role.
+#[derive(Clone, Copy)]
+pub struct QuizRoleTarget<'a> {
+    pub quiz: QuizRevision<'a>,
+    pub role_id: &'a str,
+}
+
+/// Current role metadata without names. The platform excludes managed roles
+/// from manual assignment independently of hierarchy and bot permissions.
+#[derive(Clone, Copy)]
+pub struct SyncedQuizRole<'a> {
+    pub guild_id: &'a str,
+    pub role_id: &'a str,
+    pub position: Option<u32>,
+    pub manually_assignable: bool,
+}
+
+/// One current guild read with the bot's resolved role capability and highest
+/// position. Preserve duplicate rows so an ambiguous read cannot appear healthy.
+#[derive(Clone, Copy)]
+pub struct QuizRoleSync<'a> {
+    pub guild_id: &'a str,
+    pub as_of: SystemTime,
+    pub current_and_complete: bool,
+    pub can_manage_roles: bool,
+    pub bot_position: Option<u32>,
+    pub roles: &'a [SyncedQuizRole<'a>],
+}
+
+/// Private setup counts only. Each distinct role contributes at most once
+/// per issue. An unassignable role can also have a hierarchy problem.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct QuizRoleSummary {
+    pub references: usize,
+    pub distinct_roles: usize,
+    pub ready: usize,
+    pub missing: usize,
+    pub unassignable: usize,
+    pub hierarchy_unknown: usize,
+    pub hierarchy_failed: usize,
+    pub can_manage_roles: bool,
+}
+
+fn below_bot(target: Option<u32>, bot: Option<u32>) -> Option<bool> {
+    Some(target? < bot?)
+}
+
+/// After verifying access to this quiz, supply every configured role reference
+/// from one revision. Pass an empty slice on an incomplete configuration read.
+/// Return no summary without a reliable comparison. Only a complete guild
+/// snapshot can establish that a configured role is missing.
+///
+/// Refresh after configuration or Discord changes. No participant information
+/// is needed. These counts cannot authorize completion, publishing or delivery.
+#[must_use]
+pub fn summarize_quiz_roles(
+    trusted: QuizRevision<'_>,
+    targets: &[QuizRoleTarget<'_>],
+    sync: Option<QuizRoleSync<'_>>,
+) -> Option<QuizRoleSummary> {
+    let sync = sync?;
+    if !sync.current_and_complete
+        || sync.guild_id != trusted.guild_id
+        || sync.as_of != trusted.as_of
+        || trusted.quiz_version == 0
+        || !crate::valid_key_segment(trusted.guild_id)
+        || !crate::valid_key_segment(trusted.quiz_id)
+        || targets.is_empty()
+    {
+        return None;
+    }
+    let mut distinct = HashSet::new();
+    for target in targets {
+        if target.quiz != trusted || !crate::valid_key_segment(target.role_id) {
+            return None;
+        }
+        distinct.insert(target.role_id);
+    }
+    let mut roles = HashMap::new();
+    for role in sync.roles {
+        if role.guild_id != trusted.guild_id
+            || !crate::valid_key_segment(role.role_id)
+            || roles.insert(role.role_id, role).is_some()
+        {
+            return None;
+        }
+    }
+
+    let mut summary = QuizRoleSummary {
+        references: targets.len(),
+        distinct_roles: distinct.len(),
+        can_manage_roles: sync.can_manage_roles,
+        ..QuizRoleSummary::default()
+    };
+    for id in distinct {
+        let Some(role) = roles.get(id) else {
+            summary.missing += 1;
+            continue;
+        };
+        // Discord's default role has the same ID as the guild.
+        let assignable = role.manually_assignable && id != trusted.guild_id;
+        if !assignable {
+            summary.unassignable += 1;
+        }
+        match below_bot(role.position, sync.bot_position) {
+            None => summary.hierarchy_unknown += 1,
+            Some(false) => summary.hierarchy_failed += 1,
+            Some(true) if assignable && sync.can_manage_roles => summary.ready += 1,
+            Some(true) => {}
+        }
+    }
+    Some(summary)
 }
 
 #[cfg(test)]
@@ -299,5 +420,165 @@ mod tests {
             invalid(|a| a.interaction_id = bad);
             invalid(|a| a.target_role_id = bad);
         }
+    }
+
+    const QUIZ: QuizRevision<'static> = QuizRevision {
+        guild_id: ANSWER.guild_id,
+        quiz_id: ANSWER.quiz_id,
+        quiz_version: ANSWER.quiz_version,
+        as_of: UNIX_EPOCH,
+    };
+
+    fn target(role_id: &str) -> QuizRoleTarget<'_> {
+        QuizRoleTarget {
+            quiz: QUIZ,
+            role_id,
+        }
+    }
+
+    fn role(role_id: &str, position: Option<u32>) -> SyncedQuizRole<'_> {
+        SyncedQuizRole {
+            guild_id: QUIZ.guild_id,
+            role_id,
+            position,
+            manually_assignable: true,
+        }
+    }
+
+    fn sync<'a>(roles: &'a [SyncedQuizRole<'a>]) -> QuizRoleSync<'a> {
+        QuizRoleSync {
+            guild_id: QUIZ.guild_id,
+            as_of: QUIZ.as_of,
+            current_and_complete: true,
+            can_manage_roles: true,
+            bot_position: Some(5),
+            roles,
+        }
+    }
+
+    #[test]
+    fn repeated_branches_count_once_per_role_and_independent_issue() {
+        let targets = ["A", "A", "B", "C", "D", "gone", "gone", QUIZ.guild_id].map(target);
+        let mut roles = [
+            role("A", Some(4)),
+            role("B", Some(5)),
+            role("C", Some(6)),
+            role("D", None),
+            role(QUIZ.guild_id, Some(0)),
+            role("unused", Some(7)),
+        ];
+        roles[2].manually_assignable = false;
+        let expected = QuizRoleSummary {
+            references: 8,
+            distinct_roles: 6,
+            ready: 1,
+            missing: 1,
+            unassignable: 2,
+            hierarchy_unknown: 1,
+            hierarchy_failed: 2,
+            can_manage_roles: true,
+        };
+        for _ in 0..roles.len() {
+            assert_eq!(
+                summarize_quiz_roles(QUIZ, &targets, Some(sync(&roles))).unwrap(),
+                expected
+            );
+            roles.rotate_left(1);
+        }
+    }
+
+    #[test]
+    fn role_changes_affect_setup_and_completion_without_granting_a_participant_access() {
+        let targets = [target(ANSWER.target_role_id)];
+        for (can_manage, position, bot) in [
+            (true, Some(4), Some(5)),
+            (false, Some(4), Some(5)),
+            (true, Some(5), Some(5)),
+            (true, Some(4), None),
+            (true, None, Some(5)),
+        ] {
+            let rows = [role(ANSWER.target_role_id, position)];
+            let mut snapshot = sync(&rows);
+            snapshot.can_manage_roles = can_manage;
+            snapshot.bot_position = bot;
+            let report = summarize_quiz_roles(QUIZ, &targets, Some(snapshot)).unwrap();
+            let mut checks = Checks::fresh(ANSWER);
+            checks.access.can_manage_role = can_manage;
+            checks.access.target_position = position;
+            checks.access.bot_position = bot;
+            assert_eq!(report.can_manage_roles, can_manage);
+            assert_eq!(report.ready, usize::from(checks.allows(ANSWER)));
+            checks.access.participant_authorized = false;
+            assert!(!checks.allows(ANSWER));
+        }
+    }
+
+    #[test]
+    fn missing_roles_require_a_complete_unambiguous_guild_snapshot() {
+        fn read(snapshot: Option<QuizRoleSync<'_>>) -> Option<QuizRoleSummary> {
+            summarize_quiz_roles(QUIZ, &[target("A")], snapshot)
+        }
+        assert_eq!(read(Some(sync(&[]))).unwrap().missing, 1);
+        assert!(read(None).is_none());
+        let row = role("A", Some(4));
+        let foreign = SyncedQuizRole {
+            guild_id: "guild-B",
+            ..row
+        };
+        for rows in [
+            [row, row],
+            [row, role("A", Some(7))],
+            [row, foreign],
+            [row, role("*", None)],
+        ] {
+            assert!(read(Some(sync(&rows))).is_none());
+        }
+        let snapshot = sync(&[]);
+        assert!(read(Some(QuizRoleSync {
+            current_and_complete: false,
+            ..snapshot
+        }))
+        .is_none());
+        assert!(read(Some(QuizRoleSync {
+            guild_id: "guild-B",
+            ..snapshot
+        }))
+        .is_none());
+        assert!(read(Some(QuizRoleSync {
+            as_of: UNIX_EPOCH + Duration::from_secs(1),
+            ..snapshot
+        }))
+        .is_none());
+    }
+
+    #[test]
+    fn one_stale_or_foreign_branch_invalidates_the_summary() {
+        let first = target("A");
+        for revision in [
+            QuizRevision {
+                guild_id: "guild-B",
+                ..QUIZ
+            },
+            QuizRevision {
+                quiz_id: "other",
+                ..QUIZ
+            },
+            QuizRevision {
+                quiz_version: 1,
+                ..QUIZ
+            },
+            QuizRevision {
+                as_of: UNIX_EPOCH + Duration::from_secs(1),
+                ..QUIZ
+            },
+        ] {
+            let other = QuizRoleTarget {
+                quiz: revision,
+                ..first
+            };
+            assert!(summarize_quiz_roles(QUIZ, &[first, other], Some(sync(&[]))).is_none());
+        }
+        assert!(summarize_quiz_roles(QUIZ, &[], Some(sync(&[]))).is_none());
+        assert!(summarize_quiz_roles(QUIZ, &[target("*")], Some(sync(&[]))).is_none());
     }
 }

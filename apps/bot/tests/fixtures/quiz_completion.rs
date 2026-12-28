@@ -1,4 +1,4 @@
-//! Synthetic final-answer preflight only. The fixture assumes authentication,
+//! Synthetic role readiness and final-answer preflight. Assume authentication,
 //! signed-component validation and branch resolution outside the callback.
 //! No answer text, persisted progress, interaction claim or role assignment.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -242,4 +242,100 @@ fn a_new_sequence_or_subject_cannot_reopen_a_claimed_interaction() {
     closed.claimed = claimed;
     closed.progress.final_question_pending = false;
     closed.check(&a, &interaction(next, 20), false);
+}
+
+#[test]
+fn unchosen_roles_refresh_without_quiz_dispatch_or_participant_authority() {
+    use super::{exercise, Unsupported};
+    use tjarvis_discord::gateway::{incremental_plan, GuildSyncTarget};
+    use tjarvis_modules::quiz::{
+        summarize_quiz_roles, QuizRevision, QuizRoleSync, QuizRoleTarget, SyncedQuizRole,
+    };
+
+    let a = plan(rows("a", 1, "live", &["active"]));
+    let b = plan(rows("b", 1, "live", &["active"]));
+    let role_ids = ["other-branch", FINAL.target_role_id];
+    let summary = |guild_id: &str, as_of, sync: QuizRoleSync<'_>| {
+        let quiz = QuizRevision {
+            guild_id,
+            quiz_id: FINAL.quiz_id,
+            quiz_version: FINAL.quiz_version,
+            as_of,
+        };
+        let targets = role_ids.map(|role_id| QuizRoleTarget { quiz, role_id });
+        summarize_quiz_roles(quiz, &targets, Some(sync))
+    };
+    let original = role_ids.map(|role_id| SyncedQuizRole {
+        guild_id: "a",
+        role_id,
+        manually_assignable: true,
+        position: Some(3),
+    });
+    let mut now = UNIX_EPOCH;
+    let mut sync = QuizRoleSync {
+        guild_id: "a",
+        as_of: now,
+        current_and_complete: true,
+        can_manage_roles: true,
+        bot_position: Some(4),
+        roles: &original,
+    };
+    assert_eq!(summary("a", now, sync).unwrap().ready, 2);
+
+    // Both branches are configured. No participant has selected either one.
+    let moved = frame(
+        "GUILD_ROLE_UPDATE",
+        json!({"guild_id":"a","role":{"id":FINAL.target_role_id,"position":4}}),
+    );
+    let deleted = frame(
+        "GUILD_ROLE_DELETE",
+        json!({"guild_id":"a","role_id":FINAL.target_role_id}),
+    );
+    let mut tied = original;
+    tied[1].position = Some(4);
+    for (event, refreshed, expected) in [
+        (&moved, &tied[..], (1, 1, 0)),
+        (&deleted, &original[..1], (1, 0, 1)),
+    ] {
+        exercise(&a, MODULE, event, "a", Unsupported);
+        assert_eq!(
+            incremental_plan("a", event).unwrap().targets,
+            [GuildSyncTarget::Roles]
+        );
+        assert!(incremental_plan("b", event).is_none());
+
+        // A plan only requests a refresh. The caller supplies a new complete read.
+        now += Duration::from_secs(1);
+        assert!(summary("a", now, sync).is_none());
+        sync.as_of = now;
+        sync.roles = refreshed;
+        let report = summary("a", now, sync).unwrap();
+        assert_eq!(
+            (report.ready, report.hierarchy_failed, report.missing),
+            expected
+        );
+    }
+
+    let peer = QuizRoleSync {
+        guild_id: "b",
+        roles: &original.map(|role| SyncedQuizRole {
+            guild_id: "b",
+            ..role
+        }),
+        ..sync
+    };
+    assert!(summary("a", now, peer).is_none());
+    assert_eq!(summary("b", now, peer).unwrap().ready, 2);
+
+    // The same role is still ready in B. Completion requires a separate decision.
+    let answer = FinalAnswer {
+        guild_id: "b",
+        ..FINAL
+    };
+    let event = interaction(answer, 18);
+    let mut probe = Probe::fresh(answer, now);
+    probe.access.participant_authorized = false;
+    probe.check(&b, &event, false);
+    probe.access.participant_authorized = true;
+    probe.check(&b, &event, true);
 }
