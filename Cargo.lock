@@ -858,6 +858,7 @@ dependencies = [
  "tjarvis-discord",
  "tjarvis-modules",
  "tjarvis-telemetry",
+ "tjarvis-webhooks",
  "tjarvis-worker",
 ]
 

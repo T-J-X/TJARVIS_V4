@@ -131,6 +131,28 @@ uses no message bodies and performs no webhook, provider or billing call.
 It exercises fresh evaluations only. An old plan is still stale until
 the platform replaces or invalidates it.
 
+### Native route preview
+
+Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch receipt_route`.
+Both tests use a synthetic guild grant, the worker's serialized plan,
+compiled dispatch and a [one-way route](../modules/08-translations-and-language-mesh.md).
+An existing Spanish copy leaves one German destination on the same
+channel pair. Only that route should ask for a matching webhook alias.
+An empty, foreign, disabled or ambiguous alias result yields no target.
+Nothing switches to embedded delivery.
+
+Delete the only grant and compile again at the same instant. No module
+remains enabled. With a separate Utilities grant, only Utilities responds.
+The same event in a second guild cannot use the first guild's plan or
+its receipt. A disabled module stays off even with a valid receipt.
+
+The test supplies a complete alias result, checks uniqueness and calls
+the [alias scope check](webhook-projection.md). It supplies origin and
+intent separately and checks a preselected viewer's View and Publish
+permissions independently. It authenticates nobody, loads no message
+body and makes no delivery. A previously compiled plan still needs
+invalidation when a grant changes.
+
 ## Remaining decisions
 
 Under [implementation 18](../implementation/18-architecture-decision-records.md),
