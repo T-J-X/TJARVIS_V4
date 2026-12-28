@@ -173,3 +173,29 @@ this occurrence produces zeroes. Withhold a missing or partial read.
 
 These counts cannot establish attendance, open seats or waitlist order.
 No response is written, no member is promoted and no notification is sent.
+
+### Compare waitlist records
+
+The [private waitlist comparison](../crates/modules/src/events/waitlist.rs)
+checks the two [signup records](../implementation/flagship-schemas/events-schema.md)
+for one occurrence. Before reading either set, verify access to both.
+Supply complete, bounded responses and waitlist entries for the same
+guild, occurrence and read instant. Confirm that an empty set really
+belongs to this read. Withhold an incomplete set. A promotion recorded
+after the read instant invalidates the entire comparison, even for an
+entry with no matching response.
+
+Each person with a waitlisted response or a recorded entry counts once.
+The result distinguishes matches with and without a recorded promotion,
+waitlisted responses with no entry and entries with no waitlisted
+response. A change to another response can leave a historical entry.
+These totals cannot establish priority, current membership in the queue,
+open seats or eligibility for promotion.
+
+| Check | Command |
+| --- | --- |
+| Paired records and invalid input | `cargo test --locked --offline -p tjarvis-modules --lib events::waitlist::` |
+| Tenant isolation, refresh and historical promotions | `cargo test --locked --offline -p tjarvis-modules --test event_waitlist` |
+
+Keep the counts private. The comparison never repairs records, sends
+messages or changes a signup. Refresh both sets together on a retry.

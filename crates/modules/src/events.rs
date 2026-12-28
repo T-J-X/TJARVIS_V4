@@ -2,6 +2,7 @@
 
 pub mod references;
 pub mod rsvps;
+pub mod waitlist;
 
 use std::{fmt, time::SystemTime};
 
