@@ -67,6 +67,13 @@ voters in one complete batch of reaction additions to one public, open
 suggestion. A replay adds no second voter. A private report, unresolved
 reaction or mixed target makes the whole result unavailable.
 
+Pass a trusted evaluation instant to `count_voters`. Set `as_of` on
+the suggestion and each reaction from fresh visibility and eligibility
+checks for that instant. This is when the caller rechecks the vote,
+independent of when the reaction arrived. A stale or future decision
+invalidates the batch, including an empty batch with stale target data.
+Recheck historical reactions on retry, even when the clock is unchanged.
+
 | [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
 | --- | --- |
 | Eligibility | Run `cargo test --locked -p tjarvis-bot --lib suggestions::`. Verify current public status, access and intent even for an empty batch. Independently check the voter and exact reaction on every frame. |

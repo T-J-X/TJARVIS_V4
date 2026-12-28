@@ -1,5 +1,7 @@
 //! Synthetic batch only. The caller supplies target, intent, access and
 //! reaction decisions independently. No report data or identity output.
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use super::{
     dispatch_compiled, frame, json, plan, rows, scoped, Capability, Cell, CompiledRuntimeConfig,
     DispatchContext, DispatchResult, Dispatcher, Event, RawGatewayEvent,
@@ -16,6 +18,7 @@ const A: SuggestionRef<'static> = SuggestionRef {
 const B: SuggestionRef<'static> = SuggestionRef { guild_id: "b", ..A };
 const CURRENT: SuggestionEvidence<'static> = SuggestionEvidence {
     target: A,
+    as_of: UNIX_EPOCH,
     public_and_open: Some(true),
     authorized: Some(true),
     reactions_intent: Some(true),
@@ -69,6 +72,7 @@ fn admitted<'a>(
     event: &'a Event,
     target: SuggestionRef<'a>,
     user_id: &'a str,
+    as_of: SystemTime,
 ) -> VoterReaction<'a> {
     assert!(matches!(
         route(config, event),
@@ -78,6 +82,7 @@ fn admitted<'a>(
         event,
         target,
         user_id,
+        as_of,
         eligible: Some(true),
         accepted: Some(true),
     }
@@ -91,18 +96,21 @@ fn replay_and_a_second_voter_count_only_with_current_unambiguous_access() {
     let second = add("a", "two", 19);
     assert!(first.dedupe_key != replay.dedupe_key);
     let batch = [
-        admitted(&config, &first, A, "one"),
-        admitted(&config, &replay, A, "one"),
-        admitted(&config, &second, A, "two"),
+        admitted(&config, &first, A, "one", UNIX_EPOCH),
+        admitted(&config, &replay, A, "one", UNIX_EPOCH),
+        admitted(&config, &second, A, "two", UNIX_EPOCH),
     ];
-    assert_eq!(count_voters(A, &[CURRENT], &batch[..2]), Some(1));
-    assert_eq!(count_voters(A, &[CURRENT], &batch), Some(2));
+    assert_eq!(
+        count_voters(A, UNIX_EPOCH, &[CURRENT], &batch[..2]),
+        Some(1)
+    );
+    assert_eq!(count_voters(A, UNIX_EPOCH, &[CURRENT], &batch), Some(2));
     let mut revoked = batch;
     revoked[1].eligible = Some(false);
-    assert_eq!(count_voters(A, &[CURRENT], &revoked), None);
+    assert_eq!(count_voters(A, UNIX_EPOCH, &[CURRENT], &revoked), None);
     let mut unresolved = batch;
     unresolved[1].accepted = None;
-    assert_eq!(count_voters(A, &[CURRENT], &unresolved), None);
+    assert_eq!(count_voters(A, UNIX_EPOCH, &[CURRENT], &unresolved), None);
     let private = SuggestionEvidence {
         public_and_open: Some(false),
         ..CURRENT
@@ -120,10 +128,16 @@ fn replay_and_a_second_voter_count_only_with_current_unambiguous_access() {
         ..CURRENT
     };
     for row in [private, lost_access, unknown_intent, incomplete] {
-        assert_eq!(count_voters(A, &[row], &batch), None);
+        assert_eq!(count_voters(A, UNIX_EPOCH, &[row], &batch), None);
     }
-    assert_eq!(count_voters(A, &[private, CURRENT], &batch), None);
-    assert_eq!(count_voters(A, &[CURRENT, CURRENT], &batch), None);
+    assert_eq!(
+        count_voters(A, UNIX_EPOCH, &[private, CURRENT], &batch),
+        None
+    );
+    assert_eq!(
+        count_voters(A, UNIX_EPOCH, &[CURRENT, CURRENT], &batch),
+        None
+    );
 }
 
 #[test]
@@ -132,23 +146,33 @@ fn identical_resources_and_voters_in_other_guilds_never_share_a_batch() {
     let b = plan(rows("b", 1, "live", &["active"]));
     let local = add("a", "one", 17);
     let other = add("b", "one", 17);
-    let first = admitted(&a, &local, A, "one");
-    let second = admitted(&b, &other, B, "one");
+    let first = admitted(&a, &local, A, "one", UNIX_EPOCH);
+    let second = admitted(&b, &other, B, "one", UNIX_EPOCH);
     let current_b = SuggestionEvidence {
         target: B,
+        as_of: UNIX_EPOCH,
         public_and_open: Some(true),
         authorized: Some(true),
         reactions_intent: Some(true),
         complete: Some(true),
     };
-    assert_eq!(count_voters(B, &[current_b], &[second]), Some(1));
-    assert_eq!(count_voters(B, &[CURRENT], &[second]), None);
-    assert_eq!(count_voters(A, &[CURRENT], &[first, second]), None);
+    assert_eq!(
+        count_voters(B, UNIX_EPOCH, &[current_b], &[second]),
+        Some(1)
+    );
+    assert_eq!(count_voters(B, UNIX_EPOCH, &[CURRENT], &[second]), None);
+    assert_eq!(
+        count_voters(A, UNIX_EPOCH, &[CURRENT], &[first, second]),
+        None
+    );
     let rebound = VoterReaction {
         target: A,
         ..second
     };
-    assert_eq!(count_voters(A, &[CURRENT], &[first, rebound]), None);
+    assert_eq!(
+        count_voters(A, UNIX_EPOCH, &[CURRENT], &[first, rebound]),
+        None
+    );
     assert!(matches!(
         route(&a, &other),
         (DispatchResult::Error(_), false)
@@ -184,4 +208,92 @@ fn missing_grants_and_unregistered_wires_cannot_admit_votes() {
     // Message creation is subscribed, but cannot supply a reaction.
     let message = scoped("MESSAGE_CREATE", "a");
     assert!(matches!(route(&active, &message), (Ignored, true)));
+}
+
+#[test]
+fn historical_votes_and_a_replay_need_current_visibility_and_individual_decisions() {
+    let config = plan(rows("a", 1, "live", &["active"]));
+    let first = add("a", "one", 17);
+    let second = add("a", "two", 18);
+    let replay = add("a", "one", 19);
+    let history = [
+        admitted(&config, &first, A, "one", UNIX_EPOCH),
+        admitted(&config, &second, A, "two", UNIX_EPOCH),
+    ];
+    assert_eq!(count_voters(A, UNIX_EPOCH, &[CURRENT], &history), Some(2));
+
+    // Recheck the original frames at a caller-supplied instant, independent of sequence.
+    let tick = Duration::from_micros(1);
+    let now = UNIX_EPOCH + tick;
+    let current = SuggestionEvidence {
+        as_of: now,
+        ..CURRENT
+    };
+    let checked = [
+        admitted(&config, &first, A, "one", now),
+        admitted(&config, &second, A, "two", now),
+        admitted(&config, &replay, A, "one", now),
+    ];
+    let count = |evidence, votes: &[VoterReaction<'_>]| count_voters(A, now, &[evidence], votes);
+    assert_eq!(count(CURRENT, &history), None);
+    assert_eq!(count(current, &history), None);
+    for as_of in [UNIX_EPOCH, now + tick] {
+        let other = SuggestionEvidence { as_of, ..current };
+        assert_eq!(count(other, &checked), None);
+        let mut mixed = checked;
+        mixed[2].as_of = as_of;
+        assert_eq!(count(current, &mixed), None);
+        mixed.swap(0, 2);
+        assert_eq!(count(current, &mixed), None);
+    }
+
+    let closed = SuggestionEvidence {
+        public_and_open: Some(false),
+        ..current
+    };
+    assert_eq!(count(closed, &checked), None);
+    let mut revoked = checked;
+    revoked[0].eligible = Some(false);
+    assert_eq!(count(current, &revoked), None);
+    assert_eq!(count(current, &checked), Some(2));
+}
+
+#[test]
+fn fresh_decisions_cannot_move_a_vote_to_another_suggestion_in_the_same_guild() {
+    let config = plan(rows("a", 1, "live", &["active"]));
+    let event = add("a", "one", 17);
+    let local = admitted(&config, &event, A, "one", UNIX_EPOCH);
+    for target in [
+        SuggestionRef {
+            channel_id: "another-board",
+            ..A
+        },
+        SuggestionRef {
+            message_id: "another-item",
+            ..A
+        },
+    ] {
+        let other = frame(
+            ADD,
+            json!({
+                "guild_id":"a", "channel_id":target.channel_id,
+                "message_id":target.message_id, "user_id":"one"
+            }),
+        );
+        let vote = admitted(&config, &other, target, "one", UNIX_EPOCH);
+        let evidence = SuggestionEvidence { target, ..CURRENT };
+        assert_eq!(
+            count_voters(target, UNIX_EPOCH, &[evidence], &[vote]),
+            Some(1)
+        );
+        assert_eq!(count_voters(A, UNIX_EPOCH, &[evidence], &[local]), None);
+        let rebound = VoterReaction { target: A, ..vote };
+        let mislabeled = VoterReaction { target, ..local };
+        for second in [vote, rebound, mislabeled] {
+            assert_eq!(
+                count_voters(A, UNIX_EPOCH, &[CURRENT], &[local, second]),
+                None
+            );
+        }
+    }
 }
