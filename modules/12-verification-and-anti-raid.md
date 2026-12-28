@@ -127,3 +127,29 @@ reason in this check.
 The check cannot grant a role or decide lockdown. The platform still
 owns authorization, attempt throttling, duplicate prevention, assignment
 and audit. No verification attempt is stored or updated.
+
+### Check the welcome channel before verification
+
+The [welcome channel check](../crates/modules/src/verification/welcome_channel.rs)
+answers whether a specific unverified member can see the configured
+channel and the bot could post a direct channel message there. Supply
+the trusted guild, member and evaluation instant independently, with
+one current enabled setting and one matching observation. A missing
+or ambiguous record yields no confirmation.
+
+Resolve both sets of permissions after channel overrides. The member
+needs visibility. The bot needs its own channel access and posting
+capability. Recheck the setting and observation after a role or channel
+change. Neither a join count nor a general bot capability is sufficient.
+
+| Check | Command |
+| --- | --- |
+| Current settings, member visibility and bot access | `cargo test --locked --offline -p tjarvis-modules --lib verification::welcome_channel::` |
+| Join and update routes, changed visibility and grant removal | `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch verification_welcome::` |
+
+The synthetic caller assumes confirmed member intent. An absent send
+capability or a custom one with the same label blocks the callback.
+This diagnostic cannot establish that other channels are hidden. It
+does not authenticate a member, verify an answer, grant a role, authorize
+delivery or send a message. Current intent, access and membership checks
+remain with the platform.

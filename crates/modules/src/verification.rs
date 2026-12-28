@@ -2,6 +2,7 @@
 //! diagnostic needs no member identities or join history.
 
 pub mod verified_role;
+pub mod welcome_channel;
 
 use std::time::SystemTime;
 

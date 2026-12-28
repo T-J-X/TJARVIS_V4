@@ -102,6 +102,8 @@ mod ticket_reference_sync;
 mod trigger_check;
 #[path = "fixtures/vanity_route.rs"]
 mod vanity_route;
+#[path = "fixtures/verification_welcome.rs"]
+mod verification_welcome;
 #[path = "fixtures/voice_observation.rs"]
 mod voice_observation;
 #[path = "fixtures/welcome_check.rs"]
