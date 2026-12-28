@@ -7,4 +7,5 @@ pub mod moderation;
 pub mod onboarding;
 pub mod suggestions;
 pub mod threads;
+pub mod tickets;
 pub mod voice;

@@ -151,3 +151,34 @@ as `ticket.claimed`.
 The preview cannot establish prior claim history. It stores no content,
 changes no assignment, emits no audit record and provides no transcript
 or staff-note access.
+
+### Recheck ticket destinations
+
+After a channel sync, check the [recorded channel and optional category](../apps/bot/src/tickets.rs)
+for each authorized ticket. Use a complete inventory for one guild and
+one read instant. Include ticket threads and effective bot visibility
+after channel overrides. Only a confirmed null category omits that check.
+Tickets may share a category. Each result follows the original ticket
+order and expires on any edit or refresh.
+
+| Result | Interpretation |
+| --- | --- |
+| No report | Check the guild, ticket bindings and uniqueness of the supplied records. |
+| `sync_required` | Refresh stale or incomplete inventory, unknown type or unknown visibility. |
+| `broken_reference` | A complete inventory lacks the destination or its category type disagrees. |
+| `missing_permission` | The bot cannot see this destination. |
+| `ready` | The reference exists, its category type matches and visibility is confirmed. |
+
+A parent channel cannot stand in for a ticket thread. In a complete,
+current inventory, a known type mismatch breaks the reference even
+when visibility is unknown.
+
+Run `cargo test --locked --offline -p tjarvis-bot --lib tickets::` and
+`cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch ticket_reference_sync`.
+Change a shared category in one synthetic guild and check both guilds
+again. A refresh cannot start a ticket interaction.
+
+These diagnostics establish neither parentage nor channel suitability
+for messages. They never read content, grant access, move tickets, open
+transcripts or authorize delivery. Recheck caller access and current
+permissions independently.
