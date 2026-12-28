@@ -36,6 +36,9 @@ impl<'de> de::Visitor<'de> for Payload {
         let mut object = Map::new();
         while let Some(key) = fields.next_key::<String>()? {
             let value = match (&self, key.as_str()) {
+                (Payload::Root, "content") if object.contains_key(&key) => {
+                    return Err(de::Error::custom("duplicate gateway content field"));
+                }
                 (Payload::Root, "thread_metadata") => {
                     if object.contains_key(&key) {
                         return Err(de::Error::custom("duplicate thread metadata"));

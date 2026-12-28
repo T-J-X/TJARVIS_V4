@@ -18,7 +18,9 @@ fn reject_duplicate(kind: &str, members: &str) {
         // A syntax error in a fixture must not count as a successful rejection.
         serde_json::from_str::<Value>(&frame).unwrap();
         for result in parse_both(&frame) {
-            let error = result.expect_err("duplicate payload identity accepted");
+            let Err(error) = result else {
+                panic!("duplicate gateway field accepted");
+            };
             let message = error.to_string();
             for marker in ["tenant-alpha", "tenant-beta", "resource-gamma", "7423579"] {
                 assert!(!message.contains(marker), "error included a payload value");
@@ -334,6 +336,81 @@ fn single_metadata_values_reach_the_consumer_without_coercion() {
                 let event = NormalizedGatewayEvent::from_raw(result.unwrap()).unwrap();
                 assert_eq!(event.payload, data);
             }
+        }
+    }
+}
+
+#[test]
+fn repeated_content_cannot_mask_an_unavailable_body() {
+    // Use only markers covered by reject_duplicate's error privacy checks.
+    for members in [
+        r#""content":"tenant-alpha","content":"tenant-alpha""#,
+        r#""content":"tenant-alpha","content":"tenant-beta""#,
+        r#""content":null,"content":"resource-gamma""#,
+        r#""content":"resource-gamma","content":null"#,
+        r#""content":null,"content":null"#,
+        r#""content":"","guild_id":"tenant-alpha","con\u0074ent":"tenant-beta""#,
+        r#""\u0063ontent":"tenant-beta","content":"""#,
+        r#""content":7423579,"content":["resource-gamma"]"#,
+    ] {
+        for wire in ["MESSAGE_CREATE", "MESSAGE_UPDATE"] {
+            reject_duplicate(wire, members);
+        }
+    }
+    reject_duplicate(
+        "SYNTHETIC_UNKNOWN",
+        r#""conten\u0074":null,"content":"resource-gamma""#,
+    );
+    let control = r#"{"op":1,"d":{"content":"resource-gamma","content":null}}"#;
+    for result in parse_both(control) {
+        let Err(error) = result else {
+            panic!("ambiguous control payload accepted");
+        };
+        let message = error.to_string();
+        assert!(message.starts_with("duplicate gateway content field"));
+        assert!(!message.contains("resource-gamma"));
+    }
+}
+
+#[test]
+fn content_checks_leave_nested_fields_and_arrays_opaque() {
+    for frame in [
+        r#"{"op":0,"t":"MESSAGE_CREATE","d":{
+            "con\u0074ent":"tenant-alpha",
+            "opaque":{"content":null,"content":"tenant-beta"},
+            "items":[{"content":"resource-gamma","content":null}]
+        }}"#,
+        r#"{"d":{"content":[{"content":null,"content":false}]},"op":0,"t":"MESSAGE_UPDATE"}"#,
+        r#"{"op":1,"d":[{"content":true,"content":null}]}"#,
+    ] {
+        let expected: Value = serde_json::from_str(frame).unwrap();
+        for result in parse_both(frame) {
+            let event = NormalizedGatewayEvent::from_raw(result.unwrap()).unwrap();
+            assert!(event.payload == expected["d"]);
+        }
+    }
+}
+
+#[test]
+fn absent_and_single_content_values_keep_their_original_shape() {
+    for content in [
+        None,
+        Some(Value::Null),
+        Some(json!("")),
+        Some(json!("tenant-alpha")),
+        Some(json!(false)),
+        Some(json!(7423579)),
+        Some(json!([])),
+        Some(json!({})),
+    ] {
+        let mut data = json!({});
+        if let Some(value) = &content {
+            data["content"] = value.clone();
+        }
+        let frame = json!({"op":0,"t":"MESSAGE_CREATE","d":data}).to_string();
+        for result in parse_both(&frame) {
+            let event = NormalizedGatewayEvent::from_raw(result.unwrap()).unwrap();
+            assert!(event.payload.get("content") == content.as_ref());
         }
     }
 }

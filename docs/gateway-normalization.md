@@ -22,6 +22,18 @@ A single resource ID and a single guild ID can coexist. The existing
 lifecycle events. A resource ID alone cannot establish guild scope on a
 message. The decoder makes no permission or capability decisions.
 
+## Message content
+
+Decode the original frame before inspecting `d.content`. A second direct
+`content` key in an object-valued payload fails for every event name.
+This includes escaped spellings, equal values and a null followed by text.
+The error omits the body. A prebuilt JSON value may already have discarded
+the first key.
+
+An absent field, a single null and an empty string remain distinct. Content
+inside nested objects or arrays is outside this check. The consumer still
+needs independent permission and evidence that message content is available.
+
 ## Thread metadata
 
 The decoder also rejects repeated `d.thread_metadata` and repeated

@@ -18,7 +18,7 @@ owner signing, integration and live qualification outstanding.
 | Modules | [Worker-to-bot tests](docs/catalogue-routing-tests.md) cover all 35 entries. A mock callback verifies routing only. Audit and Bump Reminders have no supported Discord wire. Music stays on the roadmap. |
 | Dashboard | Run `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
 | API | Compare the catalogue with all 35 manifest entries. Run `node --test tests/api-client.test.cjs` from `apps/dashboard` for 11 anonymous reads and seven blocked actions. |
-| Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
+| Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers), [message content](docs/gateway-normalization.md#message-content) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope` and `compiled_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
 | Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. Refreshing an index must not subscribe a module. |
 | Webhooks | Check [alias scope](docs/webhook-projection.md) separately from an exact delivery target. Use synthetic identifiers without sending a message. |
 

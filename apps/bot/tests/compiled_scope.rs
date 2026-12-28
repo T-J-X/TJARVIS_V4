@@ -218,7 +218,7 @@ fn subscriber_route_and_flag_must_agree_in_both_views() {
 }
 
 #[test]
-fn ambiguous_wire_identity_cannot_reach_a_matching_compiled_handler() {
+fn ambiguous_wire_fields_cannot_reach_a_matching_compiled_handler() {
     let config = runtime(MODULE, EVENT);
     let dispatcher = Utilities(Cell::new(0));
     let deliver = |members: &str| {
@@ -241,13 +241,15 @@ fn ambiguous_wire_identity_cannot_reach_a_matching_compiled_handler() {
         r#""guild_id":"guild-a","guild_id":"guild-b""#,
         r#""guild_id":null,"guild\u005fid":"guild-a""#,
         r#""id":"message-b","id":"message-a","guild_id":"guild-a""#,
+        r#""id":"message-a","guild_id":"guild-a","content":null,"content":"synthetic""#,
+        r#""id":"message-a","guild_id":"guild-a","content":"synthetic","con\u0074ent":null"#,
     ] {
         let result = deliver(members);
         assert_eq!(dispatcher.0.get(), 0);
         assert!(result.is_err());
     }
     assert!(matches!(
-        deliver(r#""id":"message-a","guild_id":"guild-a""#),
+        deliver(r#""id":"message-a","guild_id":"guild-a","content":"synthetic""#),
         Ok(DispatchResult::Dispatched)
     ));
     assert_eq!(dispatcher.0.get(), 1);
