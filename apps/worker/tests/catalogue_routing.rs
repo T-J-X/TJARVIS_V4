@@ -309,7 +309,15 @@ fn malformed_guild_requests_stop_before_any_repository_call() {
         }
     }
     let service = RuntimeConfigCompilerService::new(NoReads, PlanOnly);
-    for guild in ["", " ", " guild", "guild ", "fixture\0guild", "guild\n"] {
+    for guild in [
+        "",
+        " ",
+        "*",
+        " guild",
+        "guild ",
+        "fixture\0guild",
+        "guild\n",
+    ] {
         assert!(matches!(
             service.compile_and_publish(guild),
             Err(RuntimeConfigWorkerError::Input(

@@ -344,6 +344,20 @@ fn every_module_accepts_only_its_reviewed_events_and_typed_capability() {
 }
 
 #[test]
+fn a_stale_plan_cannot_authorize_a_wildcard_guild_even_when_all_scopes_match() {
+    let guild = "tenant*west";
+    let mut config = plan(rows(guild, 1, "live", &["active"]));
+    let message = |id: &str| frame("MESSAGE_CREATE", json!({"guild_id": id, "content": "*"}));
+    let event = message(guild);
+    assert_eq!(event.payload["content"], "*");
+    exercise(&config, "utilities", &event, guild, Subscribed);
+
+    // A deserialized plan can disagree with today's compiler rules.
+    config.guild_id = "*".into();
+    exercise(&config, "utilities", &message("*"), "*", InvalidScope);
+}
+
+#[test]
 fn only_consistent_guild_frames_reach_subscribed_handlers() {
     let a = plan(rows("guild-a", 1, "live", &["active"]));
     let b = plan(rows("guild-b", 1, "live", &["active"]));

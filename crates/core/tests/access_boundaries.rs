@@ -175,7 +175,7 @@ fn conflicting_settings_cannot_be_resolved_by_order_or_assumed_polarity() {
 
 #[test]
 fn an_unscoped_lifetime_record_cannot_display_founder_status() {
-    for id in ["", " ", " guild", "guild\n", "guil\0d"] {
+    for id in ["", " ", "*", " guild", "guild\n", "guil\0d"] {
         let record = GuildFounderAccess {
             guild_id: id.into(),
             level: FounderAccessLevel::Lifetime,
@@ -217,7 +217,7 @@ fn malformed_route_keys_cannot_hide_among_valid_subscriptions() {
 
 #[test]
 fn matching_but_malformed_guild_keys_do_not_establish_scope() {
-    for guild in [" guild", "guild ", "fixture\0guild", "guild\n"] {
+    for guild in ["*", " guild", "guild ", "fixture\0guild", "guild\n"] {
         let mut sample = input("events", &[("fixture", "active")]);
         sample.guild_id = guild.into();
         sample.guild_modules[0].guild_id = guild.into();
@@ -226,6 +226,25 @@ fn matching_but_malformed_guild_keys_do_not_establish_scope() {
             Err(tjarvis_core::RuntimeConfigError::MissingGuildId)
         );
     }
+}
+
+#[test]
+fn wildcard_guild_validation_preserves_opaque_ids_and_literal_flag_keys() {
+    let guild = "tenant*west";
+    assert!(!tjarvis_core::is_valid_runtime_guild_id("*"));
+    assert!(tjarvis_core::is_valid_runtime_guild_id(guild));
+    let mut sample = input("events", &[("fixture", "active")]);
+    sample.guild_id = guild.into();
+    sample.guild_modules[0].guild_id = guild.into();
+    sample.module_settings.push(ModuleSettingInput {
+        module_id: "events".into(),
+        feature_key: "*".into(),
+        feature_value: "true".into(),
+    });
+    let config = RuntimeConfigCompiler.compile(sample).unwrap();
+    assert_eq!(config.guild_id, guild);
+    assert!(config.feature_flags["events.*"]);
+    assert_eq!(config.event_routes["FIXTURE"], ["events"]);
 }
 
 #[test]

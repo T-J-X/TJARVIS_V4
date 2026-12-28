@@ -138,6 +138,7 @@ fn matching_invalid_scope_is_rejected_with_a_fixed_error() {
     );
     for invalid in [
         "",
+        "*",
         "  ",
         " tenant-alpha",
         "tenant-alpha ",
@@ -179,6 +180,30 @@ impl Dispatcher for NoAccess {
     fn dispatch(&self, _: &NormalizedGatewayEvent, _: &DispatchContext) -> DispatchResult {
         panic!("invalid events must not be dispatched")
     }
+}
+
+#[test]
+fn wildcard_guild_stops_before_subscription_and_incremental_sync() {
+    use tjarvis_discord::gateway::{dispatch::dispatch_if_subscribed, incremental_plan};
+    for event in [
+        normalize("GUILD_UPDATE", json!({"id": "*"})),
+        normalize("CHANNEL_UPDATE", json!({"id": "room", "guild_id": "*"})),
+    ] {
+        let context = DispatchContext {
+            guild_id: Some("*".into()),
+            shard_id: event.source_shard,
+            event_sequence: event.sequence,
+            capabilities: vec![],
+        };
+        assert!(incremental_plan("*", &event).is_none());
+        let result = dispatch_if_subscribed(&NoAccess, &event, &context, |_| {
+            panic!("a wildcard guild reached subscription lookup")
+        });
+        assert!(matches!(result, DispatchResult::Error(_)));
+    }
+    let guild = "tenant*west";
+    let event = normalize("GUILD_UPDATE", json!({"id": guild}));
+    assert_eq!(incremental_plan(guild, &event).unwrap().guild_id, guild);
 }
 
 #[test]

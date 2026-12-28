@@ -152,7 +152,7 @@ impl NormalizedGatewayEvent {
     pub(super) fn matches_guild(&self, guild: &str) -> bool {
         use NormalizedGatewayEventType as Kind;
 
-        if !valid_key(guild) || self.guild_id.as_deref() != Some(guild) {
+        if guild == "*" || !valid_key(guild) || self.guild_id.as_deref() != Some(guild) {
             return false;
         }
 

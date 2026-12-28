@@ -10,7 +10,7 @@ fn valid_key(key: &str) -> bool {
 /// Check opaque guild keys before storage lookup and again on direct compilation.
 /// Do not trim a malformed identifier into a different tenant's key.
 pub fn is_valid_runtime_guild_id(guild_id: &str) -> bool {
-    valid_key(guild_id)
+    guild_id != "*" && valid_key(guild_id)
 }
 
 #[derive(Default)]
