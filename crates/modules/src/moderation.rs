@@ -1,6 +1,8 @@
-//! Offline preflight for one previously identified ban case.
+//! Offline checks for a proposed ban and a target's private case history.
 //! The caller supplies trusted scope, canonical IDs and a current platform check.
 //! This module cannot authorize a caller, reserve a key, write an audit or ban anyone.
+
+pub mod case_links;
 
 use std::fmt;
 

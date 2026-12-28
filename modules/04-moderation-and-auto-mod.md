@@ -82,3 +82,21 @@ contains a user identifier.
 
 A successful check cannot ban anyone. The existing command list and
 gateway subscriptions remain unchanged.
+
+### Private case links
+
+An authorized reviewer can check how many cases for one target have
+linked infractions. Supply a single complete, current read for the
+selected guild and target. The [case schema](../implementation/flagship-schemas/moderation-schema.md)
+uses the case ID for links. A case number or an action retry key cannot
+substitute for that ID. Only an explicit null counts as unlinked.
+
+| Check | Evidence |
+| --- | --- |
+| Consistency | Run `cargo test --locked -p tjarvis-modules --lib moderation::case_links::`. Repeated identities count once. Conflicting numbers, missing cases, cross-guild rows and partial reads withhold the entire summary. |
+| Private access | Run `cargo test --locked -p tjarvis-modules --test case_review`. The synthetic caller checks reviewer, guild, target and current authority before lookup. A ban preflight supplies no review rights. |
+
+Keep counts private. This calculation cannot authenticate a reviewer,
+prove snapshot freshness or detect conflicts outside the supplied read.
+It does not assign points, decide escalation, modify history or expose a
+command. The caller still owns authorization, bounded reads and refresh.
