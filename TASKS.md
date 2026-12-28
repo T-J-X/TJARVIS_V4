@@ -45,7 +45,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | Module | What the slice checks |
 | --- | --- |
 | [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Staff notification examples and anonymous history isolation |
-| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Guild and panel binding and duplicate interactions |
+| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Panel binding, duplicate interactions and [staff claim checks](modules/02-tickets-and-transcripts.md#staff-claim-preview) |
 | [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Target-specific ban checks and case retries |
 | [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | Synced welcome roles, intent and hierarchy |
 | [Events](modules/07-events.md#local-acceptance--reminder-selection) | Due reminders, cancellation and rescheduling |

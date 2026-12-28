@@ -1,4 +1,6 @@
-//! Side-effect-free preflight for opening a ticket from a panel.
+//! Offline ticket checks for panel intake and authorized staff claims.
+
+pub mod claim;
 
 use std::fmt;
 

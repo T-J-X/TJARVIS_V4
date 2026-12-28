@@ -72,6 +72,8 @@ mod suggestion_votes;
 mod tag_resolution;
 #[path = "fixtures/thread_index.rs"]
 mod thread_index;
+#[path = "fixtures/ticket_claim.rs"]
+mod ticket_claim;
 #[path = "fixtures/ticket_intake.rs"]
 mod ticket_intake;
 #[path = "fixtures/vanity_route.rs"]

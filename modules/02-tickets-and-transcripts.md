@@ -84,3 +84,23 @@ and entitlements, and enforce [duplicate handling and rate limits](../implementa
 | Compiled dispatch | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch ticket_intake`. The fixture rejects foreign, disabled, unentitled, incapable and malformed inputs. Replaying a synthetic interaction reserves one entry in a test-only ledger. |
 | Privacy and storage | Nothing is stored. Keep transcripts and staff notes inaccessible until tenant binding, export authority and retention are resolved. |
 | Remaining work | This slice cannot open a real ticket. Signed commands, durable reservations, the panel and form builder, staff workflow, audit emission, delivery and device checks remain open. |
+
+### Staff claim preview
+
+The [claim check](../crates/modules/src/tickets/claim.rs) requires current
+authority for the authenticated staff member to claim the exact ticket.
+It checks the global interaction key before a private metadata lookup.
+One current, open, unassigned ticket must match the guild, ticket and
+channel. The proposed change names the staff member as claimant and
+identifies the [required audit event](../implementation/21-audit-event-taxonomy.md)
+as `ticket.claimed`.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Access and state | Run `cargo test --locked -p tjarvis-modules --lib tickets::claim::`. Check a denied lookup, ambiguous evidence, stale state and an existing claimant. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch ticket_claim`. Change the actor, source or guild. Replay the interaction at a new sequence. |
+| Concurrent claims | The preview reserves nothing. Verify the signed component and any history restrictions upstream. Recheck authorization and guard the interaction key and ticket state atomically before mutation. |
+
+The preview cannot establish prior claim history. It stores no content,
+changes no assignment, emits no audit record and provides no transcript
+or staff-note access.
