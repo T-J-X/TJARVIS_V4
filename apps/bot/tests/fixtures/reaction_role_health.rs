@@ -159,3 +159,127 @@ fn role_and_channel_drift_require_new_in_guild_evidence_outside_module_dispatch(
         Unverified
     );
 }
+
+#[test]
+fn fresh_diagnostics_follow_the_compiled_version_attempt_and_choice_order() {
+    use tjarvis_modules::management::{
+        recheck_reaction_roles, ReactionRoleRead, ReactionRoleReview,
+    };
+
+    let active = |guild: &str, version| {
+        let config = plan(rows(guild, version, "live", &["active"]));
+        let update = frame("GUILD_UPDATE", json!({"id":guild}));
+        exercise(&config, MODULE, &update, guild, Subscribed);
+        config
+    };
+    let a = active("a", 1);
+    let newer = active("a", 2);
+    let b = active("b", 1);
+    assert!(newer.version > a.version);
+    assert_eq!(a.version, b.version);
+
+    let pairs = |guild_id: &'static str| {
+        [("board", "member"), ("news", "reader")].map(|(channel_id, role_id)| ReactionRoleRef {
+            guild_id,
+            channel_id,
+            role_id,
+        })
+    };
+    let channels = |guild_id: &'static str| {
+        ["board", "news"].map(|channel_id| ChannelCheck {
+            guild_id,
+            channel_id,
+            accessible: true,
+        })
+    };
+    let roles = |guild_id: &'static str| {
+        ["member", "reader"].map(|role_id| RoleCheck {
+            guild_id,
+            role_id,
+            position: Some(2),
+            manually_assignable: true,
+        })
+    };
+    let references = pairs("a");
+    let review = ReactionRoleReview {
+        guild_id: &a.guild_id,
+        runtime_version: a.version,
+        attempt_id: "initial",
+        references: &references,
+    };
+    let sync = ReactionRoleSync {
+        guild_id: "a",
+        current_and_complete: true,
+        can_manage_roles: true,
+        bot_position: Some(3),
+        channels: &channels("a"),
+        roles: &roles("a"),
+    };
+    let clear = ReactionRoleRead { review, sync };
+    let reuse_clear = |expected: ReactionRoleReview<'_>| recheck_reaction_roles(expected, &[clear]);
+    assert_eq!(reuse_clear(review), ReferencesClear);
+
+    // Vary one input at a time, including a version change with identical pairs.
+    let updated = ReactionRoleReview {
+        guild_id: &newer.guild_id,
+        runtime_version: newer.version,
+        ..review
+    };
+    let retry = ReactionRoleReview {
+        attempt_id: "retry",
+        ..review
+    };
+    let swapped = [references[1], references[0]];
+    let reordered = ReactionRoleReview {
+        references: &swapped,
+        ..review
+    };
+    let foreign = pairs("b");
+    let other = ReactionRoleReview {
+        guild_id: &b.guild_id,
+        runtime_version: b.version,
+        references: &foreign,
+        ..review
+    };
+    for changed in [updated, retry, reordered, other] {
+        assert_eq!(reuse_clear(changed), Unverified);
+    }
+
+    let local = ReactionRoleRead {
+        review: other,
+        sync: ReactionRoleSync {
+            guild_id: &b.guild_id,
+            channels: &channels("b"),
+            roles: &roles("b"),
+            ..sync
+        },
+    };
+    assert_eq!(recheck_reaction_roles(other, &[local]), ReferencesClear);
+
+    // The channel loses access and the other choice's role reaches the bot's position.
+    // Diagnostics follow the reordered choices even when sync rows retain their order.
+    let mut changed_channels = channels("a");
+    changed_channels[0].accessible = false;
+    let mut moved_roles = roles("a");
+    moved_roles[1].position = sync.bot_position;
+    let drift = ReactionRoleSync {
+        channels: &changed_channels,
+        roles: &moved_roles,
+        ..sync
+    };
+    let edited = ReactionRoleReview {
+        references: &swapped,
+        attempt_id: "edited",
+        ..updated
+    };
+    let fresh = ReactionRoleRead {
+        review: edited,
+        sync: drift,
+    };
+    assert_eq!(recheck_reaction_roles(edited, &[clear, fresh]), Unverified);
+    assert_eq!(
+        recheck_reaction_roles(edited, &[fresh]),
+        Blocked(vec![(0, HierarchyFailed), (1, MissingChannelAccess)])
+    );
+    assert_eq!(recheck_reaction_roles(updated, &[fresh]), Unverified);
+}

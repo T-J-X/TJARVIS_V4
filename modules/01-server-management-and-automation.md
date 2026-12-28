@@ -75,3 +75,21 @@ a clean result. Discard the positions after any configuration change.
 
 No configuration is stored. The check does not register a reaction route,
 read a message, process a reaction or assign a role.
+
+### Refresh after a configuration change
+
+An old check can point to the wrong choice after a list is reordered.
+Before requesting a refresh, capture the guild, active runtime version
+and complete ordered list of pairs. Use a fresh, opaque attempt ID for
+every request, including a retry at the same version.
+
+Keep that original context with the returned snapshot. Call
+`recheck_reaction_roles` with the independently selected current review
+and all responses for the attempt. Exactly one matching, complete read
+can yield diagnostics. A missing, competing or mismatched response
+returns `Unverified`. Never relabel an old response or reuse its indices.
+
+The caller must verify access, freshness and the active version before
+using a result. Run the two commands above to check changed references,
+overlapping requests, role hierarchy and matching version numbers in
+different guilds.

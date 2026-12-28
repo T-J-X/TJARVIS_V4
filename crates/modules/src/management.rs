@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 /// One configured pair. Keep the original order so diagnostics can identify
 /// affected choices without returning Discord IDs, names or message content.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ReactionRoleRef<'a> {
     pub guild_id: &'a str,
     pub channel_id: &'a str,
@@ -66,6 +66,42 @@ pub enum ReactionRoleHealth {
 
 fn concrete(id: &str) -> bool {
     id != "*" && crate::valid_key_segment(id)
+}
+
+/// One review of an active guild configuration. The caller selects the
+/// current version and complete ordered references independently of sync.
+/// Use a distinct opaque attempt ID for each refresh, retry or edit.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ReactionRoleReview<'a> {
+    pub guild_id: &'a str,
+    pub runtime_version: u64,
+    pub attempt_id: &'a str,
+    pub references: &'a [ReactionRoleRef<'a>],
+}
+
+/// Preserve the review associated with the read when it was requested.
+/// Never relabel an earlier response with the latest configuration.
+#[derive(Clone, Copy)]
+pub struct ReactionRoleRead<'a> {
+    pub review: ReactionRoleReview<'a>,
+    pub sync: ReactionRoleSync<'a>,
+}
+
+/// Recheck one review after a refresh. An older read can concern the same
+/// guild and version but refer to different choices at the returned indices.
+/// Supply all competing responses for this attempt without choosing a winner.
+/// The caller still establishes freshness, access and the active version.
+pub fn recheck_reaction_roles(
+    expected: ReactionRoleReview<'_>,
+    reads: &[ReactionRoleRead<'_>],
+) -> ReactionRoleHealth {
+    let [read] = reads else {
+        return ReactionRoleHealth::Unverified;
+    };
+    if expected.runtime_version == 0 || !concrete(expected.attempt_id) || read.review != expected {
+        return ReactionRoleHealth::Unverified;
+    }
+    check_reaction_roles(expected.guild_id, expected.references, Some(read.sync))
 }
 
 /// The caller supplies the selected guild and a complete set of configured
@@ -196,6 +232,147 @@ mod tests {
 
     fn check(sync: ReactionRoleSync<'_>) -> ReactionRoleHealth {
         check_reaction_roles(GUILD, REFS, Some(sync))
+    }
+
+    const REVIEW: ReactionRoleReview<'static> = ReactionRoleReview {
+        guild_id: GUILD,
+        runtime_version: 7,
+        attempt_id: "refresh-a",
+        references: REFS,
+    };
+    const READ: ReactionRoleRead<'static> = ReactionRoleRead {
+        review: REVIEW,
+        sync: SYNC,
+    };
+
+    #[test]
+    fn editing_one_pair_invalidates_the_old_read_even_with_every_target_in_sync() {
+        assert_eq!(recheck_reaction_roles(REVIEW, &[READ]), ReferencesClear);
+        // Both the old and replacement choices resolve in the same guild.
+        // Even a change that preserves the sets of channels and roles matters.
+        let different_role = [
+            FIRST,
+            REFS[1],
+            ReactionRoleRef {
+                role_id: NEWS.role_id,
+                ..REFS[2]
+            },
+        ];
+        let different_channel = [
+            ReactionRoleRef {
+                channel_id: GAMES.channel_id,
+                ..FIRST
+            },
+            REFS[1],
+            REFS[2],
+        ];
+        let reordered = [REFS[1], FIRST, REFS[2]];
+        for references in [
+            &different_role[..],
+            &different_channel[..],
+            &reordered[..],
+            &REFS[..2],
+        ] {
+            let review = ReactionRoleReview {
+                references,
+                ..REVIEW
+            };
+            assert_eq!(recheck_reaction_roles(review, &[READ]), Unverified);
+            let fresh = ReactionRoleRead { review, sync: SYNC };
+            assert_eq!(recheck_reaction_roles(review, &[fresh]), ReferencesClear);
+        }
+    }
+
+    #[test]
+    fn rollback_or_retry_with_the_same_choices_does_not_reuse_a_clean_read() {
+        for review in [
+            ReactionRoleReview {
+                runtime_version: 6,
+                ..REVIEW
+            },
+            ReactionRoleReview {
+                runtime_version: 8,
+                ..REVIEW
+            },
+            ReactionRoleReview {
+                attempt_id: "refresh-b",
+                ..REVIEW
+            },
+        ] {
+            assert_eq!(recheck_reaction_roles(review, &[READ]), Unverified);
+            let revoked = ReactionRoleRead {
+                review,
+                sync: ReactionRoleSync {
+                    can_manage_roles: false,
+                    ..SYNC
+                },
+            };
+            assert_eq!(
+                recheck_reaction_roles(review, &[revoked]),
+                Blocked(vec![
+                    (0, MissingRoleManagement),
+                    (1, MissingRoleManagement),
+                    (2, MissingRoleManagement)
+                ])
+            );
+        }
+    }
+
+    #[test]
+    fn competing_or_incomplete_responses_never_establish_current_health() {
+        let wrong_review = ReactionRoleRead {
+            review: ReactionRoleReview {
+                guild_id: "guild-b",
+                ..REVIEW
+            },
+            ..READ
+        };
+        let stale = ReactionRoleRead {
+            sync: ReactionRoleSync {
+                current_and_complete: false,
+                ..SYNC
+            },
+            ..READ
+        };
+        let denied = ReactionRoleRead {
+            sync: ReactionRoleSync {
+                can_manage_roles: false,
+                ..SYNC
+            },
+            ..READ
+        };
+        for reads in [
+            &[][..],
+            &[wrong_review],
+            &[stale],
+            &[READ, READ],
+            &[READ, stale],
+            &[READ, denied],
+            &[denied, READ],
+        ] {
+            assert_eq!(recheck_reaction_roles(REVIEW, reads), Unverified);
+        }
+    }
+
+    #[test]
+    fn agreeing_on_invalid_review_metadata_cannot_establish_a_current_read() {
+        let check = |review| recheck_reaction_roles(review, &[ReactionRoleRead { review, ..READ }]);
+        assert_eq!(
+            check(ReactionRoleReview {
+                runtime_version: 0,
+                ..REVIEW
+            }),
+            Unverified
+        );
+        for attempt_id in ["", "*", " retry", "a:b", "a\0b", "a\u{a0}b"] {
+            assert_eq!(
+                check(ReactionRoleReview {
+                    attempt_id,
+                    ..REVIEW
+                }),
+                Unverified
+            );
+        }
     }
 
     #[test]
