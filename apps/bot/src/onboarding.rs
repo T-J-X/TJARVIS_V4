@@ -38,11 +38,10 @@ pub fn welcome_role_health(
 ) -> ModuleHealthState {
     // The guild's own ID names Discord's default role, never a welcome target.
     if !is_valid_runtime_guild_id(guild_id)
+        || !concrete(guild_id)
         || context.guild_id.as_deref() != Some(guild_id)
         || evidence.guild_id != guild_id
-        || role_id.is_empty()
-        || role_id.trim() != role_id
-        || role_id.chars().any(char::is_control)
+        || !concrete(role_id)
         || role_id == guild_id
     {
         return ModuleHealthState::BrokenReference;
@@ -130,7 +129,22 @@ mod tests {
 
     #[test]
     fn matching_malformed_ids_and_the_default_role_are_still_invalid() {
-        for bad in ["", " padded", "padded ", "x\ny", "x\0y"] {
+        let malformed = [
+            "",
+            " padded",
+            "padded ",
+            "x\ny",
+            "x\0y",
+            "*",
+            "x*y",
+            "x:y",
+            "x y",
+            "x\u{a0}y",
+            "x,y",
+            "@everyone",
+            "<@&123>",
+        ];
+        for bad in malformed {
             let mut ctx = context();
             ctx.guild_id = Some(bad.into());
             let evidence = WelcomeRoleEvidence {
@@ -139,10 +153,11 @@ mod tests {
             };
             assert_eq!(
                 welcome_role_health(bad, ROLE, &ctx, &evidence),
-                ModuleHealthState::BrokenReference
+                ModuleHealthState::BrokenReference,
+                "guild {bad:?}"
             );
         }
-        for bad in ["", " padded", "padded ", "x\ny", "x\0y", GUILD] {
+        for bad in malformed.into_iter().chain([GUILD]) {
             let roles = [(bad, Some(1))];
             let evidence = WelcomeRoleEvidence {
                 roles: &roles,
@@ -150,7 +165,8 @@ mod tests {
             };
             assert_eq!(
                 welcome_role_health(GUILD, bad, &context(), &evidence),
-                ModuleHealthState::BrokenReference
+                ModuleHealthState::BrokenReference,
+                "role {bad:?}"
             );
         }
     }

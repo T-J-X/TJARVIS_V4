@@ -83,6 +83,12 @@ The synthetic join test reuses member and role IDs across two guilds and
 checks that evidence stays with its own guild. Removal and role feedback
 cannot trigger a welcome through that callback.
 
+The first check and the delayed retry both require a concrete guild and
+role. Select one synced role. A mention, wildcard, comma-separated list
+or the default role yields `broken_reference` at the initial check and
+fails retry qualification even when a matching role row looks safe.
+Refresh the selection and confirm the role is still eligible before retrying.
+
 No state is stored. The platform still needs to exclude managed and unsafe
 roles, verify fresh permissions and membership at execution time, and
 coordinate delayed retries. Delivery, role assignment, the visual editor,
