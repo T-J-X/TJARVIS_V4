@@ -60,6 +60,26 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## Try the dashboard example
+
+Open `/server/guild-1111/modules/verification-and-anti-raid` on the
+local dashboard. Turn on **Verification gate**, **Anti-Raid** or both.
+The five methods change the welcome example. Anti-Raid adds a sample
+moderator alert. Both controls start off and reset on a server switch.
+
+Only the disabled module in the original synthetic workspace has this
+example. A missing or ambiguous channel, role or module hides it. It
+never evaluates a member, collects a challenge answer, changes a role,
+or grants access to configuration. The [schema](../implementation/high-risk-schemas/verification-anti-raid-schema.md)
+has one module switch. Persisting independent switches still needs a
+decision. The lockdown setting controls a separate action.
+
+From `apps/dashboard`, run `node --test tests/verification-example.test.cjs tests/ticket-example.test.cjs`
+for the shared fixture checks. With a local production build and Playwright
+Chromium available, run `pnpm run test:guild-scope http://127.0.0.1:3000`.
+This checks keyboard and touch input, the disabled status, the rendered page
+and the server component response after switching servers.
+
 ## Local acceptance · join rate
 
 The [offline diagnostic](../crates/modules/src/verification.rs) compares a

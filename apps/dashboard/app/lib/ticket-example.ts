@@ -1,4 +1,5 @@
-import { getGuildContext, operationsGuildId, type DashboardContext } from "./dashboard-data";
+import { operationsGuildId, type DashboardContext } from "./dashboard-data";
+import { exampleTargets } from "./example-targets";
 
 // Only the synthetic operations workspace has this sample draft. The client
 // gets display values, never channel IDs, replies, staff notes or history.
@@ -28,26 +29,9 @@ const draft = {
 } as const;
 
 export function ticketExample(context: DashboardContext, moduleId: string) {
-  const { guild, setup, objects, modules } = context;
-  if (
-    moduleId !== draft.moduleId || guild.id !== draft.guildId ||
-    setup?.placeholder !== true || setup.guildId !== draft.guildId ||
-    objects?.guildId !== draft.guildId
-  ) return undefined;
-
-  // Accept only this workspace's synthetic collection. A channel ID can
-  // recur in another fixture and a copied guild label is no proof of origin.
-  const source = getGuildContext(draft.guildId);
-  if (objects !== source?.objects || setup !== source.setup || modules !== source.modules) return undefined;
-
-  const cards = modules.filter((item) => item.moduleId === moduleId);
-  if (cards.length !== 1 || cards[0].launchStatus !== "Launch" || cards[0].status?.state !== "disabled") {
-    return undefined;
-  }
-  const channels = objects.channels.filter((item) => item.id === draft.channelId);
-  if (channels.length !== 1 || !channels[0].name?.trim()) return undefined;
-
-  return { channelName: channels[0].name, topics: draft.topics, format: draft.format };
+  const targets = exampleTargets(context, moduleId, draft);
+  if (!targets) return undefined;
+  return { channelName: targets.channelName, topics: draft.topics, format: draft.format };
 }
 
 export type TicketExample = NonNullable<ReturnType<typeof ticketExample>>;

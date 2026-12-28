@@ -1,35 +1,11 @@
 "use strict";
 
 // Run from apps/dashboard with node --test tests/ticket-example.test.cjs.
-// Compile the same resolver as the route. Each test has fresh synthetic objects.
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
-const { mkdtempSync, rmSync } = require("node:fs");
-const { tmpdir } = require("node:os");
-const { join } = require("node:path");
-const { after, test } = require("node:test");
+const { test } = require("node:test");
 const { ticketFlights } = require("./ticket-switch.cjs");
-
-const out = mkdtempSync(join(tmpdir(), "tjarvis-tickets-"));
-after(() => rmSync(out, { recursive: true, force: true }));
-execFileSync(process.execPath, [
-  require.resolve("typescript/bin/tsc"), "--module", "commonjs", "--target", "ES2022",
-  "--strict", "--skipLibCheck", "--outDir", out, "app/lib/ticket-example.ts",
-], { cwd: join(__dirname, ".."), stdio: "inherit" });
-
+const { sample } = require("./example-fixtures.cjs");
 const id = "tickets-and-transcripts";
-function sample() {
-  const data = join(out, "dashboard-data.js");
-  const file = join(out, "ticket-example.js");
-  delete require.cache[data];
-  delete require.cache[file];
-  const { getGuildContext } = require(data);
-  const { ticketExample } = require(file);
-  const first = getGuildContext("guild-1111");
-  const second = getGuildContext("guild-2222");
-  assert.ok(first && second && ticketExample(first, id));
-  return { first, second, ticketExample };
-}
 
 test("only the expected display fields cross the preview boundary", () => {
   const { first, ticketExample } = sample();

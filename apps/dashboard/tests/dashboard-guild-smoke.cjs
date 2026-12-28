@@ -7,6 +7,8 @@ const { checkCatalogue } = require("./catalogue-smoke.cjs");
 const { checkTicketPreview, ticketMarkers } = require("./ticket-preview.cjs");
 const { ticketFlights, checkTicketSwitch } = require("./ticket-switch.cjs");
 
+const { checkVerificationPreview, verificationFlights } = require("./verification-preview.cjs");
+
 const target = new URL(process.argv[2] || process.env.DASHBOARD_URL || "http://127.0.0.1:3000");
 assert.equal(target.protocol, "http:");
 assert.ok(["127.0.0.1", "localhost"].includes(target.hostname));
@@ -39,6 +41,7 @@ async function checkViewport(browser, width, height) {
   const errors = [];
   const flights = auditFlights();
   const ticketChecks = ticketFlights();
+  const verificationChecks = verificationFlights();
   try {
     await context.routeWebSocket("**/*", (socket) => {
       blocked.push("websocket");
@@ -63,6 +66,7 @@ async function checkViewport(browser, width, height) {
         }
         await flights.inspect(request, response);
         await ticketChecks.inspect(request, response);
+        await verificationChecks.inspect(request, response);
         await route.fulfill({ response });
       } finally {
         await response.dispose();
@@ -217,6 +221,9 @@ async function checkViewport(browser, width, height) {
     }
 
     await checkAuditPreview({ page, first, second, visit, flight, fits, width });
+    await checkVerificationPreview({
+      page, first, second, visit, flight, fits, width, switchServer, flights: verificationChecks,
+    });
     await visit(first + "/modules");
     for (const [id, alias, excluded, expected] of [
       ["events", "primary-events", "translations-forward", "Active"],
@@ -294,7 +301,7 @@ async function checkViewport(browser, width, height) {
   }
   assert.deepEqual(blocked, [], "Unexpected external request or write");
   assert.deepEqual(errors, [], "Unexpected browser exceptions");
-  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, ticket and audit preview switching");
+  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, verification, ticket and audit preview switching");
 }
 
 async function main() {

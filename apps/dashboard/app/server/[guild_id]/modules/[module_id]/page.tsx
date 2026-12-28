@@ -10,6 +10,8 @@ import { EmptyState } from "@/app/components/empty-state";
 import { AuditNotificationPreview } from "@/app/components/audit-notification-preview";
 import { TicketPanelPreview } from "@/app/components/ticket-panel-preview";
 import { ticketExample } from "@/app/lib/ticket-example";
+import { VerificationPreview } from "@/app/components/verification-preview";
+import { verificationExample } from "@/app/lib/verification-example";
 
 export default function ModuleDetailPage({
   params,
@@ -26,6 +28,7 @@ export default function ModuleDetailPage({
   const features = context.moduleFeatures[moduleId] ?? [];
   const roadmap = launchStatus === "Roadmap";
   const ticket = ticketExample(context, moduleId);
+  const verification = verificationExample(context, moduleId);
 
   return (
     <div className="space-y-4">
@@ -59,6 +62,7 @@ export default function ModuleDetailPage({
         <AuditNotificationPreview />
       ) : null}
       {ticket ? <TicketPanelPreview key={guild.id} example={ticket} /> : null}
+      {verification ? <VerificationPreview key={guild.id} {...verification} /> : null}
       <Link href={`/server/${guild.id}/modules`} className="inline-flex min-h-11 items-center text-sm text-cyan-200 underline">
         Back to modules
       </Link>
