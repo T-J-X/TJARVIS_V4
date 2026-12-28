@@ -68,6 +68,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Anonymous Inbox](modules/18-confession-and-anonymous-inbox.md#local-acceptance--private-report-match) | Reviewer eligibility before any lookup, with no submitter identity |
 | [Member Spotlight and Server Digest](modules/29-member-spotlight-and-server-digest.md#local-acceptance--digest-selection) | Consent, source visibility and audience access on every preview and retry |
 | [Time Capsule](modules/30-time-capsule.md#local-acceptance--reveal-eligibility) | Deadline, exact audience, cancellation and retry evidence |
+| [Social Alerts](modules/09-social-alerts.md#local-acceptance--feed-boundaries) | Provider reference changes, alias targets and unsupported trigger claims |
 
 ## Module assignment and review
 

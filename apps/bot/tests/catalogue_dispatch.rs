@@ -46,6 +46,8 @@ mod message_batch;
 mod private_watchlist;
 #[path = "fixtures/relay_consent.rs"]
 mod relay_consent;
+#[path = "fixtures/social_triggers.rs"]
+mod social_triggers;
 #[path = "fixtures/sticky_repost.rs"]
 mod sticky_repost;
 #[path = "fixtures/suggestion_votes.rs"]
