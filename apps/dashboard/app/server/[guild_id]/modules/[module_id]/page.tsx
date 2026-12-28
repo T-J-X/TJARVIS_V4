@@ -12,6 +12,7 @@ import { TicketPanelPreview } from "@/app/components/ticket-panel-preview";
 import { ticketExample } from "@/app/lib/ticket-example";
 import { VerificationPreview } from "@/app/components/verification-preview";
 import { verificationExample } from "@/app/lib/verification-example";
+import { responderExample, responderHealthSample } from "@/app/lib/responder-example";
 
 export default function ModuleDetailPage({
   params,
@@ -29,6 +30,7 @@ export default function ModuleDetailPage({
   const roadmap = launchStatus === "Roadmap";
   const ticket = ticketExample(context, moduleId);
   const verification = verificationExample(context, moduleId);
+  const responder = responderExample(context, moduleId, responderHealthSample);
 
   return (
     <div className="space-y-4">
@@ -63,6 +65,23 @@ export default function ModuleDetailPage({
       ) : null}
       {ticket ? <TicketPanelPreview key={guild.id} example={ticket} /> : null}
       {verification ? <VerificationPreview key={guild.id} {...verification} /> : null}
+      {responder ? (
+        <section className="app-card" aria-labelledby="responder-intent-title">
+          <h2 id="responder-intent-title" className="section-title">Automatic reply example</h2>
+          <p className="section-subtitle">This example uses synthetic data. Auto-Responder stays disabled.</p>
+          <div className="-mx-2 mt-4 min-w-0 space-y-2 rounded-lg border-l-4 border-amber-300 bg-slate-950/60 px-[10px] py-4 text-sm text-slate-300 sm:mx-0 sm:px-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold text-slate-100">Message Content Intent required</h3>
+              <code className="font-sans text-xs text-amber-200 sm:font-mono">{responder.state}</code>
+            </div>
+            <p>
+              Without confirmed Message Content Intent, keyword and pattern rules skip messages in{" "}
+              <bdi className="break-words font-medium text-slate-100">{responder.channelName}</bdi>.
+            </p>
+            <p>Ask the bot operator to verify this intent before testing automatic replies.</p>
+          </div>
+        </section>
+      ) : null}
       <Link href={`/server/${guild.id}/modules`} className="inline-flex min-h-11 items-center text-sm text-cyan-200 underline">
         Back to modules
       </Link>

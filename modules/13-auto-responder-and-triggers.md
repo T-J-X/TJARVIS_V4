@@ -60,6 +60,28 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## When automatic replies are unavailable
+
+Open `/server/guild-1111/modules/auto-responder-and-triggers` in the
+local dashboard. The disabled example shows how a missing Message
+Content Intent blocks automatic keyword and pattern checks in
+`#general`. Ask the operator to check the intent first. The example
+cannot inspect a server, enable triggers or confirm slash command support.
+
+This [health example](../apps/dashboard/app/lib/responder-example.ts)
+uses a fixed synthetic response and the same response checks as
+`getHealth`. Its timestamp identifies the fixture. It cannot establish
+freshness. A real health entry, ambiguous target, foreign guild or
+conflicting result hides the example. No message text is used.
+
+From `apps/dashboard`, run `node --test tests/responder-example.test.cjs`
+for the mocked client. With Playwright Chromium and a local production
+build running, use `pnpm run test:guild-scope http://127.0.0.1:3000`
+to check the disabled card, server switch, HTML and component stream.
+Live health checks and configuration still require the
+[intent fallback](../implementation/high-risk-schemas/auto-responder-triggers-schema.md#intent-fallback)
+and the [health contract](../implementation/20-module-health-check-contract.md).
+
 ## Local acceptance · grouped literal triggers
 
 The [literal matcher](../crates/modules/src/auto_responder.rs) compares an
