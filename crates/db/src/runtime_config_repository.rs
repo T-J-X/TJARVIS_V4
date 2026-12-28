@@ -31,8 +31,20 @@ WHERE ms.guild_id = $1
 UNION ALL
 SELECT 3, guild_id, module_id, NULL::boolean, NULL::text, NULL::text,
        entitlement_type, state, NULL::bigint
-FROM entitlements
-WHERE guild_id = $1
+FROM (
+    -- Removing one contradictory row could turn a denied pair into a grant.
+    -- Withhold every allowing row for this module if any is outside its dates.
+    SELECT guild_id, module_id, entitlement_type, state,
+           bool_or(
+               state IN ('active', 'trial') AND (
+                   (starts_at IS NOT NULL AND starts_at > statement_timestamp())
+                   OR (expires_at IS NOT NULL AND expires_at < statement_timestamp())
+               )
+           ) OVER (PARTITION BY guild_id, module_id) AS outside_window
+    FROM entitlements
+    WHERE guild_id = $1
+) AS scoped
+WHERE state NOT IN ('active', 'trial') OR NOT outside_window
 UNION ALL
 SELECT 4, latest.guild_id, NULL::text, NULL::boolean, NULL::text, NULL::text,
        NULL::text, NULL::text, latest.version

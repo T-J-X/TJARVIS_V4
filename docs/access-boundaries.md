@@ -28,14 +28,32 @@ new product rights and adds no external dependencies or persistence.
 - Unknown founder levels have no active status. A lifetime label also
   requires a well-formed guild key.
 
+**Runtime read.** The [PostgreSQL reader](../crates/db/src/runtime_config_repository.rs)
+uses one statement timestamp. A supplied start strictly in the future or
+an expiry strictly in the past contradicts an active or trial state.
+It withholds every allowing row for that guild and module. Dropping only
+the contradictory row could leave a single grant where two rows previously
+locked the module. Other modules, stored rows and the raw entitlement
+listing are unchanged.
+
+This guard leaves exact endpoint equality and absent bounds as they were.
+It makes no lifetime or grace-period decision. A new read cannot expire a
+previously compiled plan. Freshness and invalidation remain necessary.
+
 **Compatibility impact.** The conservative default applies even to entries
-labelled Free. The existing DB projection can include both historical and
-current rows and lacks validity windows and assigned subjects. A valid
-subscription can therefore remain locked. Ordinary settings must be
-projected as Boolean flags before compilation. Passing unrelated JSON
+labelled Free. Runtime inputs can include both historical and current rows
+and carry no assigned subjects. A valid subscription can therefore remain
+locked. Ordinary settings must be projected as Boolean flags before
+compilation. Passing unrelated JSON
 values such as channel IDs through this interface can disable a module.
 The worker is still a scaffold. Do not use this projection as a complete
 billing resolver or a central feature flag registry.
+
+Use the private `runtime-window` fixture to compare signed and guarded
+reads with the Rust driver and a plan-only worker. Include both orders of
+a conflicting pair, an independent Utilities grant and matching module
+IDs in different guilds. Verify unchanged raw rows as well as compiled
+flags and routes. The workspace tests alone do not execute this SQL.
 
 ## Permission evaluator
 
