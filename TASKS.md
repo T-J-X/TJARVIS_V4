@@ -75,6 +75,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Bump Reminders](modules/23-bump-reminders.md#local-acceptance--reminder-attempts) | Reminder cooldown, cancellation and role visibility after rate limiting |
 | [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member count changes, threshold crossings and rejected replays |
 | [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | Final-answer identity, progress, role hierarchy and interaction replay |
+| [Collaborative Story](modules/34-collaborative-story.md#local-acceptance--story-participation) | Distinct participants for one visible, validated chapter revision |
 
 ## Module assignment and review
 

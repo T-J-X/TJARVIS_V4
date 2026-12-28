@@ -16,6 +16,7 @@ pub mod personalizer;
 pub mod quiz;
 pub mod spotlight;
 pub mod sticky;
+pub mod story;
 pub mod tags;
 pub mod tickets;
 pub mod translations;

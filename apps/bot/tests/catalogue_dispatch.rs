@@ -60,6 +60,8 @@ mod reminder_attempt;
 mod social_triggers;
 #[path = "fixtures/sticky_repost.rs"]
 mod sticky_repost;
+#[path = "fixtures/story_vote.rs"]
+mod story_vote;
 #[path = "fixtures/suggestion_votes.rs"]
 mod suggestion_votes;
 #[path = "fixtures/tag_resolution.rs"]

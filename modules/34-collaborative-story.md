@@ -59,3 +59,19 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 ## MVP quality bar
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
+
+## Local acceptance · story participation
+
+The [participation check](../crates/modules/src/story.rs) returns a count
+for one complete batch of reaction additions on a visible, approved
+contribution with voting open. A participant counts once. One ambiguous
+or unverified row makes the entire result unavailable.
+
+| [Acceptance area](../implementation/15-module-acceptance-checklist.md) | Check or outstanding dependency |
+| --- | --- |
+| Chapter | Run `cargo test --locked -p tjarvis-modules --lib story::`. Bind each current decision to the guild, story, chapter, channel, message, revision, participant and reaction. |
+| Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch story_vote`. Check creation and reaction routes independently. Cover replay, missing intent, a changed revision and a foreign chapter. |
+| Validation | Independently verify the reaction reference, eligibility and complete input. Change the pinned revision after edits. Gateway routing alone establishes none of these. |
+
+No text, notes, choices or voter list leave this calculation. Removals,
+scoring, chapter advancement, retention, narration and export remain open.
