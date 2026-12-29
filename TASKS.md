@@ -156,7 +156,9 @@ Start with a fictional owner-controlled name and channel alias preview.
 Require current ownership and independent paid evidence. No account
 changes, uploaded credentials or grant changes belong in that check.
 For [Module Studio](research/02-competitor-gap-analysis.md#module-studio-acceptance-order),
-start with budget and failure cases using only mock Luna and Terra inputs.
+run the [budget checks](docs/adr/2026-12-29-module-studio.md#proposed-decision)
+with mock Luna and Terra inputs. Check duplicate evidence, stale scopes
+and exhaustion even if a different guild has spare capacity.
 Keep the gallery, simulation, approval and any later publication separate.
 Neither proposal adds a launch ID or changes another module's entitlements.
 
