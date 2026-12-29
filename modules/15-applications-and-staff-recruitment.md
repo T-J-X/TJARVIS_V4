@@ -92,3 +92,30 @@ This slice stores and sends nothing. Reviewer access, retention, durable
 duplicate suppression, role checks, decisions, notifications and the form
 editor remain open. The specification and catalogue disagree on pricing.
 Neither grants access.
+
+### Check a draft layout
+
+Before intake, a private editor can check the structure of one current
+[draft form](../implementation/high-risk-schemas/applications-staff-recruitment-schema.md).
+The [layout check](../crates/modules/src/applications/draft.rs) returns
+each stored position, question type and required flag in position order.
+It never reads labels, choices, answers or reviewer notes.
+
+The caller must first authorize access and supply a complete snapshot
+for the selected guild and form. Resolve each field through its own
+parent form. Reject conflicting IDs or positions, unknown types and
+mixed, missing or stale evidence. A complete draft without questions
+has an empty layout. An unavailable read has no layout.
+
+Run both checks from the root.
+
+```sh
+cargo test --locked --offline -p tjarvis-modules --lib applications::draft::
+cargo test --locked --offline -p tjarvis-modules --test application_draft
+```
+
+The [guild switch test](../crates/modules/tests/application_draft.rs)
+uses equal local identifiers in separate synthetic fixtures. It cannot
+establish actor identity, data freshness or access to a real form.
+The dashboard editor, [Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
+and publication remain pending.
