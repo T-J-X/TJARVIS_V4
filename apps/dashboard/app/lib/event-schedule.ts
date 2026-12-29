@@ -96,9 +96,9 @@ export function workshopSchedule(draft: OneOffDraft, notice: WorkshopNotice = wo
   return { ok: true, times };
 }
 
-export function calendarLabel(instant: number) {
+export function calendarLabel(instant: number, zone = "UTC") {
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric",
+    timeZone: zone, weekday: "short", day: "numeric", month: "short", year: "numeric",
     era: new Date(instant).getUTCFullYear() < 1 ? "short" : undefined,
   }).format(instant).replace(",", "");
 }

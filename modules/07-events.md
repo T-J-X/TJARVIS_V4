@@ -130,15 +130,16 @@ Changing the visible window never restarts the count.
   the same UTC time 12 months ahead. February 29 clips to February 28.
   A supplied end moves by the same amount as its start.
 - An invalid or unsupported rule, non-UTC series or mismatched guild
-  gives no preview. A valid series outside the window yields an empty
-  list. The one-off editor handles local zones separately.
+  gives no Rust preview. A valid series outside the window yields an
+  empty list. The [browser workshop](#try-a-series-in-the-workshop)
+  can illustrate local zones independently.
 
 Run `cargo test --locked --offline -p tjarvis-modules --lib recurrence`
 and `cargo test --locked --offline -p tjarvis-modules --test event_recurrence`.
 The [integration cases](../crates/modules/tests/event_recurrence.rs)
 check every nonempty weekday set and each matching initial weekday.
-Local-zone series, other rule forms, detached edits, persistent instances
-and scheduler boundaries remain separate work.
+Local-zone series in Rust, other rule forms, detached edits, persistent
+instances and scheduler boundaries remain separate work.
 
 ### Compare two schedules privately
 
@@ -256,11 +257,25 @@ clock change. This local calculation never updates a stored reminder.
 5. Try **Daily**. The preview starts its 12-month window at the first
    event and reports how many dates fit. Invalid inputs clear the dates.
    Editing the schedule returns to the first date. **Reset schedule**
-   restores the one-off example and its time zone control.
+   restores **Once** and UTC.
+
+For a local example, choose **Europe/London** and start on Monday
+22 March 2027 at 00:05. Choose **Weekly** and select 29 March. The
+picker still shows Monday at 00:05. The **Event card** shows Sunday
+28 March at 23:05 UTC because the clocks changed. Weeks begin on Monday
+in the event's time zone. Each occurrence keeps the first event's
+elapsed duration and the selected reminder lead.
+
+Try Sunday 21 March at 01:30 with two weekly events. The browser
+identifies 28 March as a missing start and clears the whole preview.
+Repeated start times also need a new choice. The workshop checks only
+dates selected by the rule, using the browser's time zone data. It stops
+before the first local anniversary or the UTC planner's 12-month cutoff,
+whichever comes first. It never schedules these dates.
 
 Run `cargo test --locked --offline -p tjarvis-bot --test event_series_preview`
 and `pnpm --dir apps/dashboard run test`. The [shared cases](../apps/dashboard/tests/fixtures/workshop-series.json)
-compare 12 finite and 3 ongoing drafts with the Rust planner, including
+compare 12 finite and 3 ongoing UTC drafts with the Rust planner, including
 overnight ends and a leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
 also cover editing, wrong-server isolation and stale dates. All changes
 remain local to the synthetic workshop.

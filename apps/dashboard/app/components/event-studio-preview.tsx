@@ -78,7 +78,8 @@ export function EventStudioPreview({ eventSample }: { eventSample: EventStudioEx
         <div className={styles.preview}>
           <h3 id="studio-output" tabIndex={-1}>Discord preview</h3>
           {plan.ok && plan.rule && (
-            <OccurrencePicker dates={plan.dates} total={plan.total} index={index} choose={setIndex} />
+            <OccurrencePicker dates={plan.dates} total={plan.total} zone={draft.zone}
+              localTime={draft.start.slice(11)} index={index} choose={setIndex} />
           )}
           <section aria-label="Event studio example">
             <fieldset aria-label="Example view">

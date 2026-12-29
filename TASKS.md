@@ -70,7 +70,7 @@ Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
 
 1. **[Events](modules/07-events.md#explore-an-event).** The local workshop
-   handles one-off schedules and [UTC series](modules/07-events.md#try-a-series-in-the-workshop).
+   handles one-off schedules and [local or UTC series](modules/07-events.md#try-a-series-in-the-workshop).
    Keep the
    [zone tests](apps/dashboard/tests/event-schedule.test.cjs) and
    [editor checks](apps/dashboard/tests/event-schedule.cjs) green across
@@ -94,7 +94,10 @@ until the corresponding identity, permission and delivery gates pass.
    [Change an existing RSVP](modules/07-events.md#preview-a-change-to-your-rsvp)
    using the member's own row. Require separate review access for totals.
    Recheck the previous answer and timestamp before each retry.
-   Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
+   Check [weekly and daily dates](apps/dashboard/tests/event-series.cjs)
+   in the event zone. Withhold every preview when a selected start is
+   skipped or repeated. Keep Rust expansion UTC-only. Track worker zone
+   support, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
    Keep the [twelve routing cases](apps/bot/tests/translation_mesh_preview.rs)
