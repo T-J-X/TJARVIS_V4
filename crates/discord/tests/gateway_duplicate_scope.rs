@@ -510,3 +510,51 @@ fn message_sources_have_one_exact_path_and_do_not_coerce_ids() {
         }
     }
 }
+
+#[test]
+fn interaction_button_fields_reject_repeated_choices_on_the_wire() {
+    for members in [
+        r#""type":null,"t\u0079pe":3"#,
+        r#""type":3,"type":null"#,
+        r#""type":3,"type":3"#,
+        r#""data":null,"d\u0061ta":{"component_type":2}"#,
+        r#""data":{"custom_id":"resource-gamma"},"data":null"#,
+        r#""data":{},"data":{}"#,
+        r#""data":{"component_type":null,"component_\u0074ype":2}"#,
+        r#""data":{"component_type":2,"component_type":7423579}"#,
+        r#""data":{"component_type":2,"component_type":2}"#,
+        r#""data":{"custom_id":null,"custom\u005fid":"tenant-alpha"}"#,
+        r#""data":{"custom_id":"tenant-alpha","custom_id":"tenant-beta"}"#,
+        r#""data":{"custom_id":"resource-gamma","custom_id":"resource-gamma"}"#,
+    ] {
+        for event in ["INTERACTION_CREATE", "UNKNOWN_EVENT"] {
+            reject_duplicate(event, members);
+        }
+        let frame = format!(r#"{{"op":0,"d":{{{members}}}}}"#);
+        let bytes = frame.as_bytes();
+        serde_json::from_slice::<Value>(bytes).unwrap();
+        assert!(serde_json::from_slice::<RawGatewayEvent>(bytes).is_err());
+        assert!(serde_json::from_reader::<_, RawGatewayEvent>(bytes).is_err());
+    }
+}
+
+#[test]
+fn interaction_button_fields_only_guard_direct_paths_without_coercing_values() {
+    for frame in [
+        r#"{"op":0,"t":"INTERACTION_CREATE","d":{"type":3,
+            "data":{"custom_id":"resource-gamma","component_type":2,"type":1}}}"#,
+        r#"{"op":0,"d":{"type":null,"data":false}}"#,
+        r#"{"op":0,"d":{"data":{"custom_id":null,"component_type":"2"}}}"#,
+        r#"{"op":0,"d":{"data":[{"custom_id":1,"custom_id":2}]}}"#,
+        r#"{"op":0,"d":{"custom_id":1,"custom_id":2,
+            "extra":{"data":{},"data":false,"type":null,"type":3},
+            "data":{"nested":{"component_type":null,"component_type":2},
+                    "options":[{"custom_id":1,"custom_id":2}]}}}"#,
+        r#"{"op":1,"d":[{"type":2,"type":3}]}"#,
+    ] {
+        let expected: Value = serde_json::from_str(frame).unwrap();
+        for raw in parse_both(frame) {
+            assert_eq!(raw.unwrap().d, expected["d"]);
+        }
+    }
+}

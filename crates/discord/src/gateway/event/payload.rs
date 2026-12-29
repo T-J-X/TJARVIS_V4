@@ -14,6 +14,7 @@ enum Payload {
     Root,
     Member,
     Identity,
+    InteractionData,
     ThreadMetadata,
 }
 
@@ -55,6 +56,18 @@ impl<'de> de::Visitor<'de> for Payload {
                 }
                 (Payload::Identity, "id") if object.contains_key(&key) => {
                     return Err(de::Error::custom("duplicate gateway identity field"));
+                }
+                (Payload::Root, "data") => {
+                    if object.contains_key(&key) {
+                        return Err(de::Error::custom("duplicate gateway interaction data"));
+                    }
+                    fields.next_value_seed(Payload::InteractionData)?
+                }
+                (Payload::Root, "type")
+                | (Payload::InteractionData, "custom_id" | "component_type")
+                    if object.contains_key(&key) =>
+                {
+                    return Err(de::Error::custom("duplicate gateway interaction field"));
                 }
                 (Payload::Root, "thread_metadata") => {
                     if object.contains_key(&key) {
