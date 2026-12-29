@@ -110,6 +110,36 @@ message. The central delivery layer still needs to compare the payload,
 recheck access and limits, claim atomically and reject a late completion
 from an earlier attempt. A successful check emits no receipt.
 
+### Preview a recurring series
+
+The [local calendar](../crates/modules/src/events/recurrence.rs) uses the
+first occurrence as its anchor. Supply one trusted guild, a matching
+draft, the UTC start and optional end, the rule and an explicit clock.
+No service or stored event is needed.
+
+For example, start on Wednesday 16 February 2028 at 18:00 UTC. The rule
+`FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=6` gives 16, 18 and 28
+February, then 1, 3 and 13 March. The Monday before the start is skipped.
+Changing the visible window never restarts the count.
+
+- The preview accepts UTC daily and weekly rules with optional positive
+  `INTERVAL` and `COUNT`. Weekly rules support plain weekday lists and
+  use Monday as the start of a week. The first date must match.
+- Only starts in the [rolling window](../implementation/flagship-schemas/events-schema.md#recurrence-expansion)
+  are shown. For display, include the instant 30 days ago and stop before
+  the same UTC time 12 months ahead. February 29 clips to February 28.
+  A supplied end moves by the same amount as its start.
+- An invalid or unsupported rule, non-UTC series or mismatched guild
+  gives no preview. A valid series outside the window yields an empty
+  list. The one-off editor handles local zones separately.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib recurrence`
+and `cargo test --locked --offline -p tjarvis-modules --test event_recurrence`.
+The [integration cases](../crates/modules/tests/event_recurrence.rs)
+check every nonempty weekday set and each matching initial weekday.
+Local-zone series, other rule forms, detached edits, persistent instances
+and scheduler boundaries remain separate work.
+
 ### Explore an event
 
 In **Acme Operations → Events**, open **Event studio**. Pick a day on

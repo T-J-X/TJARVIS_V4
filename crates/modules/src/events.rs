@@ -1,5 +1,6 @@
-//! Offline reminder, scheduled event link and private signup checks.
+//! Offline series, reminder, scheduled event link and private signup checks.
 
+pub mod recurrence;
 pub mod references;
 pub mod reminder_retry;
 pub mod rsvps;

@@ -65,8 +65,10 @@ until the corresponding identity, permission and delivery gates pass.
    skipped and repeated times and fractional offsets. The
    [reminder check](modules/07-events.md#recheck-a-channel-reminder)
    now pins the target and due instant. Keep payload comparison, atomic
-   claims and stale completions with central delivery. Track recurrence
-   and exceptions, signup eligibility, waitlists and publishing separately
+   claims and stale completions with central delivery. Compare the
+   [UTC recurrence preview](modules/07-events.md#preview-a-recurring-series)
+   with the workshop before connecting any editor to stored instances.
+   Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
    Keep the [twelve routing cases](apps/bot/tests/translation_mesh_preview.rs)
