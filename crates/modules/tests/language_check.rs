@@ -372,3 +372,171 @@ fn swapping_two_authorized_aliases_cannot_carry_over_a_success() {
         Listed(TestState::Passed)
     );
 }
+
+const BACK: SingleRoute<'static> = SingleRoute {
+    route_id: "back",
+    source_channel_id: "two",
+    target_channel_id: "one",
+    source_language: Some("fr"),
+    target_language: "en",
+    ..ROUTE
+};
+const RETURN_MESSAGE: MessageCreate<'static> = MessageCreate {
+    channel_id: "two",
+    message_id: "other-original",
+    ..MESSAGE
+};
+
+#[test]
+fn return_language_and_test_results_are_independent() {
+    let there = selected();
+    let back = single(CURRENT, BACK, RETURN_MESSAGE).unwrap();
+    let partial = LanguageInventory::from_complete(CURRENT, &[EN_FR]).unwrap();
+    let both = LanguageInventory::from_complete(
+        CURRENT,
+        &[
+            EN_FR,
+            ReportedDirection {
+                context: CURRENT,
+                source: "fr",
+                target: "en",
+            },
+        ],
+    )
+    .unwrap();
+    let success = [passed(there)];
+    let failure = [TestObservation {
+        check: back,
+        passed: false,
+    }];
+    assert_eq!(
+        there.compare_return(
+            back,
+            CURRENT,
+            Some(&partial),
+            Some(&success),
+            Some(&success)
+        ),
+        Some([Listed(TestState::Passed), NotListed])
+    );
+    assert_eq!(
+        there.compare_return(back, CURRENT, Some(&both), Some(&success), Some(&failure)),
+        Some([Listed(TestState::Passed), Listed(TestState::Failed)])
+    );
+    assert_eq!(
+        back.compare_return(there, CURRENT, Some(&both), Some(&success), Some(&[])),
+        Some([Listed(TestState::Refresh), Listed(TestState::NotTested)])
+    );
+    assert_eq!(
+        there.compare_return(back, CURRENT, None, Some(&success), Some(&failure)),
+        Some([Refresh, Refresh])
+    );
+}
+
+#[test]
+fn only_independent_originals_with_exact_inverse_endpoints_can_be_compared() {
+    let there = selected();
+    let back = single(CURRENT, BACK, RETURN_MESSAGE).unwrap();
+    let pair = |other| there.compare_return(other, CURRENT, None, None, None);
+    assert!(pair(back).is_some());
+    for route in [
+        SingleRoute {
+            source_channel_id: "third",
+            ..BACK
+        },
+        SingleRoute {
+            target_channel_id: "third",
+            ..BACK
+        },
+        SingleRoute {
+            target_language: "EN",
+            ..BACK
+        },
+        SingleRoute {
+            source_language: Some("de"),
+            ..BACK
+        },
+        SingleRoute {
+            source_language: None,
+            ..BACK
+        },
+        SingleRoute {
+            route_id: ROUTE.route_id,
+            ..BACK
+        },
+    ] {
+        let from = MessageCreate {
+            channel_id: route.source_channel_id,
+            ..RETURN_MESSAGE
+        };
+        assert!(pair(single(CURRENT, route, from).unwrap()).is_none());
+    }
+    assert!(pair(
+        single(
+            CURRENT,
+            BACK,
+            MessageCreate {
+                message_id: MESSAGE.message_id,
+                ..RETURN_MESSAGE
+            }
+        )
+        .unwrap()
+    )
+    .is_none());
+    for context in [
+        CheckContext {
+            draft_ref: "another",
+            ..CURRENT
+        },
+        CheckContext {
+            provider_ref: "another",
+            ..CURRENT
+        },
+        CheckContext {
+            as_of: UNIX_EPOCH + Duration::from_secs(1),
+            ..CURRENT
+        },
+        CheckContext {
+            guild_id: "guild-b",
+            ..CURRENT
+        },
+    ] {
+        let foreign = single(
+            context,
+            SingleRoute {
+                guild_id: context.guild_id,
+                ..BACK
+            },
+            MessageCreate {
+                guild_id: context.guild_id,
+                ..RETURN_MESSAGE
+            },
+        )
+        .unwrap();
+        assert!(pair(foreign).is_none());
+        assert!(there
+            .compare_return(foreign, context, None, None, None)
+            .is_none());
+    }
+    let auto = single(
+        CURRENT,
+        SingleRoute {
+            source_language: Some("auto"),
+            ..ROUTE
+        },
+        MESSAGE,
+    )
+    .unwrap();
+    let inverse = single(
+        CURRENT,
+        SingleRoute {
+            target_language: "auto",
+            ..BACK
+        },
+        RETURN_MESSAGE,
+    )
+    .unwrap();
+    assert!(auto
+        .compare_return(inverse, CURRENT, None, None, None)
+        .is_none());
+}
