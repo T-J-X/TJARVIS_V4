@@ -18,7 +18,7 @@ execFileSync(process.execPath, [
   "app/lib/ticket-example.ts", "app/lib/verification-example.ts", "app/lib/responder-example.ts",
   "app/lib/translation-destinations.ts", "app/lib/translation-mesh-example.ts",
   "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
-  "app/lib/events-example.ts", "app/lib/event-studio-example.ts",
+  "app/lib/events-example.ts", "app/lib/event-studio-example.ts", "app/lib/event-series.ts",
 ], { cwd: join(__dirname, ".."), stdio: "inherit" });
 
 function sample() {
@@ -63,4 +63,4 @@ function sample() {
   };
 }
 
-module.exports = { sample, schedule: require(join(out, "event-schedule.js")) };
+module.exports = { sample, schedule: require(join(out, "event-schedule.js")), series: require(join(out, "event-series.js")) };

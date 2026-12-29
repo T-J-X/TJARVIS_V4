@@ -187,6 +187,29 @@ No signup, reminder or message is created. A real
 [Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
 still needs a verified server draft and synced Discord data.
 
+### Try a series in the workshop
+
+1. Set **Start date** to 16 February 2028. Keep the default time and UTC.
+   Choose **Weekly**, enter an interval of 2 weeks and keep 6 events.
+   Add Monday and Friday. Wednesday stays selected as the first day.
+2. In **Preview date**, choose 1 March. The **Event card** shows
+   18:00 UTC and **Reminder** shows 17:45 UTC. Change the start to 00:05,
+   select 1 March again and verify the reminder moves to 29 February.
+3. Check **Signups** and **Waitlist**. They show no data for a new date,
+   even when only one occurrence fits. The workshop's original counts
+   belong only to **Once**.
+4. Try **Daily**. The preview starts its 12-month window at the first
+   event and reports how many dates fit. Invalid inputs clear the dates.
+   Editing the schedule returns to the first date. **Reset schedule**
+   restores the one-off example and its time zone control.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test event_series_preview`
+and `pnpm --dir apps/dashboard run test`. The [shared cases](../apps/dashboard/tests/fixtures/workshop-series.json)
+compare 12 drafts with the Rust planner, including overnight ends and a
+leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
+also cover editing, wrong-server isolation and stale dates. All changes
+remain local to the synthetic workshop.
+
 ### Inspect an event destination
 
 Open **Acme Operations** in the [local dashboard](../README.md#run-locally)

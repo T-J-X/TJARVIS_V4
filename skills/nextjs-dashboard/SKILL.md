@@ -39,9 +39,12 @@ Report product behavior and visual acceptance separately.
   touch targets and mobile navigation. Use the real loopback build and
   record the source tree and capture hashes in private review evidence.
 
-In Events, include a time change that crosses midnight and an invalid
-local time. In Translations, include an unavailable saved target. Use
-the module's acceptance checklist for the expected behavior.
+In Events, include a time change that crosses midnight, an invalid
+local time and a [weekly series](../../modules/07-events.md#try-a-series-in-the-workshop).
+Compare the selected occurrence with the Rust results and keep signup
+data scoped to that date. In Translations, check a [missing channel and
+a recorded copy](../../modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh)
+in the map, list and details sheet. Test both modules after a server switch.
 
 ## Review output format
 

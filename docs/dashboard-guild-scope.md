@@ -101,6 +101,13 @@ compare local inputs with the UTC preview on desktop, tablet and phone.
 Double the text size. Check focus after each jump, keep the mobile
 navigation clear and verify that an invalid time removes stale output.
 
+For the [series editor](../modules/07-events.md#try-a-series-in-the-workshop),
+choose a weekly date, then cycle through the reminder and signup views.
+Check the short list of nearby dates where space allows. At 320 pixels
+verify the selected date and start time stay above the navigation after
+the preview jump at normal text size. With enlarged text, check that
+each field and action can scroll fully into view.
+
 For the [language mesh](../modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh),
 check written outcomes in both the list and the map. Open a missing
 route, close it with Escape and check keyboard focus. On a phone check
@@ -113,6 +120,7 @@ available, then run the [loopback suites](#reproduce).
 
 ```sh
 cargo test --offline --locked -p tjarvis-worker --test catalogue_routing dashboard_sample
+cargo test --offline --locked -p tjarvis-bot --test event_series_preview
 cargo test --offline --locked -p tjarvis-bot --test translation_mesh_preview
 pnpm --dir apps/dashboard run test
 ```

@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { EventStudioExample } from "@/app/lib/event-studio-example";
-import { scheduleViews, workshopDraft, workshopSchedule, type OneOffDraft } from "@/app/lib/event-schedule";
+import { workshopDraft, type OneOffDraft } from "@/app/lib/event-schedule";
+import { occurrenceViews, once, workshopPlan, type RepeatDraft } from "@/app/lib/event-series";
+import { OccurrencePicker } from "./event-repeat";
 import { EventScheduleEditor } from "./event-schedule-editor";
 import styles from "./event-studio.module.css";
 
@@ -16,17 +18,24 @@ function jumpTo(id: string) {
 
 export function EventStudioPreview({ eventSample }: { eventSample: EventStudioExample }): JSX.Element {
   const [draft, setDraft] = useState<OneOffDraft>(workshopDraft);
+  const [repeat, setRepeat] = useState<RepeatDraft>(once);
+  const [index, setIndex] = useState(0);
   const [selection, setSelection] = useState<View>("card");
-  const schedule = useMemo(() => workshopSchedule(draft), [draft]);
-  const views = schedule.ok ? scheduleViews(eventSample.views, schedule.times) : [];
+  const plan = useMemo(() => workshopPlan(draft, repeat), [draft, repeat]);
+  const views = occurrenceViews(eventSample.views, plan, index);
   const selected = views.find(view => view.value === selection);
+  function edit(next: OneOffDraft, pattern: RepeatDraft) {
+    setDraft(next);
+    setRepeat(pattern);
+    setIndex(0);
+  }
 
   return (
     <section className={styles.studio} aria-labelledby="studio-heading">
       <header className={styles.heading}>
         <div>
           <h2 id="studio-heading">Event studio</h2>
-          <p>Try a one-off schedule for {eventSample.views[0].title}. Nothing is saved or sent.</p>
+          <p>Plan dates for {eventSample.views[0].title}. Nothing is saved or sent.</p>
         </div>
         <button type="button" onClick={() => jumpTo("routing-title")}>
           Routing and targets
@@ -34,14 +43,16 @@ export function EventStudioPreview({ eventSample }: { eventSample: EventStudioEx
         </button>
       </header>
       <div className={styles.panes}>
-        <EventScheduleEditor draft={draft} schedule={schedule} setDraft={setDraft} jump={() => jumpTo("studio-output")} />
+        <EventScheduleEditor draft={draft} repeat={repeat} plan={plan}
+          setDraft={next => edit(next, repeat)} setRepeat={pattern => edit(draft, pattern)}
+          reset={() => edit(workshopDraft, once)} jump={() => jumpTo("studio-output")} />
         <div className={styles.preview}>
+          <h3 id="studio-output" tabIndex={-1}>Discord preview</h3>
+          {plan.ok && plan.rule && (
+            <OccurrencePicker dates={plan.dates} total={plan.total} index={index} choose={setIndex} />
+          )}
           <section aria-label="Event studio example">
-            <fieldset aria-labelledby="example-view-label">
-              <legend className={styles.previewHeading}>
-                <h3 id="studio-output" tabIndex={-1}>Discord preview</h3>
-                <span id="example-view-label">Example view</span>
-              </legend>
+            <fieldset aria-label="Example view">
               <div className={styles.views}>
                 {eventSample.views.map(view => (
                   <label key={view.value}>
