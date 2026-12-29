@@ -1,9 +1,10 @@
 //! Synthetic originals and retained copy addresses only.
 use std::time::{Duration, UNIX_EPOCH};
 use tjarvis_modules::translations::{
-    channel_preview::{ChannelInventory, ChannelRead},
+    channel_preview::{ChannelInventory, ChannelRead, MeshRead},
+    language_check::{CheckContext, LanguageCheck, LanguageInventory, ReportedDirection},
     replies::{preview_mesh_reply, MeshReplyRead, ReplyObservation},
-    single_route::{RouteMapping, RouteSnapshot},
+    single_route::{DisplayMode, RouteMapping, RouteSnapshot},
     MeshNode, MeshTarget, MessageCreate, MessageMapping,
 };
 
@@ -110,6 +111,152 @@ fn available(
         Some(inventory(&channels())),
     )
     .is_some()
+}
+
+#[test]
+fn display_comparison_rechecks_the_message_and_instant_before_alias_lookup() {
+    let nodes = nodes();
+    let rows = [mesh(COPY), mesh(SIBLING)];
+    let mappings = RouteSnapshot::new(GUILD, &rows).unwrap();
+    let proof = observation("french");
+    let read = MeshReplyRead::new(GUILD, MESH, UNIX_EPOCH, &nodes, &rows).unwrap();
+    let french = preview_mesh_reply(
+        GUILD,
+        UNIX_EPOCH,
+        proof.candidate,
+        true,
+        Some(&[proof]),
+        Some(&read),
+        Some(inventory(&channels())),
+    )
+    .unwrap();
+    let native = DisplayMode::WebhookNative { alias_id: "fr" };
+    for (as_of, message) in [
+        (UNIX_EPOCH, REPLY),
+        (UNIX_EPOCH + Duration::from_secs(1), REPLY),
+        (
+            UNIX_EPOCH,
+            MessageCreate {
+                message_id: "different",
+                ..REPLY
+            },
+        ),
+    ] {
+        let current = CheckContext {
+            guild_id: GUILD,
+            provider_ref: "fixture",
+            draft_ref: "draft",
+            as_of,
+        };
+        let channel_rows = channels().map(|row| ChannelRead { as_of, ..row });
+        let checks = LanguageCheck::for_mesh(
+            current,
+            message,
+            true,
+            Some(MeshRead {
+                mesh_id: MESH,
+                as_of,
+                nodes: &nodes,
+                mappings: &mappings,
+            }),
+            Some(ChannelInventory {
+                guild_id: GUILD,
+                as_of,
+                channels: &channel_rows,
+            }),
+        )
+        .unwrap();
+        let directions = ["fr", "de"].map(|target| ReportedDirection {
+            context: current,
+            source: "en",
+            target,
+        });
+        let languages = LanguageInventory::from_complete(current, &directions).unwrap();
+        let withheld = |candidate: LanguageCheck<'_>| {
+            candidate.compare_mesh_reply(
+                current,
+                Some(&languages),
+                native,
+                &french,
+                COPY,
+                |_, _, _, _| panic!("withheld reply reached alias lookup"),
+            )
+        };
+        let selected = checks[1].unwrap();
+        assert_eq!(withheld(checks[2].unwrap()), None);
+        if as_of != UNIX_EPOCH || message.message_id != REPLY.message_id {
+            assert_eq!(withheld(selected), None);
+            continue;
+        }
+        let embedded = DisplayMode::Embedded;
+        let formatted = selected
+            .with_mesh_display(
+                current,
+                Some(&languages),
+                embedded,
+                |_, _, _, _| unreachable!(),
+            )
+            .unwrap();
+        assert_eq!(withheld(formatted), None);
+        assert_eq!(
+            selected.compare_mesh_reply(
+                current,
+                None,
+                native,
+                &french,
+                COPY,
+                |_, _, _, _| unreachable!()
+            ),
+            None
+        );
+        let changed = CheckContext {
+            draft_ref: "edited",
+            ..current
+        };
+        assert_eq!(
+            selected.compare_mesh_reply(
+                changed,
+                Some(&languages),
+                native,
+                &french,
+                COPY,
+                |_, _, _, _| unreachable!()
+            ),
+            None
+        );
+        for (address, expected) in [(COPY, true), (SIBLING, false)] {
+            assert_eq!(
+                selected.compare_mesh_reply(
+                    current,
+                    Some(&languages),
+                    embedded,
+                    &french,
+                    address,
+                    |_, _, _, _| unreachable!()
+                ),
+                Some(expected)
+            );
+            for granted in [true, false] {
+                assert_eq!(
+                    selected.compare_mesh_reply(
+                        current,
+                        Some(&languages),
+                        native,
+                        &french,
+                        address,
+                        |guild, alias, module, channel| {
+                            assert_eq!(
+                                (guild, alias, module, channel),
+                                (GUILD, "fr", "translations-and-language-mesh", "french")
+                            );
+                            granted
+                        }
+                    ),
+                    granted.then_some(expected)
+                );
+            }
+        }
+    }
 }
 
 #[test]

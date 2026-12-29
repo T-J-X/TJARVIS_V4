@@ -240,16 +240,28 @@ copy from a separate route cannot stand in for it.
    meshes, and channel inventory from the same trusted instant. Replace
    these inputs after any change. The caller verifies retention and copy
    provenance. The mapping projection contains no expiry or language history.
-3. Compare the opaque result with the expected parent address. Missing,
-   conflicting or stale evidence, hidden channels, mapped echoes and
-   recorded replies produce no match. Never send an unthreaded fallback.
-   If the French copy is replaced, refresh the reply observation too.
-   Only the new address should match after the refresh.
+3. Use [`compare_mesh_reply`](../crates/modules/src/translations/language_check.rs)
+   on the unformatted candidate from the same read. A different reply,
+   destination or instant stops before alias lookup. Check the provider
+   direction on the current draft and, for native display, one enabled
+   alias scoped to the exact destination. Embedded display skips aliases.
+4. Compare the expected address only after those checks pass. A changed
+   copy returns `Some(false)`. Missing authority or display evidence
+   withholds the comparison entirely. If the French copy is replaced,
+   refresh the reply observation too. Never send an unthreaded fallback.
 
 Run `cargo test --locked --offline -p tjarvis-modules --test translation_replies --test mesh_channels`
 for the [synthetic reply cases](../crates/modules/tests/translation_replies.rs)
 and channel checks. This comparison handles no text, grants no rights and
 sends nothing. Single-route replies remain separate work.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch sku_mesh`
+with the [compiled fixture](../apps/bot/tests/fixtures/sku_mesh.rs).
+Remove the grant or subscription on a fresh plan and check that the
+callback stays idle. With routing restored, try an alias from a sibling
+channel and a parent recorded only on a direct route. Both must withhold
+the comparison. Authenticating the observations and invalidating cached
+plans remain separate work.
 
 ### Check a language direction
 

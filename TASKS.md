@@ -124,6 +124,10 @@ until the corresponding identity, permission and delivery gates pass.
    Keep single-route evidence separate. Check
    [both directions](modules/08-translations-and-language-mesh.md#compare-a-return-route)
    against their own language support, destination alias and test results.
+   [Compare a mirrored reply](modules/08-translations-and-language-mesh.md#check-a-mirrored-mesh-reply)
+   using a fresh worker plan. Drop the grant, change the parent copy
+   and remove the alias separately. An unavailable display must withhold
+   the comparison even if the parent has changed.
    Exercise [Compare return route](apps/dashboard/tests/translation-route.cjs)
    on touch and keyboard. Change an endpoint and switch servers with
    the comparison open. Neither alias should follow the draft.
