@@ -42,7 +42,7 @@ does not establish acceptance, deployment or customer availability.
   and the catalogue differences below before enabling real access.
   Absent or ambiguous grants stay locked.
 - **Module work.** Follow the [locked build order](README.md#build-order-lock).
-  Retest the [eight example modules](implementation/28-codex-workspace-setup.md#reproduce-checks)
+  Retest the [nine example modules](implementation/28-codex-workspace-setup.md#reproduce-checks)
   when switching servers. Include disabled Moderation, welcome and goodbye
   messages and the Events destination picker. Confirm that the
   [five workshop views](modules/07-events.md#explore-an-event) stay separate
@@ -89,7 +89,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Trust and Watchlist](modules/28-trust-and-watchlist-system.md#local-acceptance--restricted-watchlist-check) | Current reviewer authority before a private member lookup |
 | [Cross-Server Alliance](modules/32-cross-server-alliance-tools.md#local-acceptance--relay-consent) | Bilateral relay consent, revocation and emergency stops |
 | [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds, duplicate transaction keys and [isolated ledger observations](modules/33-advanced-economy-and-mini-games.md#compare-one-simulated-ledger-change) |
-| [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | [Remaining interval](modules/35-dynamic-channel-names.md#inspect-the-refresh-interval), unchanged names, lost clearance and per-window duplicate keys |
+| [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | [Remaining interval](modules/35-dynamic-channel-names.md#inspect-the-refresh-interval), unchanged names, lost clearance, per-window duplicate keys and [four preview scenarios](modules/35-dynamic-channel-names.md#compare-four-channel-name-examples) |
 | [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment |
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 | [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |

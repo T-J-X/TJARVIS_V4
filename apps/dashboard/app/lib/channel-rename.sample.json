@@ -1,0 +1,36 @@
+{
+  "channel_id": "c-1",
+  "current_name": "#general",
+  "examples": [
+    {
+      "minimum_seconds": 900,
+      "name_changed": true,
+      "proposed_name": "#general-18-30",
+      "rate_limits_clear": true,
+      "remaining_seconds": 300
+    },
+    {
+      "minimum_seconds": 600,
+      "name_changed": false,
+      "proposed_name": "#general",
+      "rate_limits_clear": true,
+      "remaining_seconds": 0
+    },
+    {
+      "minimum_seconds": 600,
+      "name_changed": true,
+      "proposed_name": "#general-18-30",
+      "rate_limits_clear": false,
+      "remaining_seconds": 0
+    },
+    {
+      "minimum_seconds": 900,
+      "name_changed": true,
+      "proposed_name": "#general-18-30",
+      "rate_limits_clear": true,
+      "remaining_seconds": 0
+    }
+  ],
+  "guild_id": "guild-1111",
+  "module_id": "dynamic-channel-names"
+}

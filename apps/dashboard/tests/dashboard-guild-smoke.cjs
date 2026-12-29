@@ -5,6 +5,7 @@ const { checkAuditPreview } = require("./audit-preview.cjs");
 const { auditFlights, checkAuditSwitch } = require("./audit-switch.cjs");
 const { checkCatalogue } = require("./catalogue-smoke.cjs");
 const { checkInspection } = require("./module-inspection.cjs");
+const { channelFlights, checkChannelPreview } = require("./channel-rename-preview.cjs");
 const { checkTicketPreview, ticketMarkers } = require("./ticket-preview.cjs");
 const { ticketFlights, checkTicketSwitch } = require("./ticket-switch.cjs");
 const { checkVerificationPreview, verificationFlights } = require("./verification-preview.cjs");
@@ -56,6 +57,7 @@ async function checkViewport(browser, width, height) {
   const welcomeChecks = welcomeFlights();
   const moderationChecks = moderationFlights();
   const translationChecks = translationFlights();
+  const channelChecks = channelFlights();
   try {
     await context.routeWebSocket("**/*", (socket) => {
       blocked.push("websocket");
@@ -88,6 +90,7 @@ async function checkViewport(browser, width, height) {
         await welcomeChecks.inspect(request, response);
         await moderationChecks.inspect(request, response);
         await translationChecks.inspect(request, response);
+        await channelChecks.inspect(request, response);
         await route.fulfill({ response });
       } finally {
         await response.dispose();
@@ -258,6 +261,7 @@ async function checkViewport(browser, width, height) {
     }
 
     await checkInspection({ page, first, second, visit, flight, fits });
+    await checkChannelPreview({ page, first, second, visit, flight, fits, width, switchServer, flights: channelChecks });
     await checkAuditPreview({ page, first, second, visit, flight, fits, width });
     await checkVerificationPreview({
       page, first, second, visit, flight, fits, width, switchServer, flights: verificationChecks,

@@ -83,8 +83,9 @@ An unrelated window leaves the retry key unused.
 Supply both prior values only from a successful update. Two absent values
 assert a confirmed first update. If history is incomplete, withhold the
 template or mark it stale. No template engine, external fetch, storage,
-scheduling or rename runs here. The [preview](../implementation/high-risk-schemas/dynamic-channel-names-schema.md),
-actual reset handling and atomic queue claim remain open.
+scheduling or rename runs here. The [schema](../implementation/high-risk-schemas/dynamic-channel-names-schema.md)
+also requires a preview of the actual configured template before publishing.
+That preview, reset handling and an atomic queue claim remain open.
 
 ### Inspect the refresh interval
 
@@ -103,3 +104,31 @@ Run `cargo test --locked --offline -p tjarvis-modules --test rename_cadence`
 for a new success between checks and a quarter second left on the clock.
 Repeat the compiled routing check above. Revocation, lost rate clearance
 or lost channel access after a preview must leave the key unused.
+
+### Compare four channel name examples
+
+In the Acme Operations preview, open **Modules**, search for **Dynamic
+Channel Names** and choose **Inspect**. The disabled module has no
+configuration or verified access decision. The separate example uses
+four fixed observations of a synthetic channel.
+
+| Scenario | Expected result |
+| --- | --- |
+| Waiting | Five minutes remain on a fifteen-minute interval. |
+| Same name | The current and proposed names match. Skip this update. |
+| Rate check | The timer has elapsed but rate clearance is missing. No reset time is available. |
+| Interval met | The interval has elapsed and the sample has clearance. Recheck the target and permissions before any actual action. |
+
+- [x] Run `cargo test --locked --offline -p tjarvis-bot --test channel_rename_preview`
+  to compare the [display fixture](../apps/dashboard/app/lib/channel-rename.sample.json)
+  with the Rust module. Check intervals below 600 seconds as well.
+- [x] Run `pnpm --dir apps/dashboard run test` with cached dependencies.
+  Withhold the example if its synthetic server, channel or observations
+  are ambiguous or inconsistent.
+- [x] Use the [loopback suites](../implementation/28-codex-workspace-setup.md#reproduce-checks).
+  Check arrow keys, touch, server switching and the second server’s
+  HTML and component streams. Returning resets the choice to Waiting.
+
+Only display labels and timings reach the picker. No template, delivery
+key or channel ID is needed by the browser. This exercise cannot fetch,
+publish or persist a name, or decide whether the customer has access.

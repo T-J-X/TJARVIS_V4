@@ -32,10 +32,10 @@ function identities(rows: PlaceholderObject[], fields: string[]) {
   return ids;
 }
 
-export function exampleRoleNames(roles: PlaceholderObject[]) {
-  const ids = identities(roles, ["id", "name"]);
-  if (!ids?.size || roles.some(role => ids.has(role.name))) return undefined;
-  return roles.map(role => role.name);
+export function exampleObjectNames(items: PlaceholderObject[]) {
+  const ids = identities(items, ["id", "name"]);
+  if (!ids?.size || items.some(item => ids.has(item.name))) return undefined;
+  return items.map(item => item.name);
 }
 
 // Server-side display data for local examples only. No configured route,

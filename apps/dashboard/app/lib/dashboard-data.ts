@@ -281,6 +281,7 @@ export interface AccessCheck {
 }
 
 export const operationsGuildId = "guild-1111";
+export const operationsGeneralChannelId = "c-1";
 
 export const guilds: GuildSummary[] = [
   {
@@ -1474,7 +1475,7 @@ const serverObjectsSeed = {
     { id: "r-3", name: "Viewer" },
   ] as PlaceholderObject[],
   channels: [
-    { id: "c-1", name: "#general" },
+    { id: operationsGeneralChannelId, name: "#general" },
     { id: "c-2", name: "#announcements" },
     { id: "c-3", name: "#alerts" },
   ] as PlaceholderObject[],

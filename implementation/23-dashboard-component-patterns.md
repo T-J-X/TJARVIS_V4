@@ -72,6 +72,13 @@ beside the sample configuration. Feature indicators are read-only.
 Use native, labelled controls for interactive examples and retain
 the current server context. No example enables an action on Discord.
 
+For a disabled module with a local demonstration, keep the example
+separate from configuration. Label it as a sample and use the current
+server’s checked display names. A group of native radio buttons can
+switch between fixed observations. Announce the selected result and
+keep any waiting time separate from permission or rate-limit clearance.
+Never turn a preview result into a delivery or publish control.
+
 Required layout:
 
 ```txt

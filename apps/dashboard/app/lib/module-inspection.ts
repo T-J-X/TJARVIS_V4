@@ -1,5 +1,5 @@
 import { getGuildContext, operationsGuildId, type DashboardContext } from "./dashboard-data";
-import { exampleRoleNames } from "./destination-example";
+import { exampleObjectNames } from "./destination-example";
 import snapshot from "./module-access.sample.json";
 
 // Read-only diagnostics from the synthetic worker test. Never infer a grant
@@ -48,7 +48,7 @@ export function inspectModuleExample(context: DashboardContext, moduleId: string
     configuration: {
       health,
       features: context.moduleFeatures[moduleId] ?? [],
-      roleNames: exampleRoleNames(context.objects.roles),
+      roleNames: exampleObjectNames(context.objects.roles),
     },
   };
 }

@@ -21,6 +21,8 @@ import { EventStudioPreview } from "@/app/components/event-studio-preview";
 import { eventStudioExample } from "@/app/lib/event-studio-example";
 import { TranslationDestinationPreview } from "@/app/components/translation-destination-preview";
 import { translationDestinations } from "@/app/lib/translation-destinations";
+import { ChannelRenamePreview } from "@/app/components/channel-rename-preview";
+import { channelRenameExample } from "@/app/lib/channel-rename-example";
 
 export default function ModuleDetailPage({
   params,
@@ -36,6 +38,7 @@ export default function ModuleDetailPage({
   const { access, configuration } = inspectModuleExample(context, moduleId);
   const roadmap = launchStatus === "Roadmap";
   const ticket = ticketExample(context, moduleId);
+  const rename = channelRenameExample(context, moduleId);
   const welcome = welcomeExample(context, moduleId);
   const verification = verificationExample(context, moduleId);
   const responder = responderExample(context, moduleId, responderHealthSample);
@@ -90,6 +93,7 @@ export default function ModuleDetailPage({
         <AuditNotificationPreview />
       ) : null}
       {ticket ? <TicketPanelPreview key={guild.id} example={ticket} /> : null}
+      {rename ? <ChannelRenamePreview key={guild.id} example={rename} /> : null}
       {showModerationExample(context, moduleId) ? (
         <div data-example="moderation-hierarchy">
           <ModerationPreview key={guild.id} />
