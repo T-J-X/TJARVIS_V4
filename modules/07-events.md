@@ -506,6 +506,26 @@ It registers no new Discord wire and assumes a trusted plan source.
 Authentication, invalidation, actual interaction handling and atomic
 writes remain open.
 
+### Compare responses with capacity
+
+Use the [organizer check](../apps/bot/src/events.rs) on a scheduled
+occurrence. Check the current guild and worker version before reading.
+Granting Events alone cannot open a roster. The editor also needs a
+current paid entitlement, organizer authority and private totals access
+for that occurrence. Recheck all three on every request.
+
+Compare **Going** responses with the occurrence's recorded capacity.
+For a limit of one, a Going and a Maybe yield **Equal**. A second
+Going yields **Above**. A confirmed null limit yields **Unset**.
+If the limit is unknown, the roster is incomplete or a row belongs to
+another occurrence, withhold the comparison. This does not allocate
+places, decide eligibility, predict attendance or promote a waitlist.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_capacity`
+  for [response and limit checks](../crates/modules/tests/event_capacity.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_capacity_access::`
+  for [revocation, private permissions and the two team slots](../apps/bot/tests/fixtures/event_capacity_access.rs).
+
 ### Compare waitlist records
 
 The [private waitlist comparison](../crates/modules/src/events/waitlist.rs)

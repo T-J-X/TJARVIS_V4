@@ -7,6 +7,9 @@ use tjarvis_discord::gateway::{
     DispatchContext, ModuleHealthState, NormalizedGatewayEvent, NormalizedGatewayEventType as Kind,
     SyncState,
 };
+use tjarvis_modules::events::capacity::{
+    preview_capacity, CapacityAccess, CapacityPreview, CapacityRead,
+};
 use tjarvis_modules::events::occurrence_edit::{
     preview_occurrence_edit, EditAccess, EditPreview, Editor, OccurrenceEdit, ScheduledOccurrence,
 };
@@ -31,6 +34,20 @@ pub(crate) fn current_events(
     }
     crate::compiled::active_entry(plan, "events")?;
     Some(())
+}
+
+/// Compare recorded Going responses with one confirmed occurrence limit.
+/// Resolve the current version and organizer outside the plan, and refresh
+/// the access checks and complete read on each attempt. This grants no seat.
+pub fn preview_compiled_capacity<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    editor: Member<'_>,
+    decisions: &[CapacityAccess<'_>],
+    lookup: impl FnOnce(Member<'_>) -> Option<CapacityRead<'a>>,
+) -> Option<CapacityPreview> {
+    current_events(plan, current_version, editor.snapshot.guild_id)?;
+    preview_capacity(editor, decisions, lookup)
 }
 
 /// Preview a move or cancellation in a current Events plan. Resolve

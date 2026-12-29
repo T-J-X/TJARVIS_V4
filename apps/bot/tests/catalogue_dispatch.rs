@@ -38,6 +38,8 @@ mod counting_turns;
 mod currency_check;
 #[path = "fixtures/digest_preview.rs"]
 mod digest_preview;
+#[path = "fixtures/event_capacity_access.rs"]
+mod event_capacity_access;
 #[path = "fixtures/event_channel_dispatch.rs"]
 mod event_channel_dispatch;
 #[path = "fixtures/event_edit_access.rs"]
