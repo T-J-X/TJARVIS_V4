@@ -67,6 +67,12 @@ export interface PermissionHealthItem {
   softWarning?: boolean;
 }
 
+// A publishing prerequisite can block publication while the supplied
+// read level is still View. Never present an effective level after a denial.
+export function permissionDisplayLevel(item: PermissionHealthItem) {
+  return item.hardDenied ? "Blocked" : item.effectiveLevel ?? "Unavailable";
+}
+
 export interface ModuleFeature {
   id: string;
   label: string;
@@ -1387,8 +1393,8 @@ const setupStateSeed: GuildSetupState[] = [
         {
           scope: "module",
           capability: "discord.webhooks.manage",
-          message: "Webhook management for translations is missing in seed checks.",
-          fixHint: "Wire webhook alias placeholder config in scaffold.",
+          message: "Webhook management for translations is missing.",
+          fixHint: "Check the bot’s channel permissions and the webhook alias before publishing.",
           severity: "warning",
           blocking: true,
           requestedLevel: "Publish",

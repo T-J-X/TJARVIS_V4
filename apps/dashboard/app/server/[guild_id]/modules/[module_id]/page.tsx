@@ -30,7 +30,7 @@ export default function ModuleDetailPage({
   params: { guild_id: string; module_id: string };
 }): JSX.Element {
   const context = requireGuildContext(params.guild_id);
-  const moduleData = context.modules.find((item) => item.moduleId === params.module_id);
+  const moduleData = context.modules.find((item) => item?.moduleId === params.module_id);
   if (!moduleData) notFound();
 
   const { moduleId, name, launchStatus } = moduleData;

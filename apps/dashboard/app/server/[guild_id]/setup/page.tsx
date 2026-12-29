@@ -75,12 +75,7 @@ export default function GuildSetupPage({ params }: { params: { guild_id: string 
     <div className="space-y-4">
       <h1 className="section-title">Server setup</h1>
       <PublishBar message={setupState.publishReadiness.message} />
-      <AccessStatusBar
-        tier={context.guild.accessTier}
-        healthSummary={context.guild.healthSummary}
-        onlineMembers={context.guild.onlineMembers}
-        syncedChannels={context.guild.syncedChannels}
-      />
+      <AccessStatusBar guild={context.guild} />
       <section className="app-card">
         <h2 className="section-title">Setup checklist</h2>
         <p className="section-subtitle">Review the steps that still need approval or configuration.</p>

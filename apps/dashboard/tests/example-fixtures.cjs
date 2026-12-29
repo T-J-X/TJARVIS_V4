@@ -28,7 +28,7 @@ function sample() {
   ]) {
     delete require.cache[join(out, name + ".js")];
   }
-  const { getGuildContext } = require(join(out, "dashboard-data.js"));
+  const { getGuildContext, permissionDisplayLevel } = require(join(out, "dashboard-data.js"));
   const samplePath = join(out, "module-access.sample.json");
   delete require.cache[samplePath];
   const inspectionSnapshot = require(samplePath);
@@ -36,7 +36,7 @@ function sample() {
   delete require.cache[channelPath];
   const channelSnapshot = require(channelPath);
   const { channelRenameExample } = require(join(out, "channel-rename-example.js"));
-  const { inspectModuleExample } = require(join(out, "module-inspection.js"));
+  const { inspectModuleExample, serverAccessExample } = require(join(out, "module-inspection.js"));
   const { ticketExample } = require(join(out, "ticket-example.js"));
   const { verificationExample } = require(join(out, "verification-example.js"));
   const { responderExample, responderHealthSample } = require(join(out, "responder-example.js"));
@@ -51,7 +51,7 @@ function sample() {
   assert.ok(first && second && ticketExample(first, "tickets-and-transcripts"));
   assert.ok(verificationExample(first, "verification-and-anti-raid"));
   return {
-    first, second, inspectionSnapshot, inspectModuleExample, channelSnapshot, channelRenameExample,
+    first, second, permissionDisplayLevel, inspectionSnapshot, inspectModuleExample, serverAccessExample, channelSnapshot, channelRenameExample,
     ticketExample, verificationExample, responderExample, responderHealthSample,
     translationDestinations, showModerationExample, welcomeExample, eventDestinations, eventStudioExample, client,
   };

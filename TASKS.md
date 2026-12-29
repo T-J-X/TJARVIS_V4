@@ -41,6 +41,9 @@ does not establish acceptance, deployment or customer availability.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
   and the catalogue differences below before enabling real access.
   Absent or ambiguous grants stay locked.
+- **Server access.** [Compare the access summary](docs/dashboard-guild-scope.md#compare-server-access)
+  with the inspector on both sample servers. A missing decision cannot
+  become a grant. Check the requested and effective levels separately.
 - **Module work.** Follow the [locked build order](README.md#build-order-lock).
   Retest the [nine example modules](implementation/28-codex-workspace-setup.md#reproduce-checks)
   when switching servers. Include disabled Moderation, welcome and goodbye
@@ -49,6 +52,26 @@ does not establish acceptance, deployment or customer availability.
   from the picker. Keep actions disabled while prerequisites are open.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
+
+### Flagship acceptance queue
+
+Use separate branches for each check. Keep test and publish unavailable
+until the corresponding identity, permission and delivery gates pass.
+
+1. **[Events](modules/07-events.md#explore-an-event).** Validate a one-off
+   schedule in the selected time zone, including skipped and repeated
+   local times, fractional offsets and an optional end. Compare local
+   and UTC previews on desktop, tablet and phone. Recheck the target,
+   due instant and cancellation before a reminder retry. Track recurrence
+   and exceptions, signup eligibility, waitlists and publishing separately
+   against the [Events schema](implementation/flagship-schemas/events-schema.md).
+2. **[Translation mesh](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination).**
+   Compare the route list and graph with a synthetic Rust plan. A missing
+   target stays unresolved. Keep provider checks bound to the selected
+   language pair and current draft. Before durable retries or metering,
+   reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
+   with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
+   that lack a route ID.
 
 ### Catalogue differences to resolve
 

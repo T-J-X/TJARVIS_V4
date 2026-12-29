@@ -11,7 +11,7 @@ interface ModuleCardProps {
   children?: ReactNode;
 }
 
-export function catalogueClassLabel({ launchStatus, pricingClass }: ModuleListing): string {
+export function catalogueClassLabel({ launchStatus, pricingClass }: Pick<ModuleListing, "launchStatus" | "pricingClass">): string {
   if (launchStatus !== "Launch") return "";
   return pricingClass === "Pro" ? "Paid · Pro" : pricingClass;
 }

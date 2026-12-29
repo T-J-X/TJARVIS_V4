@@ -30,6 +30,21 @@ out of the search component.
   keyboard-accessible reset and preserve space for the mobile navigation.
   Expanded checks expose only the selected module's own health details.
 
+### Server access
+
+Use one list of decisions for the selected server. Reuse the inspector’s
+checked examples and the catalogue’s icons, class labels and module links.
+Show inclusion or lock separately from activation. Count launch modules
+without a decision separately, and keep Music outside that count. Without
+any decisions, show an empty state and a link back to this server’s catalogue.
+Never fill gaps from the tier, global chip, a URL parameter or another server.
+
+Keep server health and permission checks beside the list on wide screens
+and below it on phones. Label online members accurately. Keep the requested
+and effective permissions separate from publishing readiness. Use the same
+system type, compact headings and visible focus rings as the catalogue.
+Make each row one keyboard link and keep controls at least 44 pixels tall.
+
 ### Module Card
 
 Collapsed state shows:

@@ -47,6 +47,28 @@ module access before any real data or changes are enabled. See
   servers removes all choices and sample text. Neither example provides
   an action, saves a draft or uses a member record.
 
+## Compare server access
+
+Open **Access** in the read-only preview. The summary lists only the
+decisions that also appear in the [module inspector](#inspect-a-module).
+It does not query customer accounts or grant permissions.
+
+- [x] Acme Operations has two included modules, one locked module and 31
+  launch modules without access data. Music is outside the count. A
+  missing decision cannot be inferred from the server tier or class.
+- [x] Open Translations from its row. Check that it remains included
+  and disabled. The sample requests Publish, has View and blocks
+  publishing. The server health count refers to online members.
+- [x] Switch to Creator Hub and reopen **Access**. Its own health counts
+  remain visible. It has no module decisions or permission snapshot.
+  Check the page and component responses with forged role parameters.
+- [x] Navigate back by keyboard or touch. Compare the summary with the
+  three inspector pages. Check the catalogue and setup links stay within
+  the selected server.
+
+Run `node --test tests/server-access.test.cjs` from `apps/dashboard`
+and the [loopback suites](#reproduce).
+
 ## Inspect a module
 
 The first server has three access examples. Open **Modules**, inspect a

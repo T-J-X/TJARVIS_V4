@@ -1,4 +1,4 @@
-import { getGuildContext, operationsGuildId, type DashboardContext } from "./dashboard-data";
+import { getGuildContext, modulesSeed, operationsGuildId, type DashboardContext } from "./dashboard-data";
 import { exampleObjectNames } from "./destination-example";
 import snapshot from "./module-access.sample.json";
 
@@ -39,7 +39,7 @@ export function inspectModuleExample(context: DashboardContext, moduleId: string
   const access = moduleAccessExample(context, moduleId);
   if (access !== "Included" || !context.objects) return { access, configuration: undefined };
   const health = context.moduleHealth[moduleId];
-  const status = context.modules.find(item => item.moduleId === moduleId)?.status;
+  const status = context.modules.find(item => item?.moduleId === moduleId)?.status;
   if (!status || health?.moduleId !== moduleId || health.state !== status.healthState) {
     return { access, configuration: undefined };
   }
@@ -50,5 +50,39 @@ export function inspectModuleExample(context: DashboardContext, moduleId: string
       features: context.moduleFeatures[moduleId] ?? [],
       roleNames: exampleObjectNames(context.objects.roles),
     },
+  };
+}
+
+// The Access page indexes the same examples as the inspector. Missing
+// decisions are unknown, even for Free modules. Keep the rows server-side.
+export function serverAccessExample(context: DashboardContext) {
+  const source = getGuildContext(context?.guild?.id);
+  if (!source || source.guild !== context.guild || source.setup !== context.setup ||
+      source.modules !== context.modules || !Array.isArray(context.modules)) return undefined;
+
+  const expected = new Map(modulesSeed.map(item => [item.moduleId, item.launchStatus]));
+  for (const card of context.modules) {
+    if (!card || expected.get(card.moduleId) !== card.launchStatus || !expected.delete(card.moduleId)) {
+      return undefined;
+    }
+  }
+  if (expected.size) return undefined;
+
+  const launch = context.modules.filter(card => card.launchStatus === "Launch");
+  const rows = launch.flatMap(card => {
+    const access = moduleAccessExample(context, card.moduleId);
+    if (!access || !card.status) return [];
+    const { moduleId, name, category, pricingClass, launchStatus } = card;
+    return [{ moduleId, name, category, pricingClass, launchStatus, enabled: card.status.enabled, access }];
+  });
+  const setup = context.setup;
+  const permissions = setup?.placeholder === true && setup.guildId === context.guild.id
+    ? setup.permissionSnapshot : undefined;
+  return {
+    rows,
+    included: rows.filter(row => row.access === "Included").length,
+    locked: rows.filter(row => row.access === "Locked").length,
+    unavailable: launch.length - rows.length,
+    permissions,
   };
 }
