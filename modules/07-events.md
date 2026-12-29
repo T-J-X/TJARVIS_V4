@@ -315,10 +315,11 @@ remain local to the synthetic workshop.
 
 ### Check two teams around reset
 
-Use **Weekly** in UTC with 44 dates. Try each start separately. **Event
+Use **Weekly** in UTC with 44 dates. [Copy the schedule](#copy-a-schedule)
+to compare both starts in the same workshop. **Event
 card** shows the start and **Reminder** shows the time 15 minutes earlier.
 Both include the time on this device and the Discord timestamp for that
-instant. The workshop keeps its sample title and channel.
+instant. Only the original keeps the sample title and channel.
 
 | Relative to 3 January 2027 at 00:00 UTC | Start in UTC | Reminder in UTC | Start in Discord |
 | --- | --- | --- | --- |
@@ -339,6 +340,25 @@ moves B to 01:30 UTC, rejects the old retry, then cancels B and rechecks
 A. It checks the [translated card and reminder](08-translations-and-language-mesh.md#preserve-event-and-reminder-times)
 against the exact destination. The route planner never sees signup data.
 These are in-memory checks. They create no events or deliveries.
+
+### Copy a schedule
+
+1. Set Team A's start and choose **Duplicate schedule**. The copy opens
+   on its first date, even when the original shows a later occurrence.
+   Only dates, time zone, repeat settings and reminder lead carry over.
+2. Enter Team B's start. Inspect **Event card**, **Reminder**, **Signups**
+   and **Waitlist**. The copy has no destination or roster. Picking a
+   channel below the workshop cannot attach it to either schedule.
+3. Switch **Editing schedule** back to **Original**. Check that Team A
+   still has its selected occurrence. Return to **Copy**, edit Team B
+   and choose **Discard copy**. A missing time in the original still
+   needs fixing before another copy can be made.
+
+Run `pnpm --dir apps/dashboard run test` for the [copy rules](../apps/dashboard/tests/event-copy.test.cjs).
+The [guild smoke test](../apps/dashboard/tests/events-preview.cjs) also
+checks [keyboard and touch controls](../apps/dashboard/tests/event-copy.cjs)
+and discards the draft when switching servers. This is a browser preview.
+It cannot create a preset, copy an event record, save or send.
 
 ### Inspect an event destination
 

@@ -29,7 +29,11 @@
   border: 1px solid transparent;
   border-radius: .75rem;
 }
-.heading button, .studio .jump { background: #182b40; padding: .64rem .88rem; border-color: #39536e; }
+.copies { display: flex; align-items: end; gap: .6rem 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.copies .zone { flex: 0 1 14rem; max-width: 100%; }
+.copies .hint { align-self: center; margin: 0; flex: 1 1 19rem; }
+.copies button { max-width: 100%; overflow-wrap: anywhere; }
+.heading button, .copies button, .studio .jump { background: #182b40; padding: .64rem .88rem; border-color: #39536e; }
 .studio button:hover:enabled { color: #cefbff; border-color: #84d9e9; background: #1c374e; }
 .studio button:active:enabled { background: #0e2638; }
 .studio button:disabled { color: #b0b9c8; background: #222a38; border-color: #414a5a; cursor: default; }

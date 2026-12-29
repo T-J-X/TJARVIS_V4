@@ -100,6 +100,9 @@ until the corresponding identity, permission and delivery gates pass.
    Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
    through the London clock changes. Recheck A’s roster and reminder
    after editing and cancelling B in the worker fixture.
+   [Copy the schedule](modules/07-events.md#copy-a-schedule) in the
+   browser. Verify separate dates, no inherited signups or channel
+   and a fresh workshop after changing servers.
    [Move or cancel one occurrence](modules/07-events.md#move-or-cancel-one-occurrence)
    with a current worker plan and independent editor approval. Preserve
    the rule count and every other start. Recheck after grant removal.
