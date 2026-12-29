@@ -11,7 +11,7 @@ use super::{
 };
 use tjarvis_discord::gateway::{incremental_plan, GuildSyncTarget, SyncState};
 use tjarvis_modules::dynamic_channels::{
-    select_rename, ChannelTemplate, RenderedName, SyncedChannel, UpdateWindow,
+    rename_cadence, select_rename, ChannelTemplate, RenderedName, SyncedChannel, UpdateWindow,
 };
 
 const MODULE: &str = "dynamic-channel-names";
@@ -26,6 +26,19 @@ const TARGET: SyncedChannel<'static> = SyncedChannel {
 
 fn last_success() -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(1199)
+}
+
+fn template() -> ChannelTemplate<'static> {
+    ChannelTemplate {
+        guild_id: GUILD,
+        channel_id: TARGET.channel_id,
+        template_hash: "template-a",
+        enabled: true,
+        is_current: true,
+        min_refresh_seconds: 600,
+        last_rendered_name: Some(TARGET.current_name),
+        last_updated_at: Some(last_success()),
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,23 +74,13 @@ impl Dispatcher for Probe {
             event.event_type.as_str(),
             "GUILD_UPDATE" | "VOICE_STATE_UPDATE"
         ));
-        let template = ChannelTemplate {
-            guild_id: GUILD,
-            channel_id: TARGET.channel_id,
-            template_hash: "template-a",
-            enabled: true,
-            is_current: true,
-            min_refresh_seconds: 600,
-            last_rendered_name: Some(TARGET.current_name),
-            last_updated_at: Some(last_success()),
-        };
         let target = self.channel.map(|mut channel| {
             channel.is_current &= self.sync == SyncState::Healthy;
             channel
         });
         let Some(candidate) = select_rename(
             context.guild_id.as_deref().unwrap(),
-            template,
+            template(),
             target,
             self.render,
             self.window,
@@ -192,6 +195,32 @@ fn a_new_window_does_not_reset_elapsed_time_or_multiply_candidates() {
     assert_eq!(keys.len(), 1);
     let expected_key = "dynamic_channel:update:guild-a:display:template-a:window-b";
     assert!(keys.contains(expected_key));
+}
+
+#[test]
+fn a_prior_preview_cannot_hold_a_route_or_rate_clearance_open() {
+    let mut probe = Probe::due();
+    let view =
+        rename_cadence(GUILD, template(), probe.channel, probe.render, probe.window).unwrap();
+    assert!(view.remaining.is_zero() && view.name_changed && view.rate_limits_clear);
+    assert!(probe.keys.borrow().is_empty());
+
+    let event = scoped("GUILD_UPDATE", GUILD);
+    let mut revoked = rows(GUILD, 2, "live", &["active"]);
+    revoked.entitlements.retain(|row| row.module_id != MODULE);
+    probe.check(&plan(revoked), &event, Unrouted);
+
+    let restored = plan(rows(GUILD, 3, "live", &["active"]));
+    probe.window.rate_limits_clear = false;
+    probe.check(&restored, &event, Skipped);
+    probe.window.rate_limits_clear = true;
+    probe.channel.as_mut().unwrap().can_manage = false;
+    probe.check(&restored, &event, Skipped);
+    assert!(probe.keys.borrow().is_empty());
+    probe.channel = Some(TARGET);
+    probe.check(&restored, &event, First);
+    probe.check(&restored, &event, Duplicate);
+    assert_eq!(probe.keys.borrow().len(), 1);
 }
 
 #[test]

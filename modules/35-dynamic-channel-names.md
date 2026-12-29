@@ -85,3 +85,21 @@ assert a confirmed first update. If history is incomplete, withhold the
 template or mark it stale. No template engine, external fetch, storage,
 scheduling or rename runs here. The [preview](../implementation/high-risk-schemas/dynamic-channel-names-schema.md),
 actual reset handling and atomic queue claim remain open.
+
+### Inspect the refresh interval
+
+`rename_cadence` returns the configured minimum and remaining time
+alongside two separate observations. The proposed name must differ
+from both known names. Route and global limits need independent clearance.
+The remaining interval includes fractional seconds. Zero does not predict
+a Discord reset or permit a send.
+
+Require a current viewer decision before inspecting the target. Withhold
+the result for stale, mismatched or incomplete inputs. The diagnostic
+contains no name, identifier or delivery key. Recheck the template,
+target and limits at selection time.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test rename_cadence`
+for a new success between checks and a quarter second left on the clock.
+Repeat the compiled routing check above. Revocation, lost rate clearance
+or lost channel access after a preview must leave the key unused.
