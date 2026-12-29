@@ -60,6 +60,7 @@ async function checkViewport(browser, width, height) {
   const translationChecks = translationFlights();
   const channelChecks = channelFlights();
   const accessChecks = accessFlights();
+  let secondAccess;
   try {
     await context.routeWebSocket("**/*", (socket) => {
       blocked.push("websocket");
@@ -147,6 +148,7 @@ async function checkViewport(browser, width, height) {
     );
     assert.equal(new Set(paths).size, 2, "Expected two synthetic workspaces");
     const [first, second] = [...new Set(paths)];
+    secondAccess = target.origin + second + "/access";
 
     async function checkSetupSummary(base) {
       const panel = page.locator(".server-summary");
@@ -363,6 +365,7 @@ async function checkViewport(browser, width, height) {
       await context.close();
     }
   }
+  accessChecks.assertPrefetchClean(secondAccess);
   assert.deepEqual(blocked, [], "Unexpected external request or write");
   assert.deepEqual(errors, [], "Unexpected browser exceptions");
   console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, event-studio, events, welcome, moderation, translations, responder, verification, ticket and audit preview switching");

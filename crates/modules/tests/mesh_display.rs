@@ -5,7 +5,7 @@ use tjarvis_modules::translations::{
     channel_preview::{ChannelInventory, ChannelRead, MeshRead},
     language_check::{
         CheckContext, DirectionStatus::Listed, LanguageCheck, LanguageInventory, ReportedDirection,
-        TestObservation, TestState,
+        SourceObservation, TestObservation, TestState,
     },
     single_route::{
         preview_single_routes,
@@ -219,6 +219,27 @@ fn even_a_global_alias_requires_one_enabled_row_for_the_exact_target() {
     ] {
         assert!(!available(one, &[&denied]));
         assert!(!available(one, &[&normal, &denied]));
+    }
+}
+
+#[test]
+fn a_mesh_candidate_cannot_consume_a_source_report_even_with_a_matching_label() {
+    let mapping = RouteSnapshot::new(GUILD, &[]).unwrap();
+    let nodes = mesh_nodes();
+    let inventory = inventory();
+    for raw in samples(&mapping, &nodes) {
+        let displayed = raw
+            .with_mesh_display(CONTEXT, Some(&inventory), Embedded, no_lookup)
+            .unwrap();
+        for check in [raw, displayed] {
+            let report = SourceObservation {
+                check,
+                source: PAIR.source,
+            };
+            assert!(check
+                .with_detected_source(CONTEXT, Some(&[report]))
+                .is_none());
+        }
     }
 }
 

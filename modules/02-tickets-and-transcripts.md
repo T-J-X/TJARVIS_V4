@@ -107,6 +107,30 @@ and entitlements, and enforce [duplicate handling and rate limits](../implementa
 | Privacy and storage | Nothing is stored. Keep transcripts and staff notes inaccessible until tenant binding, export authority and retention are resolved. |
 | Remaining work | This slice cannot open a real ticket. Signed commands, durable reservations, the panel and form builder, staff workflow, audit emission, delivery and device checks remain open. |
 
+### Reject clicks on a replaced panel
+
+After staff repost or move a panel, use the button on the current post.
+The [button check](../apps/bot/src/tickets/button.rs) compares the routed
+interaction with an independently authenticated opener, a verified open
+action and one enabled panel observed at the same instant. The guild,
+panel, interaction, member, channel and posted message must agree. A
+missing [nested message ID](../docs/gateway-normalization.md#interaction-message-source)
+stops intake even when a separate message ID is present.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch ticket_intake`.
+Try the previous post with an unused interaction. It must stop before
+form selection. The current post can pass once. Replaying the interaction
+at another gateway sequence leaves the mock ledger unchanged.
+
+The [gateway decoder](../docs/gateway-normalization.md#interaction-button-fields)
+rejects ambiguous button fields on the original frame before the callback.
+The clean frame can still use the same interaction ID. The caller must
+verify the signed action separately. Refresh the panel and verification
+on each attempt. The read instant is independent of the panel's last edit.
+Only a confirmed absence of a form skips the form check. Modal submissions
+keep their own source verification. This check reads no message content,
+grants no permissions and makes no reservation.
+
 ### Required fields on a selected form
 
 After verifying the panel and signed form selection, use the

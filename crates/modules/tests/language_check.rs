@@ -3,7 +3,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use tjarvis_modules::translations::{
     language_check::{
         CheckContext, DirectionStatus::*, LanguageCheck, LanguageInventory, ReportedDirection,
-        TestObservation, TestState,
+        SourceObservation, TestObservation, TestState,
     },
     single_route::{preview_single_routes, DisplayMode, RouteSnapshot, SingleRoute},
     MessageCreate,
@@ -386,6 +386,278 @@ const RETURN_MESSAGE: MessageCreate<'static> = MessageCreate {
     message_id: "other-original",
     ..MESSAGE
 };
+
+const AUTOMATIC: SingleRoute<'static> = SingleRoute {
+    source_language: None,
+    ..ROUTE
+};
+
+fn detected(check: LanguageCheck<'static>, source: &'static str) -> LanguageCheck<'static> {
+    let report = SourceObservation { check, source };
+    check
+        .with_detected_source(CURRENT, Some(&[report]))
+        .unwrap()
+}
+
+#[test]
+fn a_test_is_specific_to_the_detected_source_and_the_unmodified_original() {
+    let inventory = LanguageInventory::from_complete(
+        CURRENT,
+        &[
+            EN_FR,
+            ReportedDirection {
+                source: "de",
+                ..EN_FR
+            },
+        ],
+    )
+    .unwrap();
+    let check = single(CURRENT, AUTOMATIC, MESSAGE).unwrap();
+    let english = detected(check, "en");
+    let german = detected(check, "de");
+    let auto = single(
+        CURRENT,
+        SingleRoute {
+            source_language: Some("Auto"),
+            ..ROUTE
+        },
+        MESSAGE,
+    )
+    .unwrap();
+    let other = detected(auto, "en");
+    let results = [passed(english)];
+    let observe =
+        |item: LanguageCheck<'_>| item.diagnose(CURRENT, Some(&inventory), Some(&results));
+    assert_eq!(observe(english), Listed(TestState::Passed));
+    assert_eq!(observe(check), SourceUnconfirmed);
+    assert_eq!(observe(detected(check, "EN")), NotListed);
+    for different in [selected(), german, other] {
+        assert_eq!(observe(different), Listed(TestState::Refresh));
+        assert_eq!(
+            english.diagnose(CURRENT, Some(&inventory), Some(&[passed(different)])),
+            Listed(TestState::Refresh)
+        );
+    }
+    assert_eq!(
+        english.diagnose(CURRENT, Some(&inventory), Some(&[])),
+        Listed(TestState::NotTested)
+    );
+    assert_eq!(
+        english.diagnose(
+            CURRENT,
+            Some(&inventory),
+            Some(&[TestObservation {
+                check: english,
+                passed: false
+            }])
+        ),
+        Listed(TestState::Failed)
+    );
+    assert_eq!(english.diagnose(CURRENT, None, Some(&results)), Refresh);
+    let reverse = LanguageInventory::from_complete(
+        CURRENT,
+        &[ReportedDirection {
+            source: "fr",
+            target: "en",
+            ..EN_FR
+        }],
+    );
+    assert_eq!(
+        english.diagnose(CURRENT, reverse.as_ref(), Some(&results)),
+        NotListed
+    );
+    let edited = CheckContext {
+        draft_ref: "revision",
+        ..CURRENT
+    };
+    let after_edit = LanguageInventory::from_complete(
+        edited,
+        &[ReportedDirection {
+            context: edited,
+            ..EN_FR
+        }],
+    );
+    assert_eq!(
+        english.diagnose(CURRENT, after_edit.as_ref(), Some(&results)),
+        Refresh
+    );
+    assert_eq!(
+        english.diagnose(edited, Some(&inventory), Some(&results)),
+        Refresh
+    );
+    assert_eq!(format!("{english:?}"), "LanguageCheck([redacted])");
+    let back = single(CURRENT, BACK, RETURN_MESSAGE).unwrap();
+    assert!(english
+        .compare_return(back, CURRENT, Some(&inventory), None, None)
+        .is_none());
+    assert!(back
+        .compare_return(english, CURRENT, Some(&inventory), None, None)
+        .is_none());
+}
+
+#[test]
+fn source_reports_must_be_unique_and_cannot_override_a_confirmed_language() {
+    let check = single(CURRENT, AUTOMATIC, MESSAGE).unwrap();
+    let report = SourceObservation {
+        check,
+        source: "en",
+    };
+    assert!(check.with_detected_source(CURRENT, None).is_none());
+    assert!(check.with_detected_source(CURRENT, Some(&[])).is_none());
+    for source in ["", "*", "auto", "AuTo", " en", "en ", "en\n", "en\0"] {
+        assert!(check
+            .with_detected_source(CURRENT, Some(&[SourceObservation { check, source }]))
+            .is_none());
+    }
+    for source in ["en", "de"] {
+        assert!(check
+            .with_detected_source(
+                CURRENT,
+                Some(&[report, SourceObservation { check, source }])
+            )
+            .is_none());
+    }
+    let invalid_target = single(
+        CURRENT,
+        SingleRoute {
+            target_language: "auto",
+            ..AUTOMATIC
+        },
+        MESSAGE,
+    )
+    .unwrap();
+    let detected = check
+        .with_detected_source(CURRENT, Some(&[report]))
+        .unwrap();
+    for fixed in [selected(), detected, invalid_target] {
+        let same = SourceObservation {
+            check: fixed,
+            source: "de",
+        };
+        assert!(fixed.with_detected_source(CURRENT, Some(&[same])).is_none());
+    }
+}
+
+#[test]
+fn changed_original_endpoint_alias_or_observation_context_invalidates_detection() {
+    let native = |alias_id| SingleRoute {
+        display: DisplayMode::WebhookNative { alias_id },
+        ..AUTOMATIC
+    };
+    let original = native("example");
+    let check = single(CURRENT, original, MESSAGE).unwrap();
+    let report = SourceObservation {
+        check,
+        source: "en",
+    };
+    assert!(check
+        .with_detected_source(CURRENT, Some(&[report]))
+        .is_some());
+    for (route, message) in [
+        (native("second-example"), MESSAGE),
+        (
+            SingleRoute {
+                route_id: "other",
+                ..original
+            },
+            MESSAGE,
+        ),
+        (
+            SingleRoute {
+                source_language: Some("auto"),
+                ..original
+            },
+            MESSAGE,
+        ),
+        (
+            SingleRoute {
+                target_language: "de",
+                ..original
+            },
+            MESSAGE,
+        ),
+        (
+            SingleRoute {
+                source_channel_id: "three",
+                ..original
+            },
+            MessageCreate {
+                channel_id: "three",
+                ..MESSAGE
+            },
+        ),
+        (
+            original,
+            MessageCreate {
+                message_id: "different",
+                ..MESSAGE
+            },
+        ),
+        (AUTOMATIC, MESSAGE),
+    ] {
+        let refreshed = single(CURRENT, route, message).unwrap();
+        assert!(refreshed
+            .with_detected_source(CURRENT, Some(&[report]))
+            .is_none());
+    }
+    let other = single(
+        CURRENT,
+        SingleRoute {
+            target_channel_id: "third",
+            ..AUTOMATIC
+        },
+        MESSAGE,
+    )
+    .unwrap();
+    let embedded = single(CURRENT, AUTOMATIC, MESSAGE).unwrap();
+    assert!(other
+        .with_detected_source(
+            CURRENT,
+            Some(&[SourceObservation {
+                check: embedded,
+                source: "en"
+            }])
+        )
+        .is_none());
+    for current in [
+        CheckContext {
+            guild_id: "guild-b",
+            ..CURRENT
+        },
+        CheckContext {
+            provider_ref: "other",
+            ..CURRENT
+        },
+        CheckContext {
+            draft_ref: "edit",
+            ..CURRENT
+        },
+        CheckContext {
+            as_of: UNIX_EPOCH + Duration::from_secs(1),
+            ..CURRENT
+        },
+    ] {
+        assert!(check
+            .with_detected_source(current, Some(&[report]))
+            .is_none());
+        let guild_id = current.guild_id;
+        let changed = single(
+            current,
+            SingleRoute {
+                guild_id,
+                ..original
+            },
+            MessageCreate {
+                guild_id,
+                ..MESSAGE
+            },
+        )
+        .unwrap();
+        assert!(changed
+            .with_detected_source(current, Some(&[report]))
+            .is_none());
+    }
+}
 
 #[test]
 fn return_language_and_test_results_are_independent() {

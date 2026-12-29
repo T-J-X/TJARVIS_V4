@@ -127,6 +127,18 @@ They come from the example itself. No translation service runs.
 | Change the destination to French | The Events alias cannot be used. The native preview stops. Choose Embedded explicitly to see the example. |
 | Reset route | Return to the original embedded example and its recorded test. The mesh and destination picker keep their own selections. |
 
+Choose **Compare return route** to keep the first direction visible
+while you check the other one. For English to German, the return is
+unlisted. For English to French, both embedded messages appear. Try
+**Webhook-native** on the return and select `global-fallback` for
+`#general`. The French destination still has no matching alias.
+
+Opening the comparison clears the original test result. Each direction
+then has its own display choice. Hiding the return discards its choices.
+Changing an endpoint closes the comparison and clears both aliases.
+These are [two independent previews](#compare-a-return-route). Nothing
+is saved, tested against a provider or sent.
+
 The [server projection](../apps/dashboard/app/lib/translation-route-example.ts)
 requires the same included, disabled example as the mesh. The
 [Rust comparison](../apps/bot/tests/translation_route_preview.rs)
@@ -213,6 +225,32 @@ for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
 Reverse the inventory, remove a copied destination and try an echo from a
 one-way route. No status authorizes delivery or includes message content.
 
+### Check a mirrored mesh reply
+
+Use the [reply preview](../crates/modules/src/translations/replies.rs) for
+one selected mesh destination. For example, when an English reply refers
+to an English original, the French destination must refer to the exact
+French copy of that original in this mesh. A German copy or a French
+copy from a separate route cannot stand in for it.
+
+1. Confirm the reply relationship and both originals independently.
+   Check access, activation, permissions and reply mirroring for the exact
+   selection. Withhold the observation if any check is uncertain.
+2. Supply the current nodes, complete guild mappings across all routes and
+   meshes, and channel inventory from the same trusted instant. Replace
+   these inputs after any change. The caller verifies retention and copy
+   provenance. The mapping projection contains no expiry or language history.
+3. Compare the opaque result with the expected parent address. Missing,
+   conflicting or stale evidence, hidden channels, mapped echoes and
+   recorded replies produce no match. Never send an unthreaded fallback.
+   If the French copy is replaced, refresh the reply observation too.
+   Only the new address should match after the refresh.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test translation_replies --test mesh_channels`
+for the [synthetic reply cases](../crates/modules/tests/translation_replies.rs)
+and channel checks. This comparison handles no text, grants no rights and
+sends nothing. Single-route replies remain separate work.
+
 ### Check a language direction
 
 Compare one current route or mesh destination with the
@@ -245,6 +283,29 @@ and message origin. It accepts no message body, endpoint or credentials.
 These checks exercise [language discovery and route pairing](../source/discord-bot-modules-requirements.md)
 with caller-supplied observations. Live provider configuration, detection,
 customer identity, durable results and metering remain separate work.
+
+### Check a reported source language
+
+When the single-route source is absent or marked `auto`, the original
+check still reports `SourceUnconfirmed`. If an independent detection
+has already identified the source, bind its one confirmed label to
+the exact check with
+[`with_detected_source`](../crates/modules/src/translations/language_check.rs).
+Use a fresh draft for each attempt. Pass no report for an incomplete,
+uncertain or failed detection. Never pass message text.
+
+Compare the resulting check with the current language inventory. A
+detected English source and a listed English to French direction say
+nothing about German to French, even on the same route. Test results
+must match both the original selection and detected label. Rebuild
+both on any edit. A missing source, an `auto` marker and a configured
+English source remain distinct.
+
+This diagnostic cannot override an explicit language, select a mesh
+node or supply a return route. It does not call a provider, interpret
+confidence scores or decide how a stored null maps to a wire format.
+Run the [language](../crates/modules/tests/language_check.rs) and
+[mesh](../crates/modules/tests/mesh_display.rs) tests listed below.
 
 ### Compare a return route
 

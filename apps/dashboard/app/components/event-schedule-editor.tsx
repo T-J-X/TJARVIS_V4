@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import {
-  calendarLabel, clockLabel, workshopNoticeMinutes, workshopWeek, type OneOffDraft,
+  calendarLabel, clockLabel, workshopNotices, workshopWeek, type OneOffDraft, type WorkshopNotice,
 } from "@/app/lib/event-schedule";
 import type { RepeatDraft, WorkshopPlan } from "@/app/lib/event-series";
 import { Frequency, RepeatSettings } from "./event-repeat";
+import choices from "./event-repeat.module.css";
 import styles from "./event-studio.module.css";
 
 function Slot({ field, value, invalid, change }: {
@@ -66,9 +67,11 @@ function WeekStrip({ start, change }: { start: string; change: (value: string) =
   );
 }
 
-export function EventScheduleEditor({ draft, repeat, plan, setDraft, setRepeat, reset, jump }: {
+export function EventScheduleEditor({ draft, repeat, notice, plan, setDraft, setRepeat, setNotice, reset, jump }: {
   draft: OneOffDraft;
   repeat: RepeatDraft;
+  notice: WorkshopNotice;
+  setNotice: (minutes: WorkshopNotice) => void;
   plan: WorkshopPlan;
   setDraft: (next: OneOffDraft) => void;
   setRepeat: (next: RepeatDraft) => void;
@@ -118,6 +121,19 @@ export function EventScheduleEditor({ draft, repeat, plan, setDraft, setRepeat, 
           "Changing the zone keeps the local time you entered. Choose UTC to repeat."}
       </p>
       <RepeatSettings start={draft.start} repeat={repeat} change={setRepeat} plan={plan} />
+      <fieldset className={`${choices.frequency} ${choices.notice}`}
+        aria-describedby={issue === "notice" ? "schedule-error" : undefined}>
+        <legend>Reminder time</legend>
+        <div>
+          {workshopNotices.map(([minutes, label]) => (
+            <label key={minutes}>
+              <input type="radio" name="workshop-notice" value={minutes}
+                checked={notice === minutes} onChange={() => setNotice(minutes)} />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {first && (
         <div className={styles.summary} aria-live="polite" aria-atomic="true">
           <p>{recurring ? "First event in UTC" : "Starts in UTC"}</p>
@@ -129,7 +145,9 @@ export function EventScheduleEditor({ draft, repeat, plan, setDraft, setRepeat, 
               Ends {calendarLabel(first.end)} · {clockLabel(first.end)} UTC
             </span>
           )}
-          <span>Example reminder {workshopNoticeMinutes} minutes before the start</span>
+          <span data-reminder={new Date(first.reminder).toISOString()}>
+            {recurring ? "First reminder" : "Reminder"} · {calendarLabel(first.reminder)} · {clockLabel(first.reminder)} UTC
+          </span>
         </div>
       )}
       {!plan.ok && <p id="schedule-error" role="alert" className={styles.error}>{plan.message}</p>}

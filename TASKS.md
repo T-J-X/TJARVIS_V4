@@ -23,12 +23,17 @@ does not establish acceptance, deployment or customer availability.
 | Dashboard | [Compare the inspector with the worker](docs/dashboard-guild-scope.md#inspect-a-module). Run `pnpm --dir apps/dashboard run test` with a populated Cargo cache, then `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
 | API | Compare the catalogue with all 35 manifest entries. The dashboard suite checks 11 anonymous reads and seven blocked actions. [Client checks](docs/anonymous-api-access.md#dashboard-response-checks) reject invalid recipients in returned rules. Before transport they block wildcard guilds on 15 routes and wildcard module targets on three actions. |
 | Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers), [message content](docs/gateway-normalization.md#message-content) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope` and `compiled_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
-| Dispatch | Recheck [nested actor IDs](docs/gateway-normalization.md#nested-user-and-author-ids) and [interaction message IDs](docs/gateway-normalization.md#interaction-message-source) through compiled handlers. Check the [worker version range](docs/compiled-gateway.md#worker-version-range) before selecting a handler. |
+| Dispatch | Recheck [nested actor IDs](docs/gateway-normalization.md#nested-user-and-author-ids) and [interaction message IDs](docs/gateway-normalization.md#interaction-message-source) through compiled handlers. Reject repeated [button fields](docs/gateway-normalization.md#interaction-button-fields) on the original frame. Check the [worker version range](docs/compiled-gateway.md#worker-version-range) before selecting a handler. |
 | Sync | Use `incremental_sync` to check scheduled event deletion and conflicting guild keys. [Compare two role checks](docs/catalogue-routing-tests.md#when-the-bots-highest-role-changes) after hierarchy or channel access changes. |
 | Webhooks | Check [alias scope](docs/webhook-projection.md) separately from an exact delivery target. Use synthetic identifiers without sending a message. |
 
 ## Next bounded tasks
 
+- **Product priority.** Use the existing dashboard to expose or test
+  module behavior. Work through the launch checks below with current
+  permissions, module grants, cross-module inputs and replay safety.
+  Separate durable storage decisions from offline checks. Defer the
+  visual redesign until a separate review after module acceptance.
 - **Integration.** Recheck the signed parent and candidate trees. Run
   the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
   in a fresh build directory, followed by the applicable browser suites.
@@ -36,7 +41,9 @@ does not establish acceptance, deployment or customer availability.
 - **Access.** Run the [recorded copy checks](docs/access-boundaries.md#recorded-native-copies)
   after changes to dispatch or receipt handling. Test fresh plans after
   revocation and at expiry. Check that Utilities keeps its own grant and that
-  viewer permissions cannot reactivate Translations. Customer authentication
+  viewer permissions cannot reactivate Translations. Recheck
+  [native route diagnostics](docs/access-boundaries.md#native-route-preview)
+  before reading a reported source language. Customer authentication
   and invalidation of cached plans remain separate requirements.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
   and the catalogue differences below before enabling real access.
@@ -55,6 +62,10 @@ does not establish acceptance, deployment or customer availability.
 
 ### Flagship acceptance queue
 
+Use the [capability comparison](research/02-competitor-gap-analysis.md)
+to check each gap against official references and local evidence.
+Update its linked tests and remaining work as a workflow advances.
+
 Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
 
@@ -71,9 +82,18 @@ until the corresponding identity, permission and delivery gates pass.
    the [Rust planner](modules/07-events.md#preview-a-recurring-series).
    Limit the preview to the first 12 months even when the rule has no
    final occurrence. Recheck that clearing the option restores the count.
+   Compare [four reminder times](modules/07-events.md#compare-reminder-times)
+   on a later occurrence. Keep the selected date, event start and
+   signups fixed. Leave the stored due time with the worker.
    Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
    through the London clock changes. Recheck A’s roster and reminder
    after editing and cancelling B in the worker fixture.
+   [Compare two schedules](modules/07-events.md#compare-two-schedules-privately)
+   only after both view checks pass. Distinguish missing evidence from
+   no visible starts and two visible schedules with no overlap.
+   [Change an existing RSVP](modules/07-events.md#preview-a-change-to-your-rsvp)
+   using the member's own row. Require separate review access for totals.
+   Recheck the previous answer and timestamp before each retry.
    Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
@@ -84,11 +104,17 @@ until the corresponding identity, permission and delivery gates pass.
    against the selected direction and current draft. Compare the
    [six single routes](apps/bot/tests/translation_route_preview.rs) with
    the [two message formats](modules/08-translations-and-language-mesh.md#preview-a-single-route).
+   Check a [reported source](modules/08-translations-and-language-mesh.md#check-a-reported-source-language)
+   against its original message. Changing the detected language must
+   invalidate prior test evidence. Provider integration stays separate.
    Check [message examples](modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
    against the [mesh display check](modules/08-translations-and-language-mesh.md#check-a-mesh-display-choice).
    Keep single-route evidence separate. Check
    [both directions](modules/08-translations-and-language-mesh.md#compare-a-return-route)
    against their own language support, destination alias and test results.
+   Exercise [Compare return route](apps/dashboard/tests/translation-route.cjs)
+   on touch and keyboard. Change an endpoint and switch servers with
+   the comparison open. Neither alias should follow the draft.
    Resolve how the single alias field maps to two native destinations
    before saving bidirectional routes.
    Before durable retries or metering,
@@ -128,12 +154,12 @@ These offline slices use synthetic inputs and leave live operations disabled.
 
 | Module | What the slice checks |
 | --- | --- |
-| [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Notification examples, anonymous history isolation, [staff channel privacy](modules/05-activity-and-audit-logging.md#recheck-the-staff-channel) and [severity counts](modules/05-activity-and-audit-logging.md#count-alias-activity-by-severity) |
-| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | Panel binding, duplicate interactions, [required fields](modules/02-tickets-and-transcripts.md#required-fields-on-a-selected-form), [staff claims](modules/02-tickets-and-transcripts.md#staff-claim-preview) and [destination checks](modules/02-tickets-and-transcripts.md#recheck-ticket-destinations) |
+| [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Notification examples, anonymous history isolation, [recheck the original staff channel](modules/05-activity-and-audit-logging.md#recheck-the-staff-channel) and [severity counts](modules/05-activity-and-audit-logging.md#count-alias-activity-by-severity) |
+| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | [Posted button identity](modules/02-tickets-and-transcripts.md#reject-clicks-on-a-replaced-panel), duplicate interactions, [required fields](modules/02-tickets-and-transcripts.md#required-fields-on-a-selected-form), [staff claims](modules/02-tickets-and-transcripts.md#staff-claim-preview) and [destination checks](modules/02-tickets-and-transcripts.md#recheck-ticket-destinations) |
 | [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Ban checks, [private case links](modules/04-moderation-and-auto-mod.md#private-case-links), [message-specific read permission](modules/04-moderation-and-auto-mod.md#custom-auto-mod-content-readiness) and [retry checks](modules/04-moderation-and-auto-mod.md#compare-a-recorded-ban-on-retry) |
 | [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | [Welcome channels](modules/03-onboarding-welcome-and-goodbye.md#welcome-and-goodbye-channels), intent, hierarchy, [initial and delayed role checks](modules/03-onboarding-welcome-and-goodbye.md#delayed-welcome-roles) and [member joins](modules/03-onboarding-welcome-and-goodbye.md#check-a-member-join) |
 | [Events](modules/07-events.md#local-acceptance--reminder-selection) | Reminder timing, [occurrence channels](modules/07-events.md#channels-for-scheduled-occurrences), [private signup counts](modules/07-events.md#private-signup-counts) and [waitlist records](modules/07-events.md#compare-waitlist-records) |
-| [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Mesh destinations, echo suppression, [route overlap](modules/08-translations-and-language-mesh.md#single-direction-route-preview), [recorded copies](modules/08-translations-and-language-mesh.md#recorded-copy-selection) and [one-way copies](modules/08-translations-and-language-mesh.md#find-a-recorded-one-way-copy) |
+| [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Mesh destinations, [mirrored replies](modules/08-translations-and-language-mesh.md#check-a-mirrored-mesh-reply), echo suppression, [route overlap](modules/08-translations-and-language-mesh.md#single-direction-route-preview), [recorded copies](modules/08-translations-and-language-mesh.md#recorded-copy-selection) and [one-way copies](modules/08-translations-and-language-mesh.md#find-a-recorded-one-way-copy) |
 | [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Exact join window, guild threshold, member intent, [verified role preflight](modules/12-verification-and-anti-raid.md#verified-role-preflight) and [welcome channels](modules/12-verification-and-anti-raid.md#check-the-welcome-channel-before-verification) |
 | [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules, mandatory [DM and delete cooldown evidence](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) before content access and [single-channel rules](modules/13-auto-responder-and-triggers.md#restrict-a-literal-rule-to-one-channel) |
 | [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and separate checks for repeated interactions and submissions |

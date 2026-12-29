@@ -14,8 +14,13 @@ use tjarvis_auth::{
 };
 use tjarvis_discord::gateway::{Capability, Dispatcher};
 use tjarvis_modules::translations::{
+    language_check::{
+        CheckContext, DirectionStatus, LanguageCheck, LanguageInventory, ReportedDirection,
+        SourceObservation, TestState,
+    },
     single_route::{
-        preview_single_routes, DisplayMode, RouteMapping, RouteSkip, RouteSnapshot, SingleRoute,
+        preview_single_routes, DisplayMode, RouteMapping, RoutePreview, RouteSkip, RouteSnapshot,
+        SingleRoute,
     },
     MessageCreate, MessageMapping,
 };
@@ -29,12 +34,21 @@ fn fresh(
     deployment: &str,
     utilities: bool,
 ) -> CompiledRuntimeConfig {
+    fresh_at(guild, state, deployment, utilities, 20)
+}
+
+fn fresh_at(
+    guild: &str,
+    state: ReceiptState,
+    deployment: &str,
+    utilities: bool,
+    now: u64,
+) -> CompiledRuntimeConfig {
     let snapshot = GuildReceipt {
         state,
         ..receipt("synthetic-current", 10, 40)
     };
-    // Hold time inside the same window to isolate deletion from expiry.
-    let mut input = projected(guild, &[snapshot], at(20));
+    let mut input = projected(guild, &[snapshot], at(now));
     input
         .guild_modules
         .iter_mut()
@@ -60,7 +74,7 @@ fn fresh(
         .unwrap();
     assert_eq!(
         entry.locked_by_entitlement,
-        guild != A || state != ReceiptState::Active
+        guild != A || state != ReceiptState::Active || !(10..40).contains(&now)
     );
     assert_eq!(
         config.disabled_modules.iter().any(|id| id == MODULE),
@@ -105,6 +119,7 @@ enum Observation {
 struct Native<'a> {
     sample: Sample,
     aliases: &'a [WebhookAlias],
+    inspect_source: Option<&'a dyn Fn(RoutePreview<'_>)>,
     lookups: Cell<usize>,
     seen: Cell<Observation>,
 }
@@ -138,7 +153,11 @@ impl Dispatcher for Native<'_> {
                 route_id,
                 source_channel_id: "in",
                 target_channel_id: "out",
-                source_language: Some("en"),
+                source_language: if route_id == "route-de" && self.inspect_source.is_some() {
+                    None
+                } else {
+                    Some("en")
+                },
                 target_language: language,
                 display: DisplayMode::WebhookNative { alias_id },
                 enabled: true,
@@ -191,6 +210,9 @@ impl Dispatcher for Native<'_> {
                     DisplayMode::WebhookNative { alias_id: ALIAS }
                 ));
                 assert!(targets[0].delivery_key() == "translation:deliver:original:out:route-de");
+                if let Some(inspect) = self.inspect_source {
+                    inspect(targets[0]);
+                }
                 self.seen.set(Observation::NativePreview);
                 DispatchResult::Dispatched
             }
@@ -207,6 +229,16 @@ fn observe(
     guild: &str,
     sample: Sample,
     aliases: &[WebhookAlias],
+) -> (Observation, usize) {
+    observe_route(config, guild, sample, aliases, None)
+}
+
+fn observe_route(
+    config: &CompiledRuntimeConfig,
+    guild: &str,
+    sample: Sample,
+    aliases: &[WebhookAlias],
+    inspect_source: Option<&dyn Fn(RoutePreview<'_>)>,
 ) -> (Observation, usize) {
     let (channel, id) = match sample {
         Sample::RecordedCopy => ("out", "copy"),
@@ -225,6 +257,7 @@ fn observe(
     let probe = Native {
         sample,
         aliases,
+        inspect_source,
         lookups: Cell::new(0),
         seen: Cell::new(Observation::NotRouted),
     };
@@ -355,6 +388,105 @@ fn a_receipt_never_supplies_origin_intent_or_a_native_alias() {
         );
     }
     assert_eq!(observe(&config, A, Original, &valid), (NativePreview, 1));
+}
+
+#[test]
+fn only_a_current_unmapped_route_can_use_a_reported_source() {
+    use Observation::{NativePreview, NotRouted, Skipped, Unverified};
+    use ReceiptState::{Active, Deleted};
+    use Sample::{MissingIntent, Original, RecordedCopy, UnknownOrigin};
+    let aliases = [relay(A, true)];
+    let live = fresh(A, Active, "live", true);
+    let checks = Cell::new(0);
+    let inspect = |preview: RoutePreview<'_>| {
+        checks.set(checks.get() + 1);
+        let context = CheckContext {
+            guild_id: A,
+            provider_ref: "fixture",
+            draft_ref: "current-original",
+            as_of: at(20),
+        };
+        let inventory = LanguageInventory::from_complete(
+            context,
+            &[ReportedDirection {
+                context,
+                source: "en",
+                target: "de",
+            }],
+        )
+        .unwrap();
+        let check = LanguageCheck::for_route(context, preview).unwrap();
+        assert_eq!(
+            check.diagnose(context, Some(&inventory), Some(&[])),
+            DirectionStatus::SourceUnconfirmed
+        );
+        // The alias was already checked. A report can inform this
+        // diagnostic, but cannot select a different destination.
+        assert!(check.with_detected_source(context, None).is_none());
+        let other = SourceObservation {
+            check,
+            source: "fr",
+        };
+        let unlisted = check.with_detected_source(context, Some(&[other])).unwrap();
+        assert_eq!(
+            unlisted.diagnose(context, Some(&inventory), Some(&[])),
+            DirectionStatus::NotListed
+        );
+        let source = SourceObservation {
+            check,
+            source: "en",
+        };
+        let detected = check
+            .with_detected_source(context, Some(&[source]))
+            .unwrap();
+        assert_eq!(
+            detected.diagnose(context, Some(&inventory), Some(&[])),
+            DirectionStatus::Listed(TestState::NotTested)
+        );
+        assert_eq!(preview.route().source_language, None);
+    };
+    let probe = |plan: &CompiledRuntimeConfig, guild: &str, sample, rows: &[WebhookAlias]| {
+        observe_route(plan, guild, sample, rows, Some(&inspect))
+    };
+    assert_eq!(probe(&live, A, Original, &aliases), (NativePreview, 1));
+    assert_eq!(checks.get(), 1);
+    checks.set(0);
+    // No source report should be consulted when a gate stops the preview.
+    for (guild, state, deployment, now) in [
+        (A, Active, "live", 9),
+        (A, Deleted, "live", 20),
+        (A, Active, "live", 40),
+        (A, Active, "disabled", 20),
+        (B, Active, "live", 20),
+    ] {
+        let config = fresh_at(guild, state, deployment, true, now);
+        assert_eq!(config.enabled_modules, ["utilities"]);
+        assert_eq!(probe(&config, guild, Original, &aliases), (NotRouted, 0));
+    }
+    assert_eq!(probe(&live, B, Original, &aliases), (NotRouted, 0));
+    for (sample, expected) in [
+        (UnknownOrigin, Unverified),
+        (MissingIntent, Skipped(RouteSkip::MessageContentRequired)),
+        (RecordedCopy, Skipped(RouteSkip::MappedEcho)),
+        (
+            Sample::RecordedMesh("route-de"),
+            Skipped(RouteSkip::AmbiguousMapping),
+        ),
+    ] {
+        assert_eq!(probe(&live, A, sample, &aliases), (expected, 0));
+    }
+    for rows in [
+        vec![],
+        vec![relay(B, true)],
+        vec![relay(A, false)],
+        vec![relay(A, true), relay(A, true)],
+    ] {
+        assert_eq!(
+            probe(&live, A, Original, &rows),
+            (Skipped(RouteSkip::NoTargets), 1)
+        );
+    }
+    assert_eq!(checks.get(), 0);
 }
 
 #[test]

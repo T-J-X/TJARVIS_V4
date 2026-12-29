@@ -62,6 +62,10 @@ It does not query customer accounts or grant permissions.
 - [x] Switch to Creator Hub and reopen **Access**. Its own health counts
   remain visible. It has no module decisions or permission snapshot.
   Check the page and component responses with forged role parameters.
+  Bind the click to the first navigation request for that server.
+  Check background prefetches separately for private data and errors.
+  A partial prefetch can omit the page heading. A navigation must show
+  the unavailable state. A later clean response cannot excuse a failure.
 - [x] Navigate back by keyboard or touch. Compare the summary with the
   three inspector pages. Check the catalogue and setup links stay within
   the selected server.
@@ -108,6 +112,11 @@ verify the selected date and start time stay above the navigation after
 the preview jump at normal text size. With enlarged text, check that
 each field and action can scroll fully into view.
 
+With a later date selected, [compare all four reminder times](../modules/07-events.md#compare-reminder-times)
+by keyboard and touch. Confirm the selected date does not move. Check
+the first reminder in the editor against the selected one in the
+preview. Switching servers or resetting restores the 15-minute example.
+
 Replay [the two reset slots](../modules/07-events.md#check-two-teams-around-reset)
 in London and New York. Compare the visible UTC and local clocks with the
 Discord token for the selected start or reminder. The token uses seconds.
@@ -126,6 +135,16 @@ the original test result disappears on any edit. The native preview
 requires a fresh alias choice. Check both tabs with touch, arrow keys,
 Home and End. Return from the other server and confirm the default
 mesh and route drafts are restored together.
+
+Choose **Compare return route**. Check that the German source remains
+visible without return format controls or an English destination message.
+Select French as the destination
+and compare again. Change only the return to Webhook-native. It must
+start without a selected alias. Select `global-fallback` and verify that
+the English example changes while the French one stays embedded.
+At doubled text check both sets of controls and the channel names.
+Hide and reopen the comparison, then change servers with it open.
+Neither action may restore an earlier return alias.
 
 Open the [candidate sheet](../modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
 for English to German. Verify that it has no test evidence from the

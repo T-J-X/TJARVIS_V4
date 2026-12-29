@@ -1,7 +1,7 @@
 import type { EventStudioExample } from "./event-studio-example";
 import {
   calendarLabel, clockLabel, resolveEventMinute, scheduleViews, workshopSchedule,
-  type OneOffDraft, type WorkshopTimes,
+  type OneOffDraft, type WorkshopNotice, type WorkshopTimes,
 } from "./event-schedule";
 
 export const weekNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
@@ -17,7 +17,7 @@ export const once: RepeatDraft = { mode: "once", interval: "1", count: "6", extr
 
 type Invalid = {
   ok: false;
-  field: keyof OneOffDraft | "interval" | "count" | "mode";
+  field: keyof OneOffDraft | "interval" | "count" | "mode" | "notice";
   message: string;
 };
 export type WorkshopPlan = Invalid | {
@@ -53,8 +53,8 @@ function anniversary(start: number) {
 // This editor simulates the clock at the first start, never at a client-
 // supplied delivery time. Only its bounded, forward-looking dates are
 // displayed. The shared test vectors compare this subset with Rust.
-export function workshopPlan(draft: OneOffDraft, repeat: RepeatDraft): WorkshopPlan {
-  const first = workshopSchedule(draft);
+export function workshopPlan(draft: OneOffDraft, repeat: RepeatDraft, notice?: WorkshopNotice): WorkshopPlan {
+  const first = workshopSchedule(draft, notice);
   if (!first.ok) return first;
   const { times } = first;
   if (repeat.mode === "once") return { ok: true, dates: [times], total: 1 };

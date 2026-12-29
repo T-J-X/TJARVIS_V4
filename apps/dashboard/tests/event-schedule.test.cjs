@@ -76,6 +76,30 @@ test("one UTC schedule drives the card, channel and prior-day reminder independe
   assert.deepEqual(views, original);
 });
 
+test("a reminder is elapsed time before the resolved start, including both London clock changes", () => {
+  assert.deepEqual(schedule.workshopNotices.map(([minutes]) => minutes), [1440, 60, 15, 0]);
+  const zone = "Europe/London";
+  for (const [start, utc] of [["2027-03-28T02:00", "2027-03-28T01:00Z"], ["2027-10-31T02:00", "2027-10-31T02:00Z"]]) {
+    const draft = { start, zone };
+    const instant = Date.parse(utc);
+    for (const lead of [1440, 60, 15, 0]) {
+      const { times } = schedule.workshopSchedule(draft, lead);
+      assert.deepEqual(times, { start: instant, reminder: instant - lead * 60_000 });
+      assert.equal(schedule.discordEventTimestamp(times.reminder), `<t:${instant / 1000 - lead * 60}:F>`);
+    }
+    assert.deepEqual(schedule.workshopSchedule(draft), schedule.workshopSchedule(draft, 15));
+  }
+  for (const start of ["2027-03-28T01:15", "2027-10-31T01:15"]) {
+    assert.equal(schedule.workshopSchedule({ start, zone }, 0).times, undefined);
+  }
+  for (const lead of [-1, 0.5, 30, 1441, NaN, Infinity, null, false, "", "15", [60]]) {
+    const bad = schedule.workshopSchedule(schedule.workshopDraft, lead);
+    assert.deepEqual([bad.ok, bad.field, bad.times], [false, "notice", undefined]);
+  }
+  const earliest = schedule.workshopSchedule({ start: "0001-01-01T00:00", zone: "UTC" }, 1440);
+  assert.equal(schedule.discordEventTimestamp(earliest.times.reminder), undefined);
+});
+
 test("week navigation preserves local calendar dates across year boundaries and daylight saving", () => {
   const first = schedule.workshopWeek("2027-01-01T18:00");
   assert.equal(first.days[0].date, "2026-12-28");

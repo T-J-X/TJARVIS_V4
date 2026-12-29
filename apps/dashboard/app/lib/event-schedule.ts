@@ -4,13 +4,20 @@ import type { EventStudioExample } from "./event-studio-example";
 // a minimum notice period, server settings or an instruction to enqueue.
 export type OneOffDraft = { start: string; end?: string; zone: string };
 export const workshopDraft: Readonly<OneOffDraft> = { start: "2027-02-13T18:00", zone: "UTC" };
-export const workshopNoticeMinutes = 15;
+export const workshopNotices = [
+  [1440, "24 hours before"],
+  [60, "1 hour before"],
+  [15, "15 minutes before"],
+  [0, "At event start"],
+] as const;
+export type WorkshopNotice = typeof workshopNotices[number][0];
+export const workshopNoticeMinutes: WorkshopNotice = 15;
 
 type Issue = "invalid" | "zone" | "gap" | "fold" | "order";
 type Resolved = { ok: true; instant: number } | { ok: false; issue: Issue };
 export type WorkshopTimes = { start: number; end?: number; reminder: number };
 type Schedule = { ok: true; times: WorkshopTimes } |
-  { ok: false; issue: Issue; field: keyof OneOffDraft; message: string };
+  { ok: false; issue: Issue; field: keyof OneOffDraft | "notice"; message: string };
 
 const minute = 60_000;
 
@@ -71,10 +78,15 @@ function invalid(field: "start" | "end", issue: Issue): Schedule {
   return { ok: false, issue, field: issue === "zone" ? "zone" : field, message: messages[issue] };
 }
 
-export function workshopSchedule(draft: OneOffDraft): Schedule {
+export function workshopSchedule(draft: OneOffDraft, notice: WorkshopNotice = workshopNoticeMinutes): Schedule {
   const start = resolveEventMinute(draft.start, draft.zone);
   if (!start.ok) return invalid("start", start.issue);
-  const times: WorkshopTimes = { start: start.instant, reminder: start.instant - workshopNoticeMinutes * minute };
+  if (!workshopNotices.some(([minutes]) => notice === minutes)) {
+    return { ok: false, issue: "invalid", field: "notice", message: "Choose a listed reminder time." };
+  }
+  // Subtract elapsed minutes from the resolved instant, even across a
+  // clock change. This preview never replaces a stored reminder's due time.
+  const times: WorkshopTimes = { start: start.instant, reminder: start.instant - notice * minute };
   if (draft.end !== undefined) {
     const end = resolveEventMinute(draft.end, draft.zone);
     if (!end.ok) return invalid("end", end.issue);

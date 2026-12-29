@@ -47,6 +47,22 @@ The separate direct `d.message_id` field cannot replace the nested ID.
 Single values retain their original JSON type. No signature, staff
 authority or right to read a ticket follows from a matching ID.
 
+## Interaction button fields
+
+The original frame may supply `d.type`, `d.data`, `d.data.component_type`
+and `d.data.custom_id` at most once each. Duplicate fields at those exact
+paths fail during decoding, including escaped names, equal values and
+nulls. This holds even if the gateway event name comes after the payload
+or is unknown. The error excludes component values.
+
+Single values keep their JSON types. This check does not inspect nested
+options or array items. A consumer still has to check the interaction
+kind, button type, authenticated actor, original post and current access.
+Follow the [component contract](../implementation/25-discord-command-versioning-contract.md)
+for signature verification, versioning and duplicate interaction handling.
+Run `cargo test --locked --offline -p tjarvis-discord --test gateway_duplicate_scope interaction_button_fields`
+to check the original text, byte slices and reader input.
+
 ## Message content
 
 Decode the original frame before inspecting `d.content`. A second direct

@@ -94,16 +94,25 @@ both staff-only visibility and effective posting access. A missing,
 stale, foreign or duplicate observation makes the destination unavailable.
 No fallback channel is selected.
 
-After a channel or role change, refresh the affected guild and repeat
-both checks. Withhold incomplete evidence. Matching timestamps alone
-cannot prove that a lookup was complete or current.
+Use `check_default_log_channel` to inspect the current default. To check
+the same choice again, keep the result of `select_default_log_channel`
+in memory. It holds only the original guild and channel. If staff change
+the default from private channel A to healthy channel B, the current
+default passes, but A’s `recheck` fails. Select B separately. Switching
+guilds also fails, even when the channel identifiers match.
+
+After a channel, role or configuration change, refresh the affected guild.
+Pass empty slices while a lookup is incomplete. Call `recheck` with the
+independently selected guild, the current evaluation time and fresh results
+for both settings and channel access. Matching timestamps alone cannot
+prove completeness, freshness or continuous privacy between checks.
 
 | Check | Local evidence |
 | --- | --- |
-| Private destination | Run `cargo test --locked --offline -p tjarvis-modules --lib audit::` for ambiguous references, lost permissions and recovery. |
-| Scoped refresh | Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch audit_destination`. Inspect the refresh target and verify that the worker's requested route cannot start an Audit callback. |
+| Private destination | Run `cargo test --locked --offline -p tjarvis-modules --lib audit::` for a changed default, a guild switch, duplicate evidence, lost permissions and recovery. |
+| Scoped refresh | Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch audit_destination`. Check that channel and role updates and deletions request the correct refresh, pending evidence fails and no Audit callback runs. |
 
-The check reads no history or message text and stores nothing. A positive
+The check reads no history or message text and persists nothing. A positive
 result establishes channel health only. It cannot grant access or post a
 notification. [Permission drift](../implementation/22-permission-health-check-contract.md)
 still needs a trusted source of fresh channel and role observations.

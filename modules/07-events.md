@@ -140,6 +140,39 @@ check every nonempty weekday set and each matching initial weekday.
 Local-zone series, other rule forms, detached edits, persistent instances
 and scheduler boundaries remain separate work.
 
+### Compare two schedules privately
+
+The [offline comparison](../crates/modules/src/events/conflicts.rs) reports
+the first overlap between two UTC drafts for one viewer. For example, add
+a one-hour end to the Wednesday series above. Compare it with a weekly
+Monday event starting on 21 February 2028 at 18:30 UTC for one hour.
+Their first overlap is 28 February from 18:30 to 19:00 UTC. Starting the
+Monday event at 19:00 instead leaves the intervals adjacent.
+
+The platform must verify module access and provide an independent view
+decision for each distinct schedule before either lookup. Use the same
+authenticated viewer, trusted guild and read instant throughout. Supply
+one complete, current draft per lookup. Use `FREQ=DAILY;COUNT=1` only to
+project a confirmed one-off into the [UTC planner](#preview-a-recurring-series).
+Repeat both checks and reads after an edit or retry.
+
+| Result | Meaning |
+| --- | --- |
+| `None` | Withhold the comparison. Check access, scope, freshness, missing ends and unsupported rules. |
+| `NoVisiblePair` | At least one valid schedule has no visible starts. |
+| `Disjoint` | Both schedules have visible starts and their intervals share no time. |
+| `Overlap` | The first intersecting pair shares time from the reported start up to the exclusive end. |
+
+Only starts inside the rolling window participate. An earlier start stays
+outside even when its end falls inside. A visible start keeps its full end.
+The comparison cannot establish general availability or reserve a venue.
+It reads no titles or rosters, stores nothing and never blocks or changes
+an event. Keep the result private.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib events::conflicts::`
+and `cargo test --locked --offline -p tjarvis-modules --test event_conflicts`
+for the interval comparison and [synthetic cases](../crates/modules/tests/event_conflicts.rs).
+
 ### Explore an event
 
 In **Acme Operations → Events**, open **Event studio**. Pick a day on
@@ -175,8 +208,8 @@ The [server check](../apps/dashboard/app/lib/event-studio-example.ts)
 requires a unique synthetic channel and the matching `primary-events`
 alias. Only the channel label and five sample views reach the component.
 The [local editor](../apps/dashboard/app/lib/event-schedule.ts) uses
-the browser's time zones. The example lead time of 15 minutes applies
-only to this workshop. Switching servers discards the draft.
+the browser's time zones. Reminder time starts at 15 minutes before
+the event. Switching servers discards the draft.
 Run `pnpm --dir apps/dashboard run test` for the
 [fixture checks](../apps/dashboard/tests/event-studio-example.test.cjs)
 and [69 calendar cases](../apps/dashboard/tests/event-schedule.test.cjs).
@@ -186,6 +219,24 @@ separately for response contents, controls and server switching.
 No signup, reminder or message is created. A real
 [Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
 still needs a verified server draft and synced Discord data.
+
+### Compare reminder times
+
+Select **Reminder** and choose **24 hours before**, **1 hour before**,
+**15 minutes before** or **At event start** under **Reminder time**.
+The last option uses the event's start instant, independent of the
+current clock. The workshop compares one choice at a time.
+
+For a series, the editor shows the first reminder in UTC. The preview
+follows the selected occurrence. Try 1 March 2028 at 00:05 UTC. A
+one-hour reminder falls on 29 February at 23:05 UTC. Switching to the
+event start keeps the date selected and shows 1 March at 00:05 UTC.
+Resetting the schedule restores the 15-minute example.
+
+These [four choices](../source/discord-bot-modules-requirements.md)
+measure elapsed minutes. A 24-hour lead stays 86,400 seconds across a
+clock change. This local calculation never updates a stored reminder.
+[Delivery checks](#recheck-a-channel-reminder) use the stored due time.
 
 ### Try a series in the workshop
 
@@ -331,6 +382,42 @@ this occurrence produces zeroes. Withhold a missing or partial read.
 
 These counts cannot establish attendance, open seats or waitlist order.
 No response is written, no member is promoted and no notification is sent.
+
+### Preview a change to your RSVP
+
+The [offline change preview](../crates/modules/src/events/rsvp_change.rs)
+compares one member's existing answer with a proposed answer for a single
+scheduled occurrence. For example, changing **Maybe** to **Going** replaces
+one response. Selecting **Going** again preserves its recorded source.
+The preview cannot create a first signup or save a change.
+
+Before lookup the platform must supply the authenticated member, guild,
+occurrence and current read instant. Check Events activation, entitlement
+and authority to change this member's own answer. Separately confirm that
+signups are open, the member is eligible and this exact change and source
+are allowed, including any capacity or queue restrictions. Never accept
+these decisions from a submitted form.
+
+- The default lookup requests only the member's row. It returns their
+  previous and proposed answers without totals.
+- A separate private review decision for the same member and snapshot
+  allows a complete, bounded roster read. The [signup counter](#private-signup-counts)
+  validates both sets. At most one response changes in memory. No roster
+  leaves the check. A mismatched read scope withholds the result.
+- Refresh change access, eligibility, any review access and the read on
+  every retry. Reject a mismatch
+  in the prior status, source or [stored update time](../implementation/flagship-schemas/events-schema.md)
+  even when the requested answer already appears. Repeating a current
+  answer leaves both counts unchanged.
+
+The caller must withhold incomplete or ambiguous reads. A preview cannot
+reserve a seat, change a waitlist, assign roles, close signups or emit a
+receipt. Any future write still needs fresh checks and an atomic guard
+against concurrent edits.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib events::rsvp_change::`
+and `cargo test --locked --offline -p tjarvis-modules --test event_rsvp_change`
+for the [synthetic access, retry and privacy cases](../crates/modules/tests/event_rsvp_change.rs).
 
 ### Compare waitlist records
 
