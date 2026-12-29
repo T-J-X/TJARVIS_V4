@@ -62,6 +62,10 @@ does not establish acceptance, deployment or customer availability.
 
 ### Flagship acceptance queue
 
+Use the [capability comparison](research/02-competitor-gap-analysis.md)
+to check each gap against official references and local evidence.
+Update its linked tests and remaining work as a workflow advances.
+
 Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
 
