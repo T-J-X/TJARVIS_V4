@@ -1,0 +1,62 @@
+{
+  "reset_utc": "2027-01-03T00:00:00Z",
+  "reset_seconds": 1798934400,
+  "guild": "guild-a",
+  "teams": [
+    {
+      "team": "Team A",
+      "reset_hours": -1,
+      "instance": "instance-a",
+      "reminder": "reminder-a",
+      "channel": "events-a",
+      "message": "notice-a",
+      "mesh": "mesh-a",
+      "destination": "events-a-fr",
+      "roster": ["example-a1", "example-a2"],
+      "rule": "FREQ=WEEKLY;INTERVAL=1;COUNT=44;BYDAY=SA",
+      "start_utc": "2027-01-02T23:00",
+      "reminder_utc": "2027-01-02T22:45",
+      "start_discord": "<t:1798930800:F>",
+      "reminder_discord": "<t:1798929900:F>"
+    },
+    {
+      "team": "Team B",
+      "reset_hours": 1,
+      "instance": "instance-b",
+      "reminder": "reminder-b",
+      "channel": "events-b",
+      "message": "notice-b",
+      "mesh": "mesh-b",
+      "destination": "events-b-fr",
+      "roster": ["example-b1"],
+      "rule": "FREQ=WEEKLY;INTERVAL=1;COUNT=44;BYDAY=SU",
+      "start_utc": "2027-01-03T01:00",
+      "reminder_utc": "2027-01-03T00:45",
+      "start_discord": "<t:1798938000:F>",
+      "reminder_discord": "<t:1798937100:F>"
+    }
+  ],
+  "edit_b": {
+    "start_utc": "2027-01-03T01:30",
+    "reminder_utc": "2027-01-03T01:15",
+    "start_discord": "<t:1798939800:F>",
+    "reminder_discord": "<t:1798938900:F>"
+  },
+  "local_examples": [
+    {
+      "week": 0,
+      "Europe/London": ["2027-01-02 22:45 +00:00", "2027-01-02 23:00 +00:00", "2027-01-03 00:45 +00:00", "2027-01-03 01:00 +00:00"],
+      "America/New_York": ["2027-01-02 17:45 -05:00", "2027-01-02 18:00 -05:00", "2027-01-02 19:45 -05:00", "2027-01-02 20:00 -05:00"]
+    },
+    {
+      "week": 12,
+      "Europe/London": ["2027-03-27 22:45 +00:00", "2027-03-27 23:00 +00:00", "2027-03-28 00:45 +00:00", "2027-03-28 02:00 +01:00"],
+      "America/New_York": ["2027-03-27 18:45 -04:00", "2027-03-27 19:00 -04:00", "2027-03-27 20:45 -04:00", "2027-03-27 21:00 -04:00"]
+    },
+    {
+      "week": 43,
+      "Europe/London": ["2027-10-30 23:45 +01:00", "2027-10-31 00:00 +01:00", "2027-10-31 01:45 +01:00", "2027-10-31 01:00 +00:00"],
+      "America/New_York": ["2027-10-30 18:45 -04:00", "2027-10-30 19:00 -04:00", "2027-10-30 20:45 -04:00", "2027-10-30 21:00 -04:00"]
+    }
+  ]
+}

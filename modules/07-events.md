@@ -210,6 +210,33 @@ leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
 also cover editing, wrong-server isolation and stale dates. All changes
 remain local to the synthetic workshop.
 
+### Check two teams around reset
+
+Use **Weekly** in UTC with 44 dates. Try each start separately. **Event
+card** shows the start and **Reminder** shows the time 15 minutes earlier.
+Both include the time on this device and the Discord timestamp for that
+instant. The workshop keeps its sample title and channel.
+
+| Relative to 3 January 2027 at 00:00 UTC | Start in UTC | Reminder in UTC | Start in Discord |
+| --- | --- | --- | --- |
+| Team A, one hour before | 2 Jan 23:00 | 2 Jan 22:45 | `<t:1798930800:F>` |
+| Team B, one hour after | 3 Jan 01:00 | 3 Jan 00:45 | `<t:1798938000:F>` |
+
+In New York both starts fall on 2 January, at 18:00 and 20:00. Check
+Team B in London on 28 March. The reminder is at 00:45 GMT and the
+start is at 02:00 BST. On 31 October the reminder is at 01:45 BST and
+the start is at 01:00 GMT. The elapsed time stays 15 minutes.
+
+The [one shared fixture](../apps/dashboard/tests/fixtures/reset-slots.json)
+drives the [calendar checks](../apps/dashboard/tests/event-reset.test.cjs)
+and [worker example](../apps/bot/tests/fixtures/event_reset_slots.rs).
+Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry::reset_slots`.
+The worker example keeps rosters and reminder identities separate. It
+moves B to 01:30 UTC, rejects the old retry, then cancels B and rechecks
+A. It checks each mesh destination with the original timestamp held
+alongside the selected route. The route planner never sees signup data.
+These are in-memory checks. They create no events or deliveries.
+
 ### Inspect an event destination
 
 Open **Acme Operations** in the [local dashboard](../README.md#run-locally)

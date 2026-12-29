@@ -69,6 +69,9 @@ until the corresponding identity, permission and delivery gates pass.
    claims and stale completions with central delivery. Verify the
    [twelve series examples](apps/bot/tests/event_series_preview.rs) against
    the [Rust planner](modules/07-events.md#preview-a-recurring-series).
+   Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
+   through the London clock changes. Recheck A’s roster and reminder
+   after editing and cancelling B in the worker fixture.
    Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**

@@ -2,12 +2,16 @@
 
 const assert = require("node:assert/strict");
 const { expect } = require("playwright/test");
+const reset = require("./fixtures/reset-slots.json");
 
 async function checkEventSchedule({ page, width, fits, path }) {
   const main = page.getByRole("main");
   const editor = main.getByRole("region", { name: "Schedule", exact: true });
   const panel = main.getByRole("region", { name: "Event studio example", exact: true });
   const preview = panel.locator('[aria-live="polite"]');
+  const studio = main.getByRole("region", { name: "Event studio", exact: true });
+  const token = studio.locator("code");
+  const local = studio.locator("time");
   const control = name => editor.getByLabel(name, { exact: true });
   const zone = editor.getByRole("combobox", { name: "Event time zone", exact: true });
   const date = control("Start date");
@@ -26,6 +30,8 @@ async function checkEventSchedule({ page, width, fits, path }) {
     await expect(invalid).toHaveText(pattern);
     assert.equal(await editor.locator("[data-start], [data-end]").count(), 0);
     assert.equal(await preview.locator("dd, h3").count(), 0);
+    await expect(token).toHaveCount(0);
+    await expect(local).toHaveCount(0);
     assert.ok(await editor.locator('[aria-invalid="true"][aria-describedby="schedule-error"]').count());
     await fits(path);
   }
@@ -103,6 +109,23 @@ async function checkEventSchedule({ page, width, fits, path }) {
     await expect(checkbox).not.toBeChecked();
     await expect(zone).toHaveValue("UTC");
     await expect(instant).toHaveAttribute("data-start", "2027-02-13T18:00:00.000Z");
+    for (const slot of [...reset.teams, reset.edit_b, reset.teams[0]]) {
+      const [day, start] = slot.start_utc.split("T");
+      await date.fill(day);
+      await time.fill(start);
+      for (const [name, key] of [["Event card", "start"], ["Reminder", "reminder"]]) {
+        await panel.getByRole("radio", { name, exact: true }).check();
+        const utc = slot[key + "_utc"];
+        await expect(preview.locator("dd").last()).toHaveText(utc.slice(11) + " UTC");
+        await expect(token).toHaveText(slot[key + "_discord"]);
+        await expect(local).toHaveAttribute("datetime", utc + ":00.000Z");
+        await expect(local).toContainText("GMT");
+      }
+    }
+    await time.clear();
+    await error(/valid start/);
+    await press(editor.getByRole("button", { name: "Reset schedule" }));
+    await expect(local).toHaveAttribute("datetime", "2027-02-13T17:45:00.000Z");
     // Leave a changed draft before the existing same-document server switch.
     await time.fill("00:05");
     await panel.getByRole("radio", { name: "Reminder" }).check();

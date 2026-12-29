@@ -97,6 +97,15 @@ export function clockLabel(instant: number) {
   return time.slice(0, time.slice(6, 8) === "00" ? 5 : 8);
 }
 
+// Discord uses whole seconds. Keep the chosen instant without parsing a
+// displayed clock or rounding a reminder across a clock change.
+export function discordEventTimestamp(instant: number) {
+  if (!Number.isSafeInteger(instant) || instant % 1000 !== 0) return undefined;
+  const year = new Date(instant).getUTCFullYear();
+  if (!(year >= 1 && year <= 9999)) return undefined;
+  return `<t:${instant / 1000}:F>`;
+}
+
 type WorkshopViews = EventStudioExample["views"];
 
 // Only the three time-dependent views change. The fixed signup counts and
