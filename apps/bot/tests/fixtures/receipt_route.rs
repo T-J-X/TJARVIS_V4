@@ -21,7 +21,7 @@ use tjarvis_modules::translations::{
 };
 use tjarvis_webhooks::{WebhookAlias, WebhookAliasId, WebhookAliasScope};
 
-const ALIAS: &str = "alias-de";
+pub(super) const ALIAS: &str = "alias-de";
 
 fn fresh(
     guild: &str,
@@ -73,7 +73,7 @@ fn fresh(
     config
 }
 
-fn relay(guild: &str, enabled: bool) -> WebhookAlias {
+pub(super) fn relay(guild: &str, enabled: bool) -> WebhookAlias {
     WebhookAlias::new(
         WebhookAliasId::new(ALIAS),
         guild,

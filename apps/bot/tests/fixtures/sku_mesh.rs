@@ -26,7 +26,7 @@ fn compile(guild: &str, snapshot: &[GuildReceipt<'_>], now: u64) -> CompiledRunt
 
 // These checks concern the permission evaluator alone. Its inputs have no
 // authenticated guild or user. Never synthesize a recipient from a receipt.
-fn check_viewer(has_manual_grant: bool) {
+pub(super) fn check_viewer(has_manual_grant: bool) {
     let scope = PermissionScope::Module(TRANSLATIONS.into());
     let mut permissions = PermissionDecisionContext {
         authorities: vec![],

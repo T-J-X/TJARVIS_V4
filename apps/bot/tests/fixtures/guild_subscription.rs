@@ -13,6 +13,8 @@ use tjarvis_billing::guild_receipts::{
 };
 use tjarvis_worker::runtime_config_compiler::RuntimeConfigWorkerError;
 
+#[path = "receipt_changes.rs"]
+mod receipt_changes;
 #[path = "receipt_route.rs"]
 mod receipt_route;
 #[path = "sku_mesh.rs"]

@@ -34,11 +34,11 @@ does not establish acceptance, deployment or customer availability.
   the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
   in a fresh build directory, followed by the applicable browser suites.
   Verify the README images against the rendered preview if the dashboard changes.
-- **Access.** Extend the [receipt and routing checks](docs/access-boundaries.md)
-  to edits and deletes of recorded one-way copies. Recompile after revocation
-  and at expiry. Check that Utilities keeps its own grant and that viewer
-  permissions cannot reactivate Translations. Keep customer authentication
-  and invalidation of cached plans separate.
+- **Access.** Run the [recorded copy checks](docs/access-boundaries.md#recorded-native-copies)
+  after changes to dispatch or receipt handling. Test fresh plans after
+  revocation and at expiry. Check that Utilities keeps its own grant and that
+  viewer permissions cannot reactivate Translations. Customer authentication
+  and invalidation of cached plans remain separate requirements.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
   and the catalogue differences below before enabling real access.
   Absent or ambiguous grants stay locked.

@@ -161,6 +161,31 @@ permissions independently. It authenticates nobody, loads no message
 body and makes no delivery. A previously compiled plan still needs
 invalidation when a grant changes.
 
+### Recorded native copies
+
+Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch guild_subscription::receipt_changes::`.
+Both [recorded copy checks](../apps/bot/tests/fixtures/receipt_changes.rs)
+use the worker's serialized plan and the compiled dispatcher. Each
+exercise covers both message updates and deletions.
+
+With a current guild receipt, a live module and confirmed original,
+intent and mapping evidence, only the recorded Spanish copy can reach
+alias lookup. The German route shares its channel but has no recorded
+copy. An unavailable snapshot and a confirmed empty snapshot both stop
+before lookup, for different reasons. An absent, ambiguous, disabled
+or wrong alias yields no address.
+
+Recompile after deleting the receipt at the same instant and again
+at its exclusive end. Neither plan should call Translations. A second
+guild cannot reuse the receipt. Disabling the module also stops it.
+Utilities keeps its own creation subscription. A manual View grant
+does not change dispatch or give the viewer Publish permission.
+
+This fixture selects addresses in memory. A current alias check cannot
+prove which webhook originally sent a copy. These cases establish no
+authority to edit, delete, send or read messages. A real caller still
+needs authenticated evidence and a fresh plan.
+
 ## Remaining decisions
 
 Under [implementation 18](../implementation/18-architecture-decision-records.md),
