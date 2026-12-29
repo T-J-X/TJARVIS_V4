@@ -111,3 +111,64 @@ fn every_example_matches_directional_discovery_and_only_the_original_test_is_cur
         json!({"guild_id":CONTEXT.guild_id, "module_id":MODULE, "directions":directions})
     );
 }
+
+// Two independent one-way examples share the same inventory and mappings.
+// Reversing a channel never copies the destination's alias or test evidence.
+#[test]
+fn compare_return_checks_the_alias_manager_for_each_selected_destination() {
+    use DisplayMode::{Embedded, WebhookNative};
+    let index = RouteSnapshot::new(CONTEXT.guild_id, &[]).unwrap();
+    let inventory = languages();
+    let route = |from: usize, to: usize, route_id, display| SingleRoute {
+        guild_id: CONTEXT.guild_id,
+        route_id,
+        source_channel_id: CHANNELS[from].0,
+        target_channel_id: CHANNELS[to].0,
+        source_language: Some(CHANNELS[from].1),
+        target_language: CHANNELS[to].1,
+        display,
+        enabled: true,
+    };
+    let compare = |from: usize, to: usize, a, b| {
+        let routes = [route(from, to, "there", a), route(to, from, "back", b)];
+        let choose = |channel_id, message_id| {
+            let original = MessageCreate {
+                guild_id: CONTEXT.guild_id,
+                channel_id,
+                message_id,
+            };
+            let choices = preview_single_routes(
+                CONTEXT.guild_id,
+                true,
+                original,
+                &routes,
+                Some(&index),
+                scope,
+            )
+            .ok()?;
+            let [actual] = choices.as_slice() else {
+                return None;
+            };
+            LanguageCheck::for_route(CONTEXT, *actual)
+        };
+        let there = choose(CHANNELS[from].0, "original-a")?;
+        let back = choose(CHANNELS[to].0, "original-b")?;
+        there.compare_return(back, CONTEXT, Some(&inventory), Some(&[]), Some(&[]))
+    };
+    let en = WebhookNative { alias_id: "wa-3" };
+    let de = WebhookNative { alias_id: "wa-2" };
+    let other_module = WebhookNative { alias_id: "wa-1" };
+    let listed = Listed(TestState::NotTested);
+    assert_eq!(compare(0, 1, Embedded, en), Some([listed, listed]));
+    assert_eq!(compare(0, 2, de, en), Some([listed, NotListed]));
+    assert_eq!(compare(2, 0, en, de), Some([NotListed, listed]));
+    for (from, to, a, b) in [
+        (0, 2, en, de),
+        (0, 2, de, de),
+        (2, 0, en, en),
+        (0, 1, other_module, en),
+        (1, 0, en, other_module),
+    ] {
+        assert!(compare(from, to, a, b).is_none());
+    }
+}

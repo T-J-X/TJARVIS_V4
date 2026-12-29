@@ -44,7 +44,14 @@ async function checkInspection({ page, first, second, visit, flight, fits }) {
     const back = main.getByRole("link", { name: "Back to modules", exact: true });
     assert.equal(await back.getAttribute("href"), base + "/modules", path);
     assert.equal(await main.locator(".inspector-head .module-status-badge").innerText(), badge);
-    assert.equal(await main.locator("time[datetime]").count(), base === first ? 1 : 0);
+    const updates = base === first ? 1 : 0;
+    const workshop = base === first && id === "events";
+    await expect(main.locator(".inspector-navigation time[datetime]")).toHaveCount(updates);
+    // The device clock appears after hydration, only in the allowed workshop.
+    const eventTime = main.getByRole("region", { name: "Event studio", exact: true }).locator("time");
+    if (workshop) await expect(eventTime).toHaveAttribute("datetime", "2027-02-13T18:00:00.000Z");
+    else await expect(eventTime).toHaveCount(0);
+    await expect(main.locator("time[datetime]")).toHaveCount(updates + Number(workshop));
     const expected = [activation, access, category, count];
     assert.deepEqual(await facts.allInnerTexts(), expected, path);
     await fits(path);

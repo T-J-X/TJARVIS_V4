@@ -108,6 +108,11 @@ verify the selected date and start time stay above the navigation after
 the preview jump at normal text size. With enlarged text, check that
 each field and action can scroll fully into view.
 
+Replay [the two reset slots](../modules/07-events.md#check-two-teams-around-reset)
+in London and New York. Compare the visible UTC and local clocks with the
+Discord token for the selected start or reminder. The token uses seconds.
+Clear the start or open Signups and verify that no earlier token remains.
+
 For the [language mesh](../modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh),
 check written outcomes in both the list and the map. Open a missing
 route, close it with Escape and check keyboard focus. On a phone check

@@ -246,6 +246,30 @@ These checks exercise [language discovery and route pairing](../source/discord-b
 with caller-supplied observations. Live provider configuration, detection,
 customer identity, durable results and metering remain separate work.
 
+### Compare a return route
+
+Use [`LanguageCheck::compare_return`](../crates/modules/src/translations/language_check.rs)
+to inspect two single routes for the same draft, provider, server and
+observation time. First validate each route with its own original message
+and the same complete channel, route, mapping and alias data. Check each
+destination's permission and exact alias scope separately.
+
+The channels and explicit language labels must be reversed. A reused
+original, route ID, two-channel alias, mesh selection or stale draft
+gives no comparison. A match returns two separate diagnostics in the
+order supplied. An English to German sample can pass while German to
+English remains unlisted. A passed test never transfers to the return.
+
+Run the [language cases](../crates/modules/tests/language_check.rs)
+and [alias checks](../crates/modules/tests/mesh_display.rs) with
+`cargo test --locked --offline -p tjarvis-modules --test language_check --test mesh_display`.
+Run `cargo test --locked --offline -p tjarvis-bot --test translation_route_preview`
+for the [sample channel pairs](../apps/bot/tests/translation_route_preview.rs).
+This comparison creates no reverse route. The
+[stored bidirectional mode](../implementation/flagship-schemas/translations-schema.md#tables)
+has one alias field. How to bind two native destinations in storage
+remains a separate decision.
+
 ### Check a mesh display choice
 
 For each visible candidate, pass the current language inventory and an

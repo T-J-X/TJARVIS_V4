@@ -198,17 +198,48 @@ still needs a verified server draft and synced Discord data.
 3. Check **Signups** and **Waitlist**. They show no data for a new date,
    even when only one occurrence fits. The workshop's original counts
    belong only to **Once**.
-4. Try **Daily**. The preview starts its 12-month window at the first
+4. Choose **No end date for this series**. The event total is disabled.
+   An ongoing rule omits `COUNT` and previews only the first 12 months.
+   It can have just one visible date. Clear the checkbox to restore the
+   previous total. An empty or invalid total removes the preview.
+5. Try **Daily**. The preview starts its 12-month window at the first
    event and reports how many dates fit. Invalid inputs clear the dates.
    Editing the schedule returns to the first date. **Reset schedule**
    restores the one-off example and its time zone control.
 
 Run `cargo test --locked --offline -p tjarvis-bot --test event_series_preview`
 and `pnpm --dir apps/dashboard run test`. The [shared cases](../apps/dashboard/tests/fixtures/workshop-series.json)
-compare 12 drafts with the Rust planner, including overnight ends and a
-leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
+compare 12 finite and 3 ongoing drafts with the Rust planner, including
+overnight ends and a leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
 also cover editing, wrong-server isolation and stale dates. All changes
 remain local to the synthetic workshop.
+
+### Check two teams around reset
+
+Use **Weekly** in UTC with 44 dates. Try each start separately. **Event
+card** shows the start and **Reminder** shows the time 15 minutes earlier.
+Both include the time on this device and the Discord timestamp for that
+instant. The workshop keeps its sample title and channel.
+
+| Relative to 3 January 2027 at 00:00 UTC | Start in UTC | Reminder in UTC | Start in Discord |
+| --- | --- | --- | --- |
+| Team A, one hour before | 2 Jan 23:00 | 2 Jan 22:45 | `<t:1798930800:F>` |
+| Team B, one hour after | 3 Jan 01:00 | 3 Jan 00:45 | `<t:1798938000:F>` |
+
+In New York both starts fall on 2 January, at 18:00 and 20:00. Check
+Team B in London on 28 March. The reminder is at 00:45 GMT and the
+start is at 02:00 BST. On 31 October the reminder is at 01:45 BST and
+the start is at 01:00 GMT. The elapsed time stays 15 minutes.
+
+The [one shared fixture](../apps/dashboard/tests/fixtures/reset-slots.json)
+drives the [calendar checks](../apps/dashboard/tests/event-reset.test.cjs)
+and [worker example](../apps/bot/tests/fixtures/event_reset_slots.rs).
+Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry::reset_slots`.
+The worker example keeps rosters and reminder identities separate. It
+moves B to 01:30 UTC, rejects the old retry, then cancels B and rechecks
+A. It checks each mesh destination with the original timestamp held
+alongside the selected route. The route planner never sees signup data.
+These are in-memory checks. They create no events or deliveries.
 
 ### Inspect an event destination
 

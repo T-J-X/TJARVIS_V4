@@ -67,8 +67,13 @@ until the corresponding identity, permission and delivery gates pass.
    [reminder check](modules/07-events.md#recheck-a-channel-reminder)
    now pins the target and due instant. Keep payload comparison, atomic
    claims and stale completions with central delivery. Verify the
-   [twelve series examples](apps/bot/tests/event_series_preview.rs) against
+   [finite and ongoing series](apps/bot/tests/event_series_preview.rs) against
    the [Rust planner](modules/07-events.md#preview-a-recurring-series).
+   Limit the preview to the first 12 months even when the rule has no
+   final occurrence. Recheck that clearing the option restores the count.
+   Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
+   through the London clock changes. Recheck A’s roster and reminder
+   after editing and cancelling B in the worker fixture.
    Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
@@ -81,8 +86,11 @@ until the corresponding identity, permission and delivery gates pass.
    the [two message formats](modules/08-translations-and-language-mesh.md#preview-a-single-route).
    Check [message examples](modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
    against the [mesh display check](modules/08-translations-and-language-mesh.md#check-a-mesh-display-choice).
-   Keep single-route evidence separate. Verify reverse-direction support
-   and the exact alias for each direction before adding two-way routing.
+   Keep single-route evidence separate. Check
+   [both directions](modules/08-translations-and-language-mesh.md#compare-a-return-route)
+   against their own language support, destination alias and test results.
+   Resolve how the single alias field maps to two native destinations
+   before saving bidirectional routes.
    Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)

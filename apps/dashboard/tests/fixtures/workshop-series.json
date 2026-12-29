@@ -200,5 +200,58 @@
       4,
       6
     ]
+  },
+  {
+    "start": "2027-03-01T00:05",
+    "first": 1803859500,
+    "duration": 65,
+    "mode": "daily",
+    "interval": "73",
+    "count": null,
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=73",
+    "days": [
+      0,
+      73,
+      146,
+      219,
+      292,
+      365
+    ]
+  },
+  {
+    "start": "2028-02-16T18:00",
+    "first": 1834336800,
+    "duration": 390,
+    "mode": "weekly",
+    "interval": "26",
+    "count": null,
+    "extraDays": [
+      0,
+      4
+    ],
+    "rule": "FREQ=WEEKLY;INTERVAL=26;BYDAY=MO,WE,FR",
+    "days": [
+      0,
+      2,
+      180,
+      182,
+      184,
+      362,
+      364
+    ]
+  },
+  {
+    "start": "2028-02-29T18:00",
+    "first": 1835460000,
+    "duration": null,
+    "mode": "daily",
+    "interval": "365",
+    "count": null,
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=365",
+    "days": [
+      0
+    ]
   }
 ]

@@ -215,6 +215,53 @@ impl<'a> LanguageCheck<'a> {
         Ok(())
     }
 
+    /// Compare two independently checked single routes in one draft. Use
+    /// separate originals and the same complete channel, route, alias and
+    /// mapping reads. Neither direction authorizes or creates the other.
+    ///
+    /// A match returns the outward and return diagnostics, in that order.
+    /// None means the selections cannot describe the same channel pair.
+    /// This is not a persisted bidirectional route or a delivery decision.
+    pub fn compare_return(
+        self,
+        back: Self,
+        current: CheckContext<'_>,
+        inventory: Option<&LanguageInventory<'_>>,
+        outward_results: Option<&[TestObservation<'_>]>,
+        return_results: Option<&[TestObservation<'_>]>,
+    ) -> Option<[DirectionStatus; 2]> {
+        let (Selection::Route(outward), Selection::Route(inward)) =
+            (self.selection, back.selection)
+        else {
+            return None;
+        };
+        let (a, b) = (outward.route(), inward.route());
+        if self.context != current
+            || back.context != current
+            || a.route_id == b.route_id
+            || outward.source_message_id() == inward.source_message_id()
+            || a.source_channel_id != b.target_channel_id
+            || a.target_channel_id != b.source_channel_id
+            || a.source_language != Some(b.target_language)
+            || b.source_language != Some(a.target_language)
+            || !explicit_label(a.target_language)
+            || !explicit_label(b.target_language)
+        {
+            return None;
+        }
+        // An exact native alias cannot point to two different channels.
+        if matches!((a.display, b.display),
+            (DisplayMode::WebhookNative { alias_id: left },
+             DisplayMode::WebhookNative { alias_id: right }) if left == right)
+        {
+            return None;
+        }
+        Some([
+            self.diagnose(current, inventory, outward_results),
+            back.diagnose(current, inventory, return_results),
+        ])
+    }
+
     /// Rebuild the selection before comparing an observation. Supply only
     /// the results for this specific check. A confirmed empty set means no
     /// test ran. Missing, superseded or ambiguous evidence needs a refresh.

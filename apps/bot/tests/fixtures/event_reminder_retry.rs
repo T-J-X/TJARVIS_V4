@@ -11,6 +11,9 @@ const GUILD: &str = "guild-a";
 const CHANNEL: &str = "announcements";
 const SEND: &[Capability] = &[Capability::DiscordMessagesSend];
 
+#[path = "event_reset_slots.rs"]
+mod reset_slots;
+
 fn workshop(now: SystemTime) -> ReminderRow<'static> {
     ReminderRow {
         as_of: now,
@@ -39,6 +42,15 @@ fn channel<'a>(
     now: SystemTime,
     capabilities: &[Capability],
 ) -> Option<ReminderTarget<'a>> {
+    channel_for(config, CHANNEL, now, capabilities)
+}
+
+fn channel_for<'a>(
+    config: &'a CompiledRuntimeConfig,
+    channel_id: &'a str,
+    now: SystemTime,
+    capabilities: &[Capability],
+) -> Option<ReminderTarget<'a>> {
     let mut entries = config
         .compiled_modules
         .iter()
@@ -47,7 +59,7 @@ fn channel<'a>(
     assert!(entries.next().is_none());
     Some(ReminderTarget {
         guild_id: &config.guild_id,
-        channel_id: CHANNEL,
+        channel_id,
         as_of: now,
         events_enabled: events.enabled,
         entitled: !events.locked_by_entitlement,

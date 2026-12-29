@@ -9,6 +9,7 @@ export type RepeatDraft = {
   mode: "once" | "daily" | "weekly";
   interval: string;
   count: string;
+  ongoing?: boolean;
   extraDays: readonly number[];
 };
 
@@ -22,7 +23,7 @@ type Invalid = {
 export type WorkshopPlan = Invalid | {
   ok: true;
   dates: WorkshopTimes[];
-  total: number;
+  total: number | null;
   rule?: string;
 };
 
@@ -59,7 +60,9 @@ export function workshopPlan(draft: OneOffDraft, repeat: RepeatDraft): WorkshopP
   if (repeat.mode === "once") return { ok: true, dates: [times], total: 1 };
   if (draft.zone !== "UTC") return { ok: false, field: "zone", message: "Use UTC to preview a series." };
   const weekly = repeat.mode === "weekly";
-  if ((!weekly && repeat.mode !== "daily") || !Array.isArray(repeat.extraDays) ||
+  if ((!weekly && repeat.mode !== "daily") ||
+      (repeat.ongoing !== undefined && typeof repeat.ongoing !== "boolean") ||
+      !Array.isArray(repeat.extraDays) ||
       (!weekly && repeat.extraDays.length > 0) || repeat.extraDays.length > 7 ||
       new Set(repeat.extraDays).size !== repeat.extraDays.length ||
       !Array.from(repeat.extraDays).every(d => Number.isInteger(d) && d >= 0 && d < 7)) {
@@ -67,20 +70,23 @@ export function workshopPlan(draft: OneOffDraft, repeat: RepeatDraft): WorkshopP
   }
 
   const interval = positive(repeat.interval);
-  const total = positive(repeat.count);
+  // Only an explicit choice can omit COUNT. Invalid numeric input
+  // must never turn a finite draft into an ongoing one.
+  const total = repeat.ongoing === true ? null : positive(repeat.count);
   if (!interval) return { ok: false, field: "interval", message: "Enter a whole interval from 1 to 2,147,483,647." };
-  if (!total) return { ok: false, field: "count", message: "Enter a total from 1 to 2,147,483,647 events." };
+  if (total === undefined) return { ok: false, field: "count", message: "Enter a total from 1 to 2,147,483,647 events." };
 
   // Monday starts the week. The anchor is always included even if the
   // selected weekdays would otherwise begin later in the week.
   const anchor = weekday(times.start);
   const days = new Set([...repeat.extraDays, anchor]);
   const byDay = weekNames.filter((_, i) => days.has(i)).map(name => name.slice(0, 2).toUpperCase());
-  const rule = `FREQ=${repeat.mode.toUpperCase()};INTERVAL=${interval};COUNT=${total}` +
+  const rule = `FREQ=${repeat.mode.toUpperCase()};INTERVAL=${interval}` +
+    (total === null ? "" : ";COUNT=" + total) +
     (weekly ? ";BYDAY=" + byDay.join(",") : "");
   const dates: WorkshopTimes[] = [];
   const upper = anniversary(times.start);
-  for (let i = 0; i < 366 && dates.length < total; i++) {
+  for (let i = 0; i < 366 && (total === null || dates.length < total); i++) {
     const shift = i * day;
     const start = times.start + shift;
     if (start >= upper) break;
@@ -90,6 +96,9 @@ export function workshopPlan(draft: OneOffDraft, repeat: RepeatDraft): WorkshopP
     const slot: WorkshopTimes = { start, reminder: times.reminder + shift };
     if (times.end !== undefined) slot.end = times.end + shift;
     if (new Date(slot.end ?? start).getUTCFullYear() > 9999) {
+      if (total === null) {
+        return { ok: false, field: "start", message: "The preview goes beyond year 9999. Choose an earlier start or set a total." };
+      }
       return { ok: false, field: "count", message: "This series goes beyond year 9999. Use fewer events or an earlier date." };
     }
     dates.push(slot);

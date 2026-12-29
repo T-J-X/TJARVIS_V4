@@ -311,3 +311,73 @@ fn a_mesh_test_belongs_to_its_selected_display_and_alias_only() {
         .with_mesh_display(CONTEXT, Some(&inventory), NATIVE, no_lookup)
         .is_none());
 }
+
+#[test]
+fn a_mesh_or_conflicting_alias_read_cannot_supply_the_return_route() {
+    let mapping = RouteSnapshot::new(GUILD, &[]).unwrap();
+    let nodes = mesh_nodes();
+    let [one, _] = samples(&mapping, &nodes);
+    let languages = inventory();
+    let formatted = one
+        .with_mesh_display(
+            CONTEXT,
+            Some(&languages),
+            NATIVE,
+            |guild, id, module, channel| relay().matches_delivery_scope(guild, id, module, channel),
+        )
+        .unwrap();
+
+    // Both checks must individually pass the real alias manager. A stale
+    // second read may have moved the original alias to another channel.
+    let select = |back, alias_id| {
+        let (from, to, source, target, route_id, message_id) = if back {
+            ("first", "from", "fr", "en", "return", "another")
+        } else {
+            ("from", "first", "en", "fr", "outward", SOURCE.message_id)
+        };
+        let alias = WebhookAlias::new(
+            WebhookAliasId::new(alias_id),
+            GUILD,
+            "Test",
+            "fixture",
+            to,
+            WebhookAliasScope::with_module_and_channel(MODULE, to),
+            true,
+        );
+        let route = SingleRoute {
+            guild_id: GUILD,
+            route_id,
+            source_channel_id: from,
+            target_channel_id: to,
+            source_language: Some(source),
+            target_language: target,
+            display: WebhookNative { alias_id },
+            enabled: true,
+        };
+        let message = MessageCreate {
+            guild_id: GUILD,
+            channel_id: from,
+            message_id,
+        };
+        let choice = preview_single_routes(
+            GUILD,
+            true,
+            message,
+            &[route],
+            Some(&mapping),
+            |g, id, m, c| alias.matches_delivery_scope(g, id, m, c),
+        )
+        .unwrap();
+        LanguageCheck::for_route(CONTEXT, choice[0]).unwrap()
+    };
+    let out = select(false, "relay");
+    let back = select(true, "return-relay");
+    let moved = select(true, "relay");
+    let compare = |a: LanguageCheck<'_>, b| {
+        a.compare_return(b, CONTEXT, Some(&languages), Some(&[]), Some(&[]))
+    };
+    assert!(compare(out, back).is_some());
+    assert!(compare(out, moved).is_none());
+    assert!(compare(back, formatted).is_none());
+    assert!(compare(formatted, back).is_none());
+}
