@@ -29,6 +29,19 @@ test("the studio produces the same UTC rule, dates and ends as the Rust preview 
   }
 });
 
+test("changing the reminder preserves every start, duration, rule and preview limit", () => {
+  const draft = { start: "2028-02-28T00:05", end: "2028-02-28T01:00", zone: "UTC" };
+  for (const mode of [once, daily, weekly, { ...daily, ongoing: true }, { ...weekly, ongoing: true }]) {
+    const plan = workshopPlan(draft, mode);
+    for (const lead of [0, 15, 60, 1440]) {
+      const expected = plan.dates.map(slot => ({ ...slot, reminder: slot.start - lead * 60_000 }));
+      assert.deepEqual(workshopPlan(draft, mode, lead), { ...plan, dates: expected });
+    }
+    const bad = workshopPlan(draft, mode, 45);
+    assert.deepEqual([bad.ok, bad.field, bad.dates, bad.rule], [false, "notice", undefined, undefined]);
+  }
+});
+
 test("no slot survives an invalid schedule, interval, count, weekday or unsupported zone", () => {
   function invalid(draft, options, field) {
     const plan = workshopPlan(draft, options);

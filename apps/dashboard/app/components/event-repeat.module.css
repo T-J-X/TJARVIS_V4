@@ -18,6 +18,8 @@
   border: 1px solid var(--line);
   border-radius: .9rem;
 }
+.notice > div { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .4rem; }
+.notice label { padding: .25rem .35rem; text-align: center; text-wrap: balance; }
 .frequency label, .days label {
   position: relative;
   display: grid;

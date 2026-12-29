@@ -20,6 +20,7 @@ function eventSeries(page, width) {
 
   async function fresh() {
     await expect(mode("Once")).toBeChecked();
+    await expect(mode("15 minutes before")).toBeChecked();
     await expect(dates).toHaveCount(0);
     await expect(field("Total events")).toHaveCount(0);
     await expect(ongoing).toHaveCount(0);
@@ -82,6 +83,12 @@ function eventSeries(page, width) {
       await dates.selectOption("78");
       await expect(button("Next occurrence")).toBeDisabled();
       await expect(fields).toHaveText(["Wed 14 Feb 2029", "17:45 UTC"]);
+      if (width < 1024) await mode("1 hour before").tap();
+      else await mode("15 minutes before").press("ArrowLeft");
+      await expect(mode("1 hour before")).toBeChecked();
+      await expect(dates).toHaveValue("78");
+      await expect(fields).toHaveText(["Wed 14 Feb 2029", "17:00 UTC"]);
+      await mode("15 minutes before").check();
       await ongoing.uncheck();
       await expect(field("Total events")).toHaveValue("6");
       await expect(studio.locator("#repeat-range")).toHaveCount(0);
@@ -97,6 +104,17 @@ function eventSeries(page, width) {
       await dates.selectOption("2");
       await activate(button("Next occurrence"));
       await expect(fields).toHaveText(["Tue 29 Feb 2028", "23:50 UTC"]);
+      for (const [lead, day, clock, instant] of [
+        ["24 hours before", "Tue 29 Feb 2028", "00:05 UTC", "2028-02-29T00:05:00.000Z"],
+        ["At event start", "Wed 1 Mar 2028", "00:05 UTC", "2028-03-01T00:05:00.000Z"],
+      ]) {
+        await mode(lead).check();
+        await expect(dates).toHaveValue("3");
+        await expect(view("Reminder")).toBeChecked();
+        await expect(fields).toHaveText([day, clock]);
+        await expect(studio.locator("time")).toHaveAttribute("datetime", instant);
+        await expect(studio.locator("code")).toHaveText(`<t:${Date.parse(instant) / 1000}:F>`);
+      }
       for (const label of ["Signups", "Waitlist"]) {
         await view(label).check();
         await expect(preview).toContainText(/No (signup|waitlist) data is available/);
@@ -109,6 +127,7 @@ function eventSeries(page, width) {
         await expect(dates).toHaveCount(0);
         await expect(fields).toHaveCount(0);
         await expect(editor.locator("[data-start]")).toHaveCount(0);
+        await expect(editor.locator("[data-reminder]")).toHaveCount(0);
         await field(name).fill("1");
       }
       await field("Total events").fill("2147483647");
@@ -121,6 +140,7 @@ function eventSeries(page, width) {
       await expect(main.getByRole("button", { name: /save|test|publish|send/i })).toHaveCount(0);
       // Leave a different date selected for the same-document guild switch.
       await dates.selectOption("365");
+      await expect(mode("At event start")).toBeChecked();
       await expect(fields).toHaveText(["Thu 15 Feb 2029", "00:05 UTC"]);
       assert.equal(page.url(), before);
       assert.deepEqual(requests, []);

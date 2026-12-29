@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { EventStudioExample } from "@/app/lib/event-studio-example";
-import { discordEventTimestamp, workshopDraft, type OneOffDraft } from "@/app/lib/event-schedule";
+import {
+  discordEventTimestamp, workshopDraft, workshopNoticeMinutes, type OneOffDraft, type WorkshopNotice,
+} from "@/app/lib/event-schedule";
 import { occurrenceViews, once, workshopPlan, type RepeatDraft } from "@/app/lib/event-series";
 import { OccurrencePicker } from "./event-repeat";
 import { EventScheduleEditor } from "./event-schedule-editor";
@@ -43,9 +45,10 @@ function MemberTime({ instant, reminder }: { instant: number; reminder: boolean 
 export function EventStudioPreview({ eventSample }: { eventSample: EventStudioExample }): JSX.Element {
   const [draft, setDraft] = useState<OneOffDraft>(workshopDraft);
   const [repeat, setRepeat] = useState<RepeatDraft>(once);
+  const [notice, setNotice] = useState<WorkshopNotice>(workshopNoticeMinutes);
   const [index, setIndex] = useState(0);
   const [selection, setSelection] = useState<View>("card");
-  const plan = useMemo(() => workshopPlan(draft, repeat), [draft, repeat]);
+  const plan = useMemo(() => workshopPlan(draft, repeat, notice), [draft, repeat, notice]);
   const views = occurrenceViews(eventSample.views, plan, index);
   const selected = views.find(view => view.value === selection);
   const slot = plan.ok ? plan.dates[index] : undefined;
@@ -68,9 +71,10 @@ export function EventStudioPreview({ eventSample }: { eventSample: EventStudioEx
         </button>
       </header>
       <div className={styles.panes}>
-        <EventScheduleEditor draft={draft} repeat={repeat} plan={plan}
+        <EventScheduleEditor draft={draft} repeat={repeat} plan={plan} notice={notice} setNotice={setNotice}
           setDraft={next => edit(next, repeat)} setRepeat={pattern => edit(draft, pattern)}
-          reset={() => edit(workshopDraft, once)} jump={() => jumpTo("studio-output")} />
+          reset={() => { setNotice(workshopNoticeMinutes); edit(workshopDraft, once); }}
+          jump={() => jumpTo("studio-output")} />
         <div className={styles.preview}>
           <h3 id="studio-output" tabIndex={-1}>Discord preview</h3>
           {plan.ok && plan.rule && (

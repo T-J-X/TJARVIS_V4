@@ -175,8 +175,8 @@ The [server check](../apps/dashboard/app/lib/event-studio-example.ts)
 requires a unique synthetic channel and the matching `primary-events`
 alias. Only the channel label and five sample views reach the component.
 The [local editor](../apps/dashboard/app/lib/event-schedule.ts) uses
-the browser's time zones. The example lead time of 15 minutes applies
-only to this workshop. Switching servers discards the draft.
+the browser's time zones. Reminder time starts at 15 minutes before
+the event. Switching servers discards the draft.
 Run `pnpm --dir apps/dashboard run test` for the
 [fixture checks](../apps/dashboard/tests/event-studio-example.test.cjs)
 and [69 calendar cases](../apps/dashboard/tests/event-schedule.test.cjs).
@@ -186,6 +186,24 @@ separately for response contents, controls and server switching.
 No signup, reminder or message is created. A real
 [Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
 still needs a verified server draft and synced Discord data.
+
+### Compare reminder times
+
+Select **Reminder** and choose **24 hours before**, **1 hour before**,
+**15 minutes before** or **At event start** under **Reminder time**.
+The last option uses the event's start instant, independent of the
+current clock. The workshop compares one choice at a time.
+
+For a series, the editor shows the first reminder in UTC. The preview
+follows the selected occurrence. Try 1 March 2028 at 00:05 UTC. A
+one-hour reminder falls on 29 February at 23:05 UTC. Switching to the
+event start keeps the date selected and shows 1 March at 00:05 UTC.
+Resetting the schedule restores the 15-minute example.
+
+These [four choices](../source/discord-bot-modules-requirements.md)
+measure elapsed minutes. A 24-hour lead stays 86,400 seconds across a
+clock change. This local calculation never updates a stored reminder.
+[Delivery checks](#recheck-a-channel-reminder) use the stored due time.
 
 ### Try a series in the workshop
 

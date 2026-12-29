@@ -71,6 +71,9 @@ until the corresponding identity, permission and delivery gates pass.
    the [Rust planner](modules/07-events.md#preview-a-recurring-series).
    Limit the preview to the first 12 months even when the rule has no
    final occurrence. Recheck that clearing the option restores the count.
+   Compare [four reminder times](modules/07-events.md#compare-reminder-times)
+   on a later occurrence. Keep the selected date, event start and
+   signups fixed. Leave the stored due time with the worker.
    Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
    through the London clock changes. Recheck A’s roster and reminder
    after editing and cancelling B in the worker fixture.
