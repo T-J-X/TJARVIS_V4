@@ -1,10 +1,11 @@
 # V4 work queue
 
 Use `main` in `T-J-X/TJARVIS_V4` as the source of truth. On 2026-12-29
-the verified signed main was `9f774fed1fa93ad3aea5511bd592d370c6ce1819`
-with tree `8738de49fdd70cd6379a4cce760335b6dc6238ea`. It includes the
-copyright notice, revised README, reset fixture and two-way route checks.
-The [Rust and dashboard checks](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52445869686)
+the verified signed main was `37389044d293600225000c14fdb4f10c7dd77772`
+with tree `66637b06cb77a728e03f18ba5651a2e265d34627`. It includes the
+copyright notice, revised README, [mesh provenance](docs/translation-mesh-provenance.md),
+reset fixture, two-way route checks and [the reviewed steps through 133](https://github.com/T-J-X/TJARVIS_V4/pull/21).
+The [Rust and dashboard checks](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52448803460)
 passed on that commit. Its migration check is a placeholder. Recheck the
 head and open reviews before editing or signing.
 Queued changes can advance independently.
@@ -66,6 +67,10 @@ does not establish acceptance, deployment or customer availability.
 Use the [capability comparison](research/02-competitor-gap-analysis.md)
 to check each gap against official references and local evidence.
 Update its linked tests and remaining work as a workflow advances.
+Keep calendar files, audience-scoped subscriptions and authorized
+[Google sync](research/02-competitor-gap-analysis.md#calendars) separate.
+Before any provider work, check occurrence identity, timezone exceptions,
+revocation and an explicitly approved access scope.
 
 Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
@@ -144,6 +149,17 @@ explicit confirmation, withdrawn approval and no fallback to draft content.
 Check keyboard navigation and 320, 390, 820 and 1440 px widths at default
 and doubled text. Keep external links, media serving and publication blocked.
 
+### Identity and optional Module Studio
+
+Keep paid bot personalization separate from leaderboard access.
+Start with a fictional owner-controlled name and channel alias preview.
+Require current ownership and independent paid evidence. No account
+changes, uploaded credentials or grant changes belong in that check.
+For [Module Studio](research/02-competitor-gap-analysis.md#module-studio-acceptance-order),
+start with budget and failure cases using only mock Luna and Terra inputs.
+Keep the gallery, simulation, approval and any later publication separate.
+Neither proposal adds a launch ID or changes another module's entitlements.
+
 ### Catalogue differences to resolve
 
 Compare the [registry](crates/modules/src/lib.rs), [dashboard examples](apps/dashboard/app/lib/dashboard-data.ts)
@@ -154,8 +170,9 @@ These observations describe existing labels. They cannot grant access.
   categories and launch states. Check the public Axum response with
   `pnpm --dir apps/dashboard run test` and combine category, status
   and text filters in both layouts with `test:guild-scope`.
-  Events (07) displays `Mixed`. Its brief proposes `Pro`. Confirm the
-  commercial terms separately before offering access.
+  TJX confirmed paid Events (07). Align the current `Mixed` display
+  with the brief's `Pro`, then verify API, filters, both example servers
+  and the README captures. Keep grants and billing unchanged.
 - The registry says `Free` where 14 briefs start their pricing description
   with `Pro` (09, 11, 16, 18, 21, 22, 23, 25, 27, 29, 30, 31, 34, 35).
   Bump Reminders (23) explicitly leaves an alternative open.
