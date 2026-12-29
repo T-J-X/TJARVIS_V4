@@ -13,13 +13,17 @@ use tjarvis_modules::events::attendee_role::{
 use tjarvis_modules::events::capacity::{
     preview_capacity, CapacityAccess, CapacityPreview, CapacityRead,
 };
+use tjarvis_modules::events::first_signup::{
+    preview_first_signup, FirstSignupAccess, FirstSignupEligibility, FirstSignupPreview,
+    FirstSignupRead,
+};
 use tjarvis_modules::events::occurrence_edit::{
     preview_occurrence_edit, EditAccess, EditPreview, Editor, OccurrenceEdit, ScheduledOccurrence,
 };
 use tjarvis_modules::events::references::ScheduledEventLink;
 use tjarvis_modules::events::rsvp_change::{
-    preview_rsvp_change, ChangeAccess, ChangePreview, Member, ReadScope, RsvpChange, RsvpRead,
-    SignupEligibility,
+    preview_rsvp_change, Answer, ChangeAccess, ChangePreview, Member, ReadScope, RsvpChange,
+    RsvpRead, SignupEligibility,
 };
 
 pub(crate) fn current_events(
@@ -88,6 +92,22 @@ pub fn preview_compiled_occurrence_edit<'a>(
 ) -> Option<EditPreview> {
     current_events(plan, current_version, editor.guild_id)?;
     preview_occurrence_edit(editor, edit, decisions, lookup)
+}
+
+/// Preview the member's first answer only after the platform has verified
+/// the actor and source. Repeat all checks on retry. A prior answer blocks
+/// the preview even if unchanged. Never fall through to editing a response.
+pub fn preview_compiled_first_signup<'a, 'b>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    trusted: Member<'_>,
+    selected: Answer<'a>,
+    access: &[FirstSignupAccess<'_>],
+    eligibility: &[FirstSignupEligibility<'_>],
+    lookup: impl FnOnce(Member<'_>, ReadScope) -> &'b [FirstSignupRead<'b>],
+) -> Option<FirstSignupPreview<'a>> {
+    current_events(plan, current_version, trusted.snapshot.guild_id)?;
+    preview_first_signup(trusted, selected, access, eligibility, lookup)
 }
 
 /// Check an existing answer against the current compiled Events plan.

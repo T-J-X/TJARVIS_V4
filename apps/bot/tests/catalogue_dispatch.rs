@@ -46,6 +46,8 @@ mod event_capacity_access;
 mod event_channel_dispatch;
 #[path = "fixtures/event_edit_access.rs"]
 mod event_edit_access;
+#[path = "fixtures/event_first_access.rs"]
+mod event_first_access;
 #[path = "fixtures/event_reference_sync.rs"]
 mod event_reference_sync;
 #[path = "fixtures/event_reminder_retry.rs"]

@@ -109,6 +109,9 @@ until the corresponding identity, permission and delivery gates pass.
    [Compare two schedules](modules/07-events.md#compare-two-schedules-privately)
    only after both view checks pass. Distinguish missing evidence from
    no visible starts and two visible schedules with no overlap.
+   [Preview a first RSVP](modules/07-events.md#preview-your-first-rsvp)
+   only with a verified absence for this member. Repeat the request
+   after a response appears and reject the second attempt.
    [Change an existing RSVP](modules/07-events.md#preview-a-change-to-your-rsvp)
    using the member's own row. Require separate review access for totals.
    Recheck the previous answer and timestamp before each retry.

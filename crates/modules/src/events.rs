@@ -3,6 +3,7 @@
 pub mod attendee_role;
 pub mod capacity;
 pub mod conflicts;
+pub mod first_signup;
 pub mod occurrence_edit;
 pub mod recurrence;
 pub mod references;

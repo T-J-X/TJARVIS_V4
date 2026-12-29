@@ -451,6 +451,28 @@ this occurrence produces zeroes. Withhold a missing or partial read.
 These counts cannot establish attendance, open seats or waitlist order.
 No response is written, no member is promoted and no notification is sent.
 
+### Preview your first RSVP
+
+The [first response check](../crates/modules/src/events/first_signup.rs)
+requires a current Events plan and two independent decisions for the
+authenticated member, occurrence, time, answer and source. The first
+authorizes this member's own signup. The second confirms open signups,
+role restrictions, eligibility and approval for this response. The
+caller must resolve capacity and queue policy before approving it.
+
+Ask only for that member's current row. One complete, verified read for
+the correct member must confirm **no existing response**. A missing read,
+an ambiguous response or an existing answer stops the preview, even on
+retry. A first signup cannot silently edit an earlier answer.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_first_signup`
+  for [scope, eligibility and absent-row checks](../crates/modules/tests/event_first_signup.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_first_access::`
+  for the [worker plan and retry cases](../apps/bot/tests/fixtures/event_first_access.rs).
+
+Source authentication, component routing, atomic signup and seat or
+waitlist reservation still require integration. No response is written.
+
 ### Preview a change to your RSVP
 
 The [offline change preview](../crates/modules/src/events/rsvp_change.rs)
