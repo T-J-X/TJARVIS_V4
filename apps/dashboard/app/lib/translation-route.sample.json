@@ -1,0 +1,36 @@
+{
+  "guild_id": "guild-1111",
+  "module_id": "translations-and-language-mesh",
+  "directions": [
+    {
+      "source": "en",
+      "target": "de",
+      "status": "recorded"
+    },
+    {
+      "source": "en",
+      "target": "fr",
+      "status": "listed"
+    },
+    {
+      "source": "fr",
+      "target": "en",
+      "status": "listed"
+    },
+    {
+      "source": "fr",
+      "target": "de",
+      "status": "listed"
+    },
+    {
+      "source": "de",
+      "target": "en",
+      "status": "unlisted"
+    },
+    {
+      "source": "de",
+      "target": "fr",
+      "status": "listed"
+    }
+  ]
+}

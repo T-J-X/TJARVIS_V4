@@ -5,9 +5,11 @@ const { expect } = require("playwright/test");
 
 const mesh = "translations-and-language-mesh";
 const trust = "trust-and-watchlist-system";
-const raw = /compiled_modules|locked_by_entitlement|targetChannelId|moduleScope|channelScope|\b(?:r|c|wa)-[123]\b/;
+const raw = /compiled_modules|locked_by_entitlement|targetChannelId|moduleScope|channelScope|\b(?:r|c|wa)-[123]\b|removed-example|message_content_required|mapped_echo|\b(?:channel_id|mesh_id)\b/;
 const restricted = new RegExp([
   raw.source, "roleNames|Required role|Feature preview|discord[.](webhooks|events)|Routing and targets",
+  "mesh-(?:title|controls|destinations|map)|Sample routes only|noIntent",
+  "single-panel|network-panel|Translation mode|Original sample test passed|Meet at the fountain|directions.{0,12}source",
   "primary-events|translations-forward|global-fallback|#announcements|#alerts|Webhook alias not yet configured",
 ].join("|"));
 const foreign = new RegExp([
@@ -62,6 +64,13 @@ async function checkInspection({ page, first, second, visit, flight, fits }) {
       ["", "Admin", "Moderator", "Viewer"]);
     assert.equal(await role.inputValue(), "");
     await back.press("Tab");
+    if (id === "events" || id === mesh) {
+      const jump = main.getByRole("button", { name: "Routing and targets", exact: true });
+      await expect(jump).toBeFocused();
+      await jump.press("Enter");
+      await expect(main.locator("#routing-title")).toBeFocused();
+      await page.keyboard.press("Tab");
+    }
     await expect(role).toBeFocused();
     const rect = await role.boundingBox();
     const nav = await page.locator(".mobile-bottom-nav").boundingBox();

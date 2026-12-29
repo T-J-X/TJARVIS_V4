@@ -80,14 +80,83 @@ identifies it within that occurrence.
 If a reminder disappears, check the current instance, cancellation status,
 new due time and prior delivery before retrying. A sync refresh for a
 deleted Discord event does not establish cancellation on its own.
-The scheduler, late-delivery policy, recurrence, editor, calendar sync and
-actual sends remain outside this review.
+The scheduler, late-delivery policy, recurrence, calendar sync and actual
+sends remain outside this review.
+
+### Recheck a channel reminder
+
+Keep the [original check](../crates/modules/src/events/reminder_retry.rs)
+when retrying an explicit channel reminder. A schedule edit can change
+the due instant without changing the key. A matching key alone cannot identify
+the original due instant, reminder row, guild or destination.
+
+1. Require fresh module activation, entitlement, permission to send in the
+   exact channel and clearance from the central rate limiter before lookup.
+2. Read one current reminder and its occurrence together for the trusted
+   guild and original reminder ID. Reject missing, duplicate, cancelled,
+   already sent or foreign rows. Never substitute an occurrence channel.
+3. Compare the exact key, target and due instant with the original check.
+   A changed job needs a separate evaluation.
+
+Run the [row checks](../crates/modules/tests/event_retry.rs) with
+`cargo test --locked --offline -p tjarvis-modules --test event_retry`.
+Run the [worker plan example](../apps/bot/tests/fixtures/event_reminder_retry.rs)
+with `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry`.
+It removes just the Events grant and separately checks disabled, expired,
+revoked, wrong-guild and missing-capability cases.
+
+This in-memory comparison cannot reserve delivery or detect an edited
+message. The central delivery layer still needs to compare the payload,
+recheck access and limits, claim atomically and reject a late completion
+from an earlier attempt. A successful check emits no receipt.
+
+### Preview a recurring series
+
+The [local calendar](../crates/modules/src/events/recurrence.rs) uses the
+first occurrence as its anchor. Supply one trusted guild, a matching
+draft, the UTC start and optional end, the rule and an explicit clock.
+No service or stored event is needed.
+
+For example, start on Wednesday 16 February 2028 at 18:00 UTC. The rule
+`FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=6` gives 16, 18 and 28
+February, then 1, 3 and 13 March. The Monday before the start is skipped.
+Changing the visible window never restarts the count.
+
+- The preview accepts UTC daily and weekly rules with optional positive
+  `INTERVAL` and `COUNT`. Weekly rules support plain weekday lists and
+  use Monday as the start of a week. The first date must match.
+- Only starts in the [rolling window](../implementation/flagship-schemas/events-schema.md#recurrence-expansion)
+  are shown. For display, include the instant 30 days ago and stop before
+  the same UTC time 12 months ahead. February 29 clips to February 28.
+  A supplied end moves by the same amount as its start.
+- An invalid or unsupported rule, non-UTC series or mismatched guild
+  gives no preview. A valid series outside the window yields an empty
+  list. The one-off editor handles local zones separately.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib recurrence`
+and `cargo test --locked --offline -p tjarvis-modules --test event_recurrence`.
+The [integration cases](../crates/modules/tests/event_recurrence.rs)
+check every nonempty weekday set and each matching initial weekday.
+Local-zone series, other rule forms, detached edits, persistent instances
+and scheduler boundaries remain separate work.
 
 ### Explore an event
 
-In **Acme Operations → Events**, open the **Event studio example**.
-Use the arrow keys or tap a label to compare five views of the same
-synthetic workshop. The example always uses `#announcements`.
+In **Acme Operations → Events**, open **Event studio**. Pick a day on
+the calendar or enter a date and time. Changing the time zone keeps the
+local time you entered. The UTC summary and preview update together.
+Use **Reset schedule** to return to the example below.
+
+| Schedule check | Expected result |
+| --- | --- |
+| New York, 14 March 2027 at 02:30 | The clock skips this time. No preview remains. |
+| New York, 7 November 2027 at 01:30 | The clock repeats this time. Choose a different time or specify the instant in UTC. |
+| Kathmandu, 1 March 2028 at 05:50 | Start at 00:05 UTC. The example reminder falls on 29 February at 23:50 UTC. |
+| Add end time | Enter a date and time after the start. Clear the checkbox to omit the end. |
+
+Use the arrow keys or tap a label to compare five views. On a phone
+use **View preview** and **Edit schedule** to move between panels.
+The synthetic workshop always uses `#announcements`.
 
 | View | What to check |
 | --- | --- |
@@ -97,21 +166,49 @@ synthetic workshop. The example always uses `#announcements`.
 | Waitlist | The count agrees with Signups. No people, seats or queue positions appear. |
 | Reminder | The sample reminder shows 17:45 UTC. The start time stays at 18:00 UTC. |
 
-Leave **Reminder** selected and try a different destination below.
+Leave **Reminder** selected and use **Routing and targets** to try a
+different destination.
 The workshop stays put. Switch to **Creator Hub** and the entire example
 should disappear. On returning to **Acme Operations**, expect **Event card**.
 
 The [server check](../apps/dashboard/app/lib/event-studio-example.ts)
 requires a unique synthetic channel and the matching `primary-events`
-alias. Only the channel label and five fixed views reach the component.
+alias. Only the channel label and five sample views reach the component.
+The [local editor](../apps/dashboard/app/lib/event-schedule.ts) uses
+the browser's time zones. The example lead time of 15 minutes applies
+only to this workshop. Switching servers discards the draft.
 Run `pnpm --dir apps/dashboard run test` for the
 [fixture checks](../apps/dashboard/tests/event-studio-example.test.cjs)
-and [the guild suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
-for response contents, controls and server switching.
+and [69 calendar cases](../apps/dashboard/tests/event-schedule.test.cjs).
+Run [the guild suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+separately for response contents, controls and server switching.
 
-No signup, reminder or message is created. The counts and times are
-illustrations. A real [Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
-still needs a draft and synced Discord data.
+No signup, reminder or message is created. A real
+[Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
+still needs a verified server draft and synced Discord data.
+
+### Try a series in the workshop
+
+1. Set **Start date** to 16 February 2028. Keep the default time and UTC.
+   Choose **Weekly**, enter an interval of 2 weeks and keep 6 events.
+   Add Monday and Friday. Wednesday stays selected as the first day.
+2. In **Preview date**, choose 1 March. The **Event card** shows
+   18:00 UTC and **Reminder** shows 17:45 UTC. Change the start to 00:05,
+   select 1 March again and verify the reminder moves to 29 February.
+3. Check **Signups** and **Waitlist**. They show no data for a new date,
+   even when only one occurrence fits. The workshop's original counts
+   belong only to **Once**.
+4. Try **Daily**. The preview starts its 12-month window at the first
+   event and reports how many dates fit. Invalid inputs clear the dates.
+   Editing the schedule returns to the first date. **Reset schedule**
+   restores the one-off example and its time zone control.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test event_series_preview`
+and `pnpm --dir apps/dashboard run test`. The [shared cases](../apps/dashboard/tests/fixtures/workshop-series.json)
+compare 12 drafts with the Rust planner, including overnight ends and a
+leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
+also cover editing, wrong-server isolation and stale dates. All changes
+remain local to the synthetic workshop.
 
 ### Inspect an event destination
 

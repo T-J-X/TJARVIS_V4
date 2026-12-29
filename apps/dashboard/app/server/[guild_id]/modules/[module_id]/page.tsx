@@ -21,6 +21,9 @@ import { EventStudioPreview } from "@/app/components/event-studio-preview";
 import { eventStudioExample } from "@/app/lib/event-studio-example";
 import { TranslationDestinationPreview } from "@/app/components/translation-destination-preview";
 import { translationDestinations } from "@/app/lib/translation-destinations";
+import { TranslationMeshPreview } from "@/app/components/translation-mesh-preview";
+import { translationMeshExample } from "@/app/lib/translation-mesh-example";
+import { translationRouteExample } from "@/app/lib/translation-route-example";
 import { ChannelRenamePreview } from "@/app/components/channel-rename-preview";
 import { channelRenameExample } from "@/app/lib/channel-rename-example";
 
@@ -46,11 +49,14 @@ export default function ModuleDetailPage({
   const eventSample = configuration ? eventStudioExample(context, moduleId) : undefined;
   const resolveDestination = events ? eventDestinations : translationDestinations;
   const destinations = configuration ? resolveDestination(context, moduleId) : undefined;
+  const mesh = configuration ? translationMeshExample(context, moduleId) : undefined;
   const DestinationPreview = events ? EventDestinationPreview : TranslationDestinationPreview;
 
   return (
     <div className="module-inspector">
       <ModuleOverview module={moduleData} guildId={guild.id} access={access} />
+      {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
+      {mesh ? <TranslationMeshPreview key={guild.id} sources={mesh} options={translationRouteExample(context, moduleId)} /> : null}
       {roadmap || !objects || !configuration ? (
         <EmptyState
           title={roadmap ? "On the roadmap" : "Configuration unavailable"}
@@ -61,7 +67,7 @@ export default function ModuleDetailPage({
       ) : (
         <div className="inspector-grid">
           <section className="app-card inspector-routing" aria-labelledby="routing-title">
-            <h2 className="section-title" id="routing-title">Routing and targets</h2>
+            <h2 className="section-title" id="routing-title" tabIndex={-1}>Routing and targets</h2>
             <div className="inspector-check" data-health={configuration.health.state}>
               <h3>{configuration.health.summary}</h3>
               <p>{configuration.health.details}</p>
@@ -88,7 +94,6 @@ export default function ModuleDetailPage({
           <ModuleSettingsPreview moduleName={name} features={configuration.features} health={configuration.health} />
         </div>
       )}
-      {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
       {moduleId === "activity-and-audit-logging" && launchStatus === "Launch" && objects && moduleData.status ? (
         <AuditNotificationPreview />
       ) : null}

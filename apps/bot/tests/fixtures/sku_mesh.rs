@@ -12,7 +12,12 @@ use tjarvis_auth::{
 };
 use tjarvis_discord::gateway::{Capability, Dispatcher};
 use tjarvis_modules::translations::{
-    single_route::{RouteMapping, RouteSnapshot},
+    channel_preview::{ChannelInventory, ChannelRead, MeshRead},
+    language_check::{
+        CheckContext, DirectionStatus, LanguageCheck, LanguageInventory, ReportedDirection,
+        TestState,
+    },
+    single_route::{DisplayMode, RouteMapping, RouteSnapshot},
     MeshNode, MeshSkip, MessageCreate, MessageMapping,
 };
 
@@ -167,6 +172,78 @@ impl Dispatcher for Mesh {
             (target.target_channel_id, target.target_language),
             ("remaining", "de")
         );
+        // Only a routed, verified event can reach the local diagnostic.
+        // A listed direction still has no test or delivery evidence.
+        let check = CheckContext {
+            guild_id: context.guild_id.as_deref().unwrap(),
+            provider_ref: "example-provider",
+            draft_ref: "example-draft",
+            as_of: at(20),
+        };
+        let sync = nodes.map(|node| ChannelRead {
+            guild_id: node.guild_id,
+            channel_id: node.channel_id,
+            visible: Some(true),
+            as_of: check.as_of,
+        });
+        let checks = LanguageCheck::for_mesh(
+            check,
+            source,
+            self.intent,
+            Some(MeshRead {
+                mesh_id: "mesh",
+                as_of: check.as_of,
+                nodes: &nodes,
+                mappings: &snapshot,
+            }),
+            Some(ChannelInventory {
+                guild_id: A,
+                as_of: check.as_of,
+                channels: &sync,
+            }),
+        )
+        .unwrap();
+        assert_eq!(checks.len(), 3);
+        assert!(checks[0].is_none() && checks[1].is_none());
+        let inventory = LanguageInventory::from_complete(
+            check,
+            &[ReportedDirection {
+                context: check,
+                source: "en",
+                target: "de",
+            }],
+        );
+        assert_eq!(
+            checks[2]
+                .unwrap()
+                .diagnose(check, inventory.as_ref(), Some(&[])),
+            DirectionStatus::Listed(TestState::NotTested)
+        );
+        let remaining = checks[2].unwrap();
+        let native = DisplayMode::WebhookNative { alias_id: "relay" };
+        let lookup = Cell::new(false);
+        let preview = remaining.with_mesh_display(
+            check,
+            inventory.as_ref(),
+            native,
+            |guild, id, module, channel| {
+                lookup.set(true);
+                assert_eq!(
+                    (guild, id, module, channel),
+                    (A, "relay", "translations-and-language-mesh", "remaining")
+                );
+                false
+            },
+        );
+        assert!(lookup.get() && preview.is_none());
+        assert!(remaining
+            .with_mesh_display(
+                check,
+                inventory.as_ref(),
+                DisplayMode::Embedded,
+                |_, _, _, _| panic!("embedded preview looked up an alias")
+            )
+            .is_some());
         self.seen.set(Observation::RemainingTarget);
         DispatchResult::Dispatched
     }

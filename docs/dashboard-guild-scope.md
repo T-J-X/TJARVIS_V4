@@ -92,14 +92,51 @@ can open Music for configuration.
 - [x] Check HTML and streamed responses with self-asserted roles. Keep
   role, channel and alias identifiers out of the controls. A role choice
   affects only the local picker. It cannot change permissions or settings.
-- [x] Tab from the scoped back link to the picker at four viewport sizes
-  and repeat the layout check with enlarged text.
+- [x] From the scoped back link, tab to **Routing and targets** on
+  Events and Translations and follow it to the picker. On the other examples, tab
+  directly to the picker when present. Repeat at four viewport sizes.
+
+For the [one-off workshop](../modules/07-events.md#explore-an-event),
+compare local inputs with the UTC preview on desktop, tablet and phone.
+Double the text size. Check focus after each jump, keep the mobile
+navigation clear and verify that an invalid time removes stale output.
+
+For the [series editor](../modules/07-events.md#try-a-series-in-the-workshop),
+choose a weekly date, then cycle through the reminder and signup views.
+Check the short list of nearby dates where space allows. At 320 pixels
+verify the selected date and start time stay above the navigation after
+the preview jump at normal text size. With enlarged text, check that
+each field and action can scroll fully into view.
+
+For the [language mesh](../modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh),
+check written outcomes in both the list and the map. Open a missing
+route, close it with Escape and check keyboard focus. On a phone check
+the map toggle and sheet with touch. A blocked message clears earlier
+paths. Changing servers must clear the source and example selections,
+including on client navigation with no document reload.
+
+Under [Single route](../modules/08-translations-and-language-mesh.md#preview-a-single-route),
+reverse the direction, switch formats and change channels. Verify that
+the original test result disappears on any edit. The native preview
+requires a fresh alias choice. Check both tabs with touch, arrow keys,
+Home and End. Return from the other server and confirm the default
+mesh and route drafts are restored together.
+
+Open the [candidate sheet](../modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
+for English to German. Verify that it has no test evidence from the
+single route. Switch to native, choose the alias and reopen the sheet.
+It should start in Embedded. At doubled text check that the message can
+scroll without hiding the title or close button. Skip any recorded or
+missing destination. Confirm that German to English offers no alias.
 
 Run these checks from the workspace root with the locked dependencies
 available, then run the [loopback suites](#reproduce).
 
 ```sh
 cargo test --offline --locked -p tjarvis-worker --test catalogue_routing dashboard_sample
+cargo test --offline --locked -p tjarvis-bot --test event_series_preview
+cargo test --offline --locked -p tjarvis-bot --test translation_mesh_preview
+cargo test --offline --locked -p tjarvis-bot --test translation_route_preview
 pnpm --dir apps/dashboard run test
 ```
 

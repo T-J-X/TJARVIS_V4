@@ -1,6 +1,8 @@
-//! Offline reminder, scheduled event link and private signup checks.
+//! Offline series, reminder, scheduled event link and private signup checks.
 
+pub mod recurrence;
 pub mod references;
+pub mod reminder_retry;
 pub mod rsvps;
 pub mod waitlist;
 
@@ -54,6 +56,8 @@ impl fmt::Debug for ReminderCandidate<'_> {
 /// The caller still needs to recheck current state, access, capabilities and
 /// rate limits and atomically claim the key before any delivery. Selection
 /// alone neither sends nor guarantees delivery.
+/// For a channel reminder that must survive a retry, keep the original
+/// [target and due instant](reminder_retry::check_reminder) as well.
 pub fn select_due_reminder<'a>(
     trusted_guild_id: &str,
     instance: EventInstance<'_>,

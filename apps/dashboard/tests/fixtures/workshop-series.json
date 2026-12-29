@@ -1,0 +1,204 @@
+[
+  {
+    "start": "2028-02-16T18:00",
+    "first": 1834336800,
+    "duration": 95,
+    "mode": "weekly",
+    "interval": "2",
+    "count": "6",
+    "extraDays": [
+      0,
+      4
+    ],
+    "rule": "FREQ=WEEKLY;INTERVAL=2;COUNT=6;BYDAY=MO,WE,FR",
+    "days": [
+      0,
+      2,
+      12,
+      14,
+      16,
+      26
+    ]
+  },
+  {
+    "start": "2028-02-29T18:00",
+    "first": 1835460000,
+    "duration": null,
+    "mode": "weekly",
+    "interval": "2",
+    "count": "4",
+    "extraDays": [],
+    "rule": "FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU",
+    "days": [
+      0,
+      14,
+      28,
+      42
+    ]
+  },
+  {
+    "start": "2028-02-27T23:58",
+    "first": 1835308680,
+    "duration": 25,
+    "mode": "daily",
+    "interval": "1",
+    "count": "4",
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=1;COUNT=4",
+    "days": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "start": "2027-02-13T18:00",
+    "first": 1802541600,
+    "duration": null,
+    "mode": "weekly",
+    "interval": "1",
+    "count": "6",
+    "extraDays": [
+      6
+    ],
+    "rule": "FREQ=WEEKLY;INTERVAL=1;COUNT=6;BYDAY=SA,SU",
+    "days": [
+      0,
+      1,
+      7,
+      8,
+      14,
+      15
+    ]
+  },
+  {
+    "start": "2028-02-29T10:00",
+    "first": 1835431200,
+    "duration": null,
+    "mode": "daily",
+    "interval": "365",
+    "count": "3",
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=365;COUNT=3",
+    "days": [
+      0
+    ]
+  },
+  {
+    "start": "2027-03-01T00:05",
+    "first": 1803859500,
+    "duration": 120,
+    "mode": "daily",
+    "interval": "365",
+    "count": "3",
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=365;COUNT=3",
+    "days": [
+      0,
+      365
+    ]
+  },
+  {
+    "start": "2099-03-01T06:10",
+    "first": 4076028600,
+    "duration": null,
+    "mode": "daily",
+    "interval": "365",
+    "count": "2",
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=365;COUNT=2",
+    "days": [
+      0
+    ]
+  },
+  {
+    "start": "1969-12-31T23:55",
+    "first": -300,
+    "duration": 45,
+    "mode": "weekly",
+    "interval": "1",
+    "count": "5",
+    "extraDays": [
+      6,
+      3
+    ],
+    "rule": "FREQ=WEEKLY;INTERVAL=1;COUNT=5;BYDAY=WE,TH,SU",
+    "days": [
+      0,
+      1,
+      4,
+      7,
+      8
+    ]
+  },
+  {
+    "start": "2027-08-01T03:15",
+    "first": 1817090100,
+    "duration": 1500,
+    "mode": "weekly",
+    "interval": "3",
+    "count": "5",
+    "extraDays": [
+      0,
+      2
+    ],
+    "rule": "FREQ=WEEKLY;INTERVAL=3;COUNT=5;BYDAY=MO,WE,SU",
+    "days": [
+      0,
+      15,
+      17,
+      21,
+      36
+    ]
+  },
+  {
+    "start": "2027-02-13T18:00",
+    "first": 1802541600,
+    "duration": null,
+    "mode": "daily",
+    "interval": "2147483647",
+    "count": "2147483647",
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=2147483647;COUNT=2147483647",
+    "days": [
+      0
+    ]
+  },
+  {
+    "start": "2028-03-06T14:35",
+    "first": 1835966100,
+    "duration": 10,
+    "mode": "weekly",
+    "interval": "1",
+    "count": "1",
+    "extraDays": [
+      6,
+      5,
+      4,
+      3,
+      2,
+      1
+    ],
+    "rule": "FREQ=WEEKLY;INTERVAL=1;COUNT=1;BYDAY=MO,TU,WE,TH,FR,SA,SU",
+    "days": [
+      0
+    ]
+  },
+  {
+    "start": "2000-02-26T00:01",
+    "first": 951523260,
+    "duration": null,
+    "mode": "daily",
+    "interval": "2",
+    "count": "4",
+    "extraDays": [],
+    "rule": "FREQ=DAILY;INTERVAL=2;COUNT=4",
+    "days": [
+      0,
+      2,
+      4,
+      6
+    ]
+  }
+]

@@ -12,7 +12,7 @@ test("the five studio views contain only the sample's display text and agree on 
   const date = new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric",
   }).format(Date.UTC(2027, 1, 13)).replace(",", "");
-  // Independent displayed times. The illustration does not calculate a reminder offset.
+  // These initial labels are an independent check of the calculated workshop.
   const starts = "18:00 UTC";
   const result = eventStudioExample(first, id);
   assert.deepEqual(result, {
