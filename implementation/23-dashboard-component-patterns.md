@@ -134,6 +134,21 @@ channel visible and preserve the selected view when times change. A reset
 or a server change discards the draft. No test, save or publish action
 follows from a successful preview.
 
+### Mesh route preview
+
+Show one source and its outgoing paths in saved order. Use the same
+channel labels, languages and written states for the map and the list.
+Keep connectors in a separate gutter and mark missing destinations
+explicitly. When the planner blocks a message, replace the previous
+paths with the reason. A candidate makes no delivery promise.
+
+Keep the list first on phones and let the reader reveal the map. On a
+tablet show the map above the route cards. Open details in a sheet on
+small screens and return focus to the originating card when it closes.
+Use ordinary scrolling and visible buttons. No dragging or hover required.
+The source and example choices stay local to the selected server and
+independent of the role, channel and webhook alias pickers.
+
 ### Mobile/iPad
 
 - no horizontal scrolling for core tasks

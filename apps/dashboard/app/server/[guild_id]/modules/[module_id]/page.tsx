@@ -21,6 +21,8 @@ import { EventStudioPreview } from "@/app/components/event-studio-preview";
 import { eventStudioExample } from "@/app/lib/event-studio-example";
 import { TranslationDestinationPreview } from "@/app/components/translation-destination-preview";
 import { translationDestinations } from "@/app/lib/translation-destinations";
+import { TranslationMeshPreview } from "@/app/components/translation-mesh-preview";
+import { translationMeshExample } from "@/app/lib/translation-mesh-example";
 import { ChannelRenamePreview } from "@/app/components/channel-rename-preview";
 import { channelRenameExample } from "@/app/lib/channel-rename-example";
 
@@ -46,12 +48,14 @@ export default function ModuleDetailPage({
   const eventSample = configuration ? eventStudioExample(context, moduleId) : undefined;
   const resolveDestination = events ? eventDestinations : translationDestinations;
   const destinations = configuration ? resolveDestination(context, moduleId) : undefined;
+  const mesh = configuration ? translationMeshExample(context, moduleId) : undefined;
   const DestinationPreview = events ? EventDestinationPreview : TranslationDestinationPreview;
 
   return (
     <div className="module-inspector">
       <ModuleOverview module={moduleData} guildId={guild.id} access={access} />
       {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
+      {mesh ? <TranslationMeshPreview key={guild.id} sources={mesh} /> : null}
       {roadmap || !objects || !configuration ? (
         <EmptyState
           title={roadmap ? "On the roadmap" : "Configuration unavailable"}

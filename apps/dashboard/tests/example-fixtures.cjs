@@ -16,14 +16,15 @@ execFileSync(process.execPath, [
   "--strict", "--skipLibCheck", "--resolveJsonModule", "--esModuleInterop", "--outDir", out,
   "app/lib/module-inspection.ts", "app/lib/channel-rename-example.ts",
   "app/lib/ticket-example.ts", "app/lib/verification-example.ts", "app/lib/responder-example.ts",
-  "app/lib/translation-destinations.ts", "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
+  "app/lib/translation-destinations.ts", "app/lib/translation-mesh-example.ts",
+  "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
   "app/lib/events-example.ts", "app/lib/event-studio-example.ts",
 ], { cwd: join(__dirname, ".."), stdio: "inherit" });
 
 function sample() {
   for (const name of [
     "dashboard-data", "example-targets", "ticket-example", "verification-example", "responder-example",
-    "translation-destinations", "moderation-example", "welcome-example",
+    "translation-destinations", "translation-mesh-example", "moderation-example", "welcome-example",
     "destination-example", "events-example", "event-studio-example", "module-inspection", "channel-rename-example",
   ]) {
     delete require.cache[join(out, name + ".js")];
@@ -35,6 +36,10 @@ function sample() {
   const channelPath = join(out, "channel-rename.sample.json");
   delete require.cache[channelPath];
   const channelSnapshot = require(channelPath);
+  const meshPath = join(out, "translation-mesh.sample.json");
+  delete require.cache[meshPath];
+  const meshSnapshot = require(meshPath);
+  const { translationMeshExample } = require(join(out, "translation-mesh-example.js"));
   const { channelRenameExample } = require(join(out, "channel-rename-example.js"));
   const { inspectModuleExample, serverAccessExample } = require(join(out, "module-inspection.js"));
   const { ticketExample } = require(join(out, "ticket-example.js"));
@@ -53,7 +58,8 @@ function sample() {
   return {
     first, second, permissionDisplayLevel, inspectionSnapshot, inspectModuleExample, serverAccessExample, channelSnapshot, channelRenameExample,
     ticketExample, verificationExample, responderExample, responderHealthSample,
-    translationDestinations, showModerationExample, welcomeExample, eventDestinations, eventStudioExample, client,
+    translationDestinations, translationMeshExample, meshSnapshot,
+    showModerationExample, welcomeExample, eventDestinations, eventStudioExample, client,
   };
 }
 

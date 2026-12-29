@@ -1,13 +1,15 @@
 const assert = require("node:assert/strict");
 const { checkDestinationLabel } = require("./destination-check.cjs");
 const { componentType, previewFlights } = require("./preview-flight.cjs");
+const { meshPreview } = require("./translation-mesh.cjs");
 
 const suffix = "/modules/translations-and-language-mesh";
 const aliases = ["global-fallback", "translations-forward"];
-const privateFields = /primary-events|\b(?:wa|c)-[123]\b|targetChannelId|moduleScope|channelScope/;
+const privateFields = /primary-events|\b(?:wa|c)-[123]\b|targetChannelId|moduleScope|channelScope|removed-example|message_content_required|mapped_echo|\b(?:channel_id|mesh_id)\b/;
 const forbidden = new RegExp([
   privateFields.source, ...aliases, "#general", "#alerts", "#announcements",
   "Translation destination", "Target channel", "Webhook alias", "Reset selection",
+  "mesh-(?:title|controls|destinations|map)", "Sample routes only", "noIntent",
 ].join("|"), "i");
 const translationFlights = () => previewFlights(suffix, forbidden);
 
@@ -121,6 +123,12 @@ async function checkTranslationPreview({ page, first, second, visit, flight, fit
     assert.deepEqual(await discovery(), initial);
 
     await choose("#alerts", "translations-forward");
+    stage = "inspecting route outcomes";
+    const mesh = meshPreview(page, width);
+    await mesh.exercise();
+    assert.equal(await selected(channel), "#alerts");
+    assert.equal(await selected(alias), "translations-forward");
+    await fits(first + suffix);
     // A full reload would destroy this handle and mask stale client state.
     const original = await page.evaluateHandle(() => document);
     try {
@@ -130,6 +138,7 @@ async function checkTranslationPreview({ page, first, second, visit, flight, fit
       stage = "returning to Acme Operations";
       await open(first);
       assert.deepEqual(await discovery(), initial);
+      await mesh.fresh();
       assert.ok(await original.evaluate(doc => doc === document));
     } finally {
       await original.dispose();

@@ -60,6 +60,32 @@ Use typed tables for hot operational records and JSONB for flexible config. Stor
 
 This module must satisfy the global product bar: no ID-pasting, clean setup, mobile/iPad usable, permission-aware, and not cluttered.
 
+## Follow a message through the mesh
+
+Open **Translations & Language Mesh** on the Acme Operations example.
+Under **Language mesh**, choose **#announcements · French**. On a
+phone, tap **Change** first. The arrow paths and destination cards
+describe the same example. Open a card to see why that route was
+selected or skipped.
+
+| Example | Expected result |
+| --- | --- |
+| New message | English and German are candidates. Spanish has no matching channel. |
+| Retry after one copy | German has a recorded copy. Only English remains a candidate. |
+| Translated copy | The loop guard stops the message. |
+| No message access | Message Content Intent is unconfirmed. No routes appear. |
+
+The [Rust comparison](../apps/bot/tests/translation_mesh_preview.rs)
+checks all four outcomes from each of three source channels. Run
+`cargo test --locked --offline -p tjarvis-bot --test translation_mesh_preview`.
+The [dashboard resolver](../apps/dashboard/app/lib/translation-mesh-example.ts)
+checks the synthetic server, its channel inventory and the included,
+disabled module before showing any path. No Discord message, provider
+request, grant or usage record is involved.
+
+**Reset example** returns to English. Changing the example leaves the
+webhook destination alone. Switching servers clears both controls.
+
 ## Inspect a webhook destination
 
 Open **Translations & Language Mesh** in the synthetic Acme Operations

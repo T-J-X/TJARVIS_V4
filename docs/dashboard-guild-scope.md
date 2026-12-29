@@ -93,7 +93,7 @@ can open Music for configuration.
   role, channel and alias identifiers out of the controls. A role choice
   affects only the local picker. It cannot change permissions or settings.
 - [x] From the scoped back link, tab to **Routing and targets** on
-  Events and follow it to the picker. On the other examples, tab
+  Events and Translations and follow it to the picker. On the other examples, tab
   directly to the picker when present. Repeat at four viewport sizes.
 
 For the [one-off workshop](../modules/07-events.md#explore-an-event),
@@ -101,11 +101,19 @@ compare local inputs with the UTC preview on desktop, tablet and phone.
 Double the text size. Check focus after each jump, keep the mobile
 navigation clear and verify that an invalid time removes stale output.
 
+For the [language mesh](../modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh),
+check written outcomes in both the list and the map. Open a missing
+route, close it with Escape and check keyboard focus. On a phone check
+the map toggle and sheet with touch. A blocked message clears earlier
+paths. Changing servers must clear the source and example selections,
+including on client navigation with no document reload.
+
 Run these checks from the workspace root with the locked dependencies
 available, then run the [loopback suites](#reproduce).
 
 ```sh
 cargo test --offline --locked -p tjarvis-worker --test catalogue_routing dashboard_sample
+cargo test --offline --locked -p tjarvis-bot --test translation_mesh_preview
 pnpm --dir apps/dashboard run test
 ```
 

@@ -68,14 +68,18 @@ until the corresponding identity, permission and delivery gates pass.
    claims and stale completions with central delivery. Track recurrence
    and exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
-2. **[Translation mesh](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination).**
-   Compare the route list and graph with the
-   [Rust channel preview](modules/08-translations-and-language-mesh.md#compare-mesh-channels).
-   Keep missing targets unresolved and provider checks bound to the selected
-   language pair and current draft. Before durable retries or metering,
+2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
+   Keep the [twelve routing cases](apps/bot/tests/translation_mesh_preview.rs)
+   aligned with the [Rust channel preview](modules/08-translations-and-language-mesh.md#compare-mesh-channels).
+   Keep missing targets unresolved. Next, bind provider checks to the
+   selected language pair and current draft. Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
    that lack a route ID.
+
+For visual acceptance, use the [inspector checks](docs/dashboard-guild-scope.md#inspect-a-module).
+Check the folded phone controls, route details and focus return separately
+from planner correctness. Verify both normal and doubled text.
 
 ### Catalogue differences to resolve
 
