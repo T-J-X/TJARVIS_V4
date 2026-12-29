@@ -1,4 +1,6 @@
-//! Offline Auto-Mod readiness after compiled routing. No matching or enforcement.
+//! Offline Auto-Mod content checks and literal previews after routing. No enforcement.
+
+pub mod literal;
 
 use std::time::SystemTime;
 

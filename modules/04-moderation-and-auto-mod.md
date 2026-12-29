@@ -126,10 +126,28 @@ the deferred read. The caller still verifies origin and completeness.
 | Manual controls | Ban preflight still requires its own current capability and hierarchy decision. The optional intent supplies no action permissions. |
 
 The [test dispatcher](../apps/bot/tests/fixtures/automod_dispatch.rs) counts
-deferred module reads after gateway parsing. Production still needs verified
-access and intent evidence, rule evaluation, decision auditing, retry
-protection and enforcement. This check does no matching, logging,
-persistence or delivery.
+deferred module reads after gateway parsing. It exercises a separate
+literal preview with no enforcement.
+
+### Preview a literal filter
+
+The [private comparison](../apps/bot/src/moderation/literal.rs) uses one
+current, enabled condition and one independently authorized decision.
+The condition must match the one approved for this message. Resolve
+exemptions before inspection. An exempt message, unknown exemption,
+missing grant or conflicting decision prevents a deferred content lookup.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test moderation_literal`
+and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch automod_dispatch::`.
+Check that `Blue kite` matches within `A Blue kite flies` and misses
+`A blue kite flies`. Spaces and punctuation are literal. Empty or
+unavailable content yields `Denied`. The preview returns no text.
+
+The caller authenticates the current plan, permission to inspect this
+message, the rule configuration and any member or channel exemptions.
+A match cannot enable a rule, change settings or trigger a sanction.
+Actions still require separate authorization, hierarchy checks,
+auditing and retry protection.
 
 ### Private case links
 
