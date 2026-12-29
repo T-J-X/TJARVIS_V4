@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const { expect } = require("playwright/test");
 
+const { checkDiscovery } = require("./catalogue-discovery.cjs");
+
 async function checkCatalogue({ page, base, primary, width, fits }) {
   const path = base + "/modules";
   const main = page.getByRole("main");
@@ -81,9 +83,24 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
     assert.equal(await cards.first().locator("details").getAttribute("open"), null);
   }
   await checkFilters("All");
+  const lock = main.locator(".module-lock");
+  assert.equal(await lock.count(), primary ? 1 : 0);
+  if (primary) {
+    const lockedCard = cards.filter({ hasText: "Locked in this preview" });
+    assert.equal(await lockedCard.locator("h2").innerText(), "Trust and Watchlist System");
+    assert.equal(await lockedCard.locator(".module-status-badge").innerText(), "Disabled");
+    assert.equal(await lockedCard.locator("details").count(), 0);
+    assert.deepEqual(await cards.locator("details p:first-of-type").allTextContents(), ["Module disabled", "Module enabled"]);
+  }
 
   // Use the real tab order and Space at every width, including touch layouts.
   await search.press("Tab");
+  await expect(main.getByRole("combobox", { name: "Module category" })).toBeFocused();
+  for (const name of ["Grid view", "List view"]) {
+    await page.keyboard.press("Tab");
+    await expect(main.getByRole("button", { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
   assert.ok(await button("All").evaluate(node => node === document.activeElement));
   await page.keyboard.press("Tab");
   assert.ok(await button(firstStatus).evaluate(node => node === document.activeElement));
@@ -106,6 +123,11 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
   await select("All");
   await results(35);
 
+  for (const [query, label, count] of [[" Free ", "Free", 23], ["mixed", "Mixed", 10], ["PAID", "Pro", 1]]) {
+    await search.fill(query);
+    await results(count);
+    assert.equal(await cards.locator(`.module-class[data-class="${label}"]`).count(), count);
+  }
   await search.fill("  TRanslations   &  language  ");
   await results(1);
   assert.equal(await cards.locator("h2, h3").innerText(), "Translations & Language Mesh");
@@ -137,6 +159,14 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
   await checkFilters("All");
   assert.equal(await clear.isVisible(), false);
   assert.deepEqual(await cards.locator(".module-status-badge").allInnerTexts(), order);
+  assert.equal(await cards.locator('.module-class[data-class="Free"]').count(), 23);
+  assert.equal(await cards.locator('.module-class[data-class="Mixed"]').count(), 10);
+  const pro = cards.filter({ has: page.locator('.module-class[data-class="Pro"]') });
+  assert.equal(await pro.count(), 1);
+  assert.match(await pro.locator(".module-class").innerText(), /Paid · Pro/);
+  assert.match(await pro.locator("h2").innerText(), /Trust/);
+  assert.equal(await cards.locator(".module-class").count(), 34);
+  await checkDiscovery({ page, base, primary, width, fits });
 }
 
 module.exports = { checkCatalogue };

@@ -100,6 +100,52 @@ fn routes(config: &CompiledRuntimeConfig) -> &[String] {
 }
 
 #[test]
+fn dashboard_sample_matches_worker_locks_separately_from_activation() {
+    const PREVIEW: &str = "guild-1111";
+    const EVENTS: &str = "events";
+    const MESH: &str = "translations-and-language-mesh";
+    const TRUST: &str = "trust-and-watchlist-system";
+    // Synthetic diagnostics only. No user, plan name or catalogue class can
+    // substitute for a row. Do not export routes, stored grants or identifiers
+    // for a customer or a recipient to the example.
+    let mut rows = inputs(PREVIEW, "disabled", "active");
+    rows.entitlements
+        .retain(|row| matches!(row.module_id.as_str(), EVENTS | MESH));
+    for row in &mut rows.guild_modules {
+        match row.module_id.as_str() {
+            EVENTS => row.state = "live".into(),
+            MESH => row.state = "draft".into(),
+            _ => {}
+        }
+    }
+    let service = RuntimeConfigCompilerService::new(Inputs(vec![rows]), PlanOnly);
+    let config = compiled(service.plan(PREVIEW).unwrap(), PREVIEW);
+    assert_eq!(routes(&config), [EVENTS]);
+    let sample: serde_json::Value = serde_json::from_str(include_str!(
+        "../../dashboard/app/lib/module-access.sample.json"
+    ))
+    .unwrap();
+    let projected: Vec<_> = config
+        .compiled_modules
+        .iter()
+        .filter(|row| matches!(row.module_id.as_str(), EVENTS | MESH | TRUST))
+        .map(|row| {
+            serde_json::json!({
+                "module_id": row.module_id,
+                "enabled": row.enabled,
+                "locked_by_entitlement": row.locked_by_entitlement,
+            })
+        })
+        .collect();
+    assert_eq!(projected.len(), 3);
+    let expected = serde_json::json!({
+        "guild_id": config.guild_id,
+        "compiled_modules": projected,
+    });
+    assert_eq!(sample, expected);
+}
+
+#[test]
 fn only_live_modules_with_an_allowing_explicit_state_receive_the_route_once() {
     let mut ids = catalogue::LAUNCH;
     ids.sort_unstable();

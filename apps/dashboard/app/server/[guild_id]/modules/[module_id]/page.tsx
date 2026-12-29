@@ -1,11 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireGuildContext } from "@/app/lib/server-context";
-import { ModuleCard } from "@/app/components/module-card";
-import { ChannelSelect } from "@/app/components/channel-select";
+import { ModuleOverview } from "@/app/components/module-overview";
+import { ModuleSettingsPreview } from "@/app/components/module-settings-preview";
+import { inspectModuleExample } from "@/app/lib/module-inspection";
 import { RoleSelect } from "@/app/components/role-select";
-import { WebhookAliasSelect } from "@/app/components/webhook-alias-select";
-import { PermissionHealthPanel } from "@/app/components/permission-health-panel";
 import { EmptyState } from "@/app/components/empty-state";
 import { AuditNotificationPreview } from "@/app/components/audit-notification-preview";
 import { WelcomePreview } from "@/app/components/welcome-preview";
@@ -19,8 +17,12 @@ import { verificationExample } from "@/app/lib/verification-example";
 import { responderExample, responderHealthSample } from "@/app/lib/responder-example";
 import { EventDestinationPreview } from "@/app/components/event-destination-preview";
 import { eventDestinations } from "@/app/lib/events-example";
+import { EventStudioPreview } from "@/app/components/event-studio-preview";
+import { eventStudioExample } from "@/app/lib/event-studio-example";
 import { TranslationDestinationPreview } from "@/app/components/translation-destination-preview";
 import { translationDestinations } from "@/app/lib/translation-destinations";
+import { ChannelRenamePreview } from "@/app/components/channel-rename-preview";
+import { channelRenameExample } from "@/app/lib/channel-rename-example";
 
 export default function ModuleDetailPage({
   params,
@@ -28,44 +30,50 @@ export default function ModuleDetailPage({
   params: { guild_id: string; module_id: string };
 }): JSX.Element {
   const context = requireGuildContext(params.guild_id);
-  const moduleData = context.modules.find((item) => item.moduleId === params.module_id);
+  const moduleData = context.modules.find((item) => item?.moduleId === params.module_id);
   if (!moduleData) notFound();
 
   const { moduleId, name, launchStatus } = moduleData;
   const { objects, guild } = context;
-  const health = context.moduleHealth[moduleId];
-  const features = context.moduleFeatures[moduleId] ?? [];
+  const { access, configuration } = inspectModuleExample(context, moduleId);
   const roadmap = launchStatus === "Roadmap";
   const ticket = ticketExample(context, moduleId);
+  const rename = channelRenameExample(context, moduleId);
   const welcome = welcomeExample(context, moduleId);
   const verification = verificationExample(context, moduleId);
   const responder = responderExample(context, moduleId, responderHealthSample);
   const events = moduleId === "events";
-  const destinations = events ? eventDestinations(context, moduleId) : translationDestinations(context, moduleId);
+  const eventSample = configuration ? eventStudioExample(context, moduleId) : undefined;
+  const resolveDestination = events ? eventDestinations : translationDestinations;
+  const destinations = configuration ? resolveDestination(context, moduleId) : undefined;
   const DestinationPreview = events ? EventDestinationPreview : TranslationDestinationPreview;
 
   return (
-    <div className="space-y-4">
-      <h1 className="section-title">{name} module</h1>
-      <ModuleCard module={moduleData} />
-      {roadmap || !objects || health?.moduleId !== moduleId ? (
+    <div className="module-inspector">
+      <ModuleOverview module={moduleData} guildId={guild.id} access={access} />
+      {roadmap || !objects || !configuration ? (
         <EmptyState
           title={roadmap ? "On the roadmap" : "Configuration unavailable"}
-          detail={roadmap ? "This module is not available at launch." : "There is no configuration preview for this server and module."}
+          detail={roadmap ? "This module is not available at launch." : access === "Locked"
+            ? "This server has no confirmed grant for this module in the preview."
+            : "There is no configuration preview for this server and module."}
         />
       ) : (
-        <>
-          <section className="app-card">
-            <h2 className="section-title">Feature preview</h2>
-            <ul className="mt-3 list-disc pl-5 text-sm text-slate-100">
-              {features.map((feature) => (
-                <li key={feature.id}>{feature.label} · {feature.enabled ? "On" : "Off"}</li>
-              ))}
-            </ul>
-          </section>
-          <section className="app-card space-y-3">
-            <h2 className="section-title">Routing and targets</h2>
-            <RoleSelect options={objects.roles} />
+        <div className="inspector-grid">
+          <section className="app-card inspector-routing" aria-labelledby="routing-title">
+            <h2 className="section-title" id="routing-title">Routing and targets</h2>
+            <div className="inspector-check" data-health={configuration.health.state}>
+              <h3>{configuration.health.summary}</h3>
+              <p>{configuration.health.details}</p>
+            </div>
+            {configuration.roleNames ? (
+              <div>
+                <RoleSelect key={guild.id + "/" + moduleId} roleNames={configuration.roleNames} />
+                <p className="section-subtitle mt-1">Trying a role here won’t change permissions.</p>
+              </div>
+            ) : (
+              <p className="section-subtitle">Role choices unavailable</p>
+            )}
             {events || moduleId === "translations-and-language-mesh" ? (
               destinations ? (
                 <DestinationPreview key={guild.id} destinations={destinations} />
@@ -75,20 +83,17 @@ export default function ModuleDetailPage({
                   detail="Check the server’s channels and webhook aliases before choosing a destination."
                 />
               )
-            ) : (
-              <>
-                <ChannelSelect options={objects.channels} />
-                <WebhookAliasSelect aliases={objects.webhookAliases} moduleId={moduleId} />
-              </>
-            )}
+            ) : null}
           </section>
-          <PermissionHealthPanel checks={health.checks} moduleName={name} />
-        </>
+          <ModuleSettingsPreview moduleName={name} features={configuration.features} health={configuration.health} />
+        </div>
       )}
+      {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
       {moduleId === "activity-and-audit-logging" && launchStatus === "Launch" && objects && moduleData.status ? (
         <AuditNotificationPreview />
       ) : null}
       {ticket ? <TicketPanelPreview key={guild.id} example={ticket} /> : null}
+      {rename ? <ChannelRenamePreview key={guild.id} example={rename} /> : null}
       {showModerationExample(context, moduleId) ? (
         <div data-example="moderation-hierarchy">
           <ModerationPreview key={guild.id} />
@@ -117,9 +122,6 @@ export default function ModuleDetailPage({
           </div>
         </section>
       ) : null}
-      <Link href={`/server/${guild.id}/modules`} className="inline-flex min-h-11 items-center text-sm text-cyan-200 underline">
-        Back to modules
-      </Link>
     </div>
   );
 }

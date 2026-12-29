@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import "./globals.css";
 import "./catalogue.css";
+import "./inspector.css";
 
 export const metadata = {
   title: "TJARVIS",
-  description: "TJARVIS dashboard scaffold",
+  description: "Explore TJARVIS server modules, access and setup in a read-only preview.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }): JSX.Element {

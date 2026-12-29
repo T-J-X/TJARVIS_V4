@@ -10,6 +10,15 @@ pub struct RelayScope<'a> {
     pub target_guild_id: &'a str,
 }
 
+/// Independent platform result for the incident switch
+/// `cross_server_alliance.disable_global` at one trusted evaluation instant.
+/// A guild's enabled flag cannot establish that this global stop is clear.
+#[derive(Clone, Copy)]
+pub struct GlobalRelayStop {
+    pub disabled: Option<bool>,
+    pub as_of: SystemTime,
+}
+
 #[derive(Clone, Copy)]
 pub struct AllianceState<'a> {
     pub alliance_id: &'a str,
@@ -65,10 +74,15 @@ pub struct BilateralConsent {
 pub fn relay_consent(
     scope: RelayScope<'_>,
     as_of: SystemTime,
+    global_stop: Option<GlobalRelayStop>,
     alliance: Option<AllianceState<'_>>,
     source: Option<RelayMembership<'_>>,
     target: Option<RelayMembership<'_>>,
 ) -> Option<BilateralConsent> {
+    let stop = global_stop?;
+    if stop.as_of != as_of || stop.disabled != Some(false) {
+        return None;
+    }
     let alliance = alliance?;
     let RelayScope {
         alliance_id,
@@ -100,6 +114,10 @@ mod tests {
         alliance_id: "alliance-1",
         source_guild_id: "guild-a",
         target_guild_id: "guild-b",
+    };
+    const CLEAR: GlobalRelayStop = GlobalRelayStop {
+        disabled: Some(false),
+        as_of: UNIX_EPOCH,
     };
     const ALLIANCE: AllianceState<'static> = AllianceState {
         alliance_id: SCOPE.alliance_id,
@@ -137,7 +155,7 @@ mod tests {
             ..SCOPE
         };
         for (scope, from, to) in [(SCOPE, a, b), (reverse, b, a)] {
-            let result = relay_consent(scope, UNIX_EPOCH, alliance, from, to);
+            let result = relay_consent(scope, UNIX_EPOCH, Some(CLEAR), alliance, from, to);
             assert_eq!(result.is_some(), expected);
         }
     }
@@ -239,7 +257,31 @@ mod tests {
                 ..A
             };
             let b = RelayMembership { guild_id: id, ..B };
-            assert!(relay_consent(scope, UNIX_EPOCH, Some(ALLIANCE), Some(a), Some(b)).is_none());
+            assert!(relay_consent(
+                scope,
+                UNIX_EPOCH,
+                Some(CLEAR),
+                Some(ALLIANCE),
+                Some(a),
+                Some(b),
+            )
+            .is_none());
+        }
+    }
+
+    #[test]
+    fn global_stop_requires_explicit_clearance_for_the_evaluation_instant() {
+        let check = |stop| relay_consent(SCOPE, UNIX_EPOCH, stop, Some(ALLIANCE), Some(A), Some(B));
+        assert!(check(Some(CLEAR)).is_some());
+        assert!(check(None).is_none());
+        for disabled in [Some(true), None] {
+            let stop = GlobalRelayStop { disabled, ..CLEAR };
+            assert!(check(Some(stop)).is_none());
+        }
+        let tick = Duration::from_secs(1);
+        for as_of in [UNIX_EPOCH - tick, UNIX_EPOCH + tick] {
+            let stop = GlobalRelayStop { as_of, ..CLEAR };
+            assert!(check(Some(stop)).is_none());
         }
     }
 
@@ -251,7 +293,11 @@ mod tests {
             let a = RelayMembership { as_of, ..A };
             both_directions(Some(alliance), Some(A), Some(B), false);
             both_directions(Some(ALLIANCE), Some(a), Some(B), false);
-            assert!(relay_consent(SCOPE, as_of, Some(ALLIANCE), Some(A), Some(B)).is_none());
+            let clear = GlobalRelayStop { as_of, ..CLEAR };
+            assert!(
+                relay_consent(SCOPE, as_of, Some(clear), Some(ALLIANCE), Some(A), Some(B))
+                    .is_none()
+            );
         }
     }
 }

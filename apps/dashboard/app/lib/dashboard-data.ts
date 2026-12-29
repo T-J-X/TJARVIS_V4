@@ -40,7 +40,7 @@ export interface ModuleManifest {
   hasWarnings: boolean;
   category: string;
   launchStatus: "Launch" | "Roadmap";
-  pricingClass: string;
+  pricingClass: "Free" | "Mixed" | "Pro" | "Roadmap Only";
   requiredPermissions: string[];
   requiredIntents: string[];
   optionalIntents: string[];
@@ -65,6 +65,12 @@ export interface PermissionHealthItem {
   effectiveLevel?: PermissionLevel;
   hardDenied?: boolean;
   softWarning?: boolean;
+}
+
+// A publishing prerequisite can block publication while the supplied
+// read level is still View. Never present an effective level after a denial.
+export function permissionDisplayLevel(item: PermissionHealthItem) {
+  return item.hardDenied ? "Blocked" : item.effectiveLevel ?? "Unavailable";
 }
 
 export interface ModuleFeature {
@@ -94,9 +100,9 @@ export interface AuditLogRecord {
 
 export type ModuleListing = Pick<
   ModuleManifest,
-  "moduleId" | "name" | "summary" | "category" | "featureCount" | "launchStatus"
+  "moduleId" | "name" | "summary" | "category" | "featureCount" | "launchStatus" | "pricingClass"
 > & {
-  status?: Pick<ModuleManifest, "state" | "healthState" | "hasWarnings" | "lastUpdated">;
+  status?: Pick<ModuleManifest, "enabled" | "state" | "healthState" | "hasWarnings" | "lastUpdated">;
 };
 
 export interface DashboardContext {
@@ -281,6 +287,7 @@ export interface AccessCheck {
 }
 
 export const operationsGuildId = "guild-1111";
+export const operationsGeneralChannelId = "c-1";
 
 export const guilds: GuildSummary[] = [
   {
@@ -480,7 +487,7 @@ const moduleCatalogueSeed: ModuleManifest[] = [
     hasWarnings: false,
     category: "Events",
     launchStatus: "Launch",
-    pricingClass: "Pro",
+    pricingClass: "Mixed",
     requiredPermissions: ["CREATE_EVENTS", "MANAGE_EVENTS"],
     requiredIntents: ["GUILD_MESSAGES", "GUILD_SCHEDULED_EVENTS"],
     optionalIntents: ["GUILD_MEMBERS"],
@@ -1386,8 +1393,8 @@ const setupStateSeed: GuildSetupState[] = [
         {
           scope: "module",
           capability: "discord.webhooks.manage",
-          message: "Webhook management for translations is missing in seed checks.",
-          fixHint: "Wire webhook alias placeholder config in scaffold.",
+          message: "Webhook management for translations is missing.",
+          fixHint: "Check the bot’s channel permissions and the webhook alias before publishing.",
           severity: "warning",
           blocking: true,
           requestedLevel: "Publish",
@@ -1474,7 +1481,7 @@ const serverObjectsSeed = {
     { id: "r-3", name: "Viewer" },
   ] as PlaceholderObject[],
   channels: [
-    { id: "c-1", name: "#general" },
+    { id: operationsGeneralChannelId, name: "#general" },
     { id: "c-2", name: "#announcements" },
     { id: "c-3", name: "#alerts" },
   ] as PlaceholderObject[],
@@ -1537,8 +1544,8 @@ export const getGuildFounderAccess = (guildId: string): FounderAccessSummary => 
 
 // The catalogue is shared. Only this explicit synthetic workspace has a
 // setup snapshot, status, feature settings and synced object previews.
-function listing({ moduleId, name, summary, category, featureCount, launchStatus }: ModuleManifest): ModuleListing {
-  return { moduleId, name, summary, category, featureCount, launchStatus };
+function listing({ moduleId, name, summary, category, featureCount, launchStatus, pricingClass }: ModuleManifest): ModuleListing {
+  return { moduleId, name, summary, category, featureCount, launchStatus, pricingClass };
 }
 
 const catalogue = modulesSeed.map(listing);
@@ -1553,8 +1560,8 @@ const workspacePreview = {
     { title: "Avg latency", value: "120ms" },
   ],
   modules: modulesSeed.map((module) => {
-    const { state, healthState, hasWarnings, lastUpdated } = module;
-    return { ...listing(module), status: { state, healthState, hasWarnings, lastUpdated } };
+    const { enabled, state, healthState, hasWarnings, lastUpdated } = module;
+    return { ...listing(module), status: { enabled, state, healthState, hasWarnings, lastUpdated } };
   }),
   moduleHealth: moduleHealthSeed,
   moduleFeatures: moduleFeatureSeed,

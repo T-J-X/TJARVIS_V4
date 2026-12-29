@@ -1,5 +1,7 @@
-//! Metadata-only preflight for the initial private review post.
-//! The caller keeps applicant answers and reviewer notes outside this check.
+//! Offline metadata checks for application drafts and initial private review.
+//! The caller keeps applicant answers and reviewer notes outside both checks.
+
+pub mod draft;
 
 use std::{fmt, time::SystemTime};
 

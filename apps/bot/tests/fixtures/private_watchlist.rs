@@ -27,6 +27,7 @@ struct Evidence {
     feature_enabled: Option<bool>,
     role: Option<WatchlistRoleCheck<'static>>,
     entry: Option<WatchlistEntry<'static>>,
+    second_entry: Option<WatchlistEntry<'static>>,
 }
 
 fn local(guild_id: &'static str) -> Evidence {
@@ -42,6 +43,7 @@ fn local(guild_id: &'static str) -> Evidence {
             authorized: true,
             as_of: now(),
         }),
+        second_entry: None,
         entry: Some(WatchlistEntry {
             guild_id,
             user_id: SUBJECT,
@@ -97,7 +99,10 @@ impl Dispatcher for Probe {
             |scope, subject| {
                 assert!(scope == guild && subject == SUBJECT);
                 assert!(self.seen.replace(NoMatch) == NoLookup);
-                self.evidence.entry
+                self.evidence
+                    .entry
+                    .into_iter()
+                    .chain(self.evidence.second_entry)
             },
         );
         if private.is_some() {
@@ -218,6 +223,28 @@ fn replay_requires_fresh_viewer_authority_even_on_a_founder_labelled_plan() {
 }
 
 #[test]
+fn ambiguous_results_remain_private_and_require_authority_before_lookup() {
+    let config = plan(rows("guild-a", 1, "live", &["active"]));
+    let event = update("guild-a");
+    let valid = local("guild-a");
+    let duplicate = Evidence {
+        second_entry: valid.entry,
+        ..valid
+    };
+    check(&config, &event, valid, Matched);
+    check(&config, &event, duplicate, NoMatch);
+    check(
+        &config,
+        &event,
+        Evidence {
+            role: None,
+            ..duplicate
+        },
+        NoLookup,
+    );
+}
+
+#[test]
 fn the_same_subject_in_two_guilds_needs_both_local_authority_and_a_current_local_row() {
     let config = plan(rows("guild-b", 1, "live", &["active"]));
     let event = update("guild-b");
@@ -227,7 +254,7 @@ fn the_same_subject_in_two_guilds_needs_both_local_authority_and_a_current_local
     check(&config, &event, Evidence { role: a.role, ..b }, NoLookup);
     let row = b.entry.unwrap();
     for entry in [
-        None, // Ambiguous or absent lookup results yield no record.
+        None,
         a.entry,
         Some(WatchlistEntry {
             user_id: VIEWER,

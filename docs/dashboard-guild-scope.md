@@ -20,11 +20,18 @@ module access before any real data or changes are enabled. See
 - [x] All 35 cards are visible. The 34 launch links preserve the server.
   Unknown modules return 404. Music stays on the roadmap. A known module
   without matching configuration shows an empty state.
-- [x] Each catalogue filter has a stable name, a separate count with
-  singular or plural units, and a pressed state. Tab reaches the first
-  filter from search. Space and Enter select filters without moving
-  focus. Counts describe each status across the selected server, while
-  the results line reflects the current search.
+- [x] Tab moves through search, the category selector, grid and list
+  controls and the status filters. Each status button has a stable name,
+  a pressed state and a count for the whole server. Combine a literal
+  search with one category and status. The results line announces
+  matches, including zero. Clear returns focus to search and keeps the
+  chosen layout. Switching servers resets the layout and filters.
+- [x] Search for **Free**, **Mixed** or **Paid** to find catalogue
+  classes. Both fixtures match the 35 public Axum entries by ID,
+  category, launch status and class. These labels describe the
+  registry. They grant no access and set no commercial terms.
+- [x] The setup summary and its link follow the selected server.
+  The header shows a single founder label only for the active sample.
 - [x] Events and Translations show only their matching sample aliases and
   the shared alias in the scoped preview. Browsing aliases cannot authorize
   delivery. No test sends a Discord request or performs a write.
@@ -39,6 +46,65 @@ module access before any real data or changes are enabled. See
   keep their disabled status while showing local examples. Switching
   servers removes all choices and sample text. Neither example provides
   an action, saves a draft or uses a member record.
+
+## Compare server access
+
+Open **Access** in the read-only preview. The summary lists only the
+decisions that also appear in the [module inspector](#inspect-a-module).
+It does not query customer accounts or grant permissions.
+
+- [x] Acme Operations has two included modules, one locked module and 31
+  launch modules without access data. Music is outside the count. A
+  missing decision cannot be inferred from the server tier or class.
+- [x] Open Translations from its row. Check that it remains included
+  and disabled. The sample requests Publish, has View and blocks
+  publishing. The server health count refers to online members.
+- [x] Switch to Creator Hub and reopen **Access**. Its own health counts
+  remain visible. It has no module decisions or permission snapshot.
+  Check the page and component responses with forged role parameters.
+- [x] Navigate back by keyboard or touch. Compare the summary with the
+  three inspector pages. Check the catalogue and setup links stay within
+  the selected server.
+
+Run `node --test tests/server-access.test.cjs` from `apps/dashboard`
+and the [loopback suites](#reproduce).
+
+## Inspect a module
+
+The first server has three access examples. Open **Modules**, inspect a
+card and check the status, activation and access separately.
+
+| Example | Module | Preview access | What to check |
+| --- | --- | --- | --- |
+| Events | Enabled | Included | Edit requested and effective. Only the event destination and shared aliases appear. |
+| Translations | Disabled | Included | Setup needs attention. Selecting Admin leaves the requested Publish level at an effective View. |
+| Trust and Watchlist | Disabled | Locked | The paid class and the server’s Founder label confer no access. No routing form appears. |
+
+Tickets has no access sample. Its separate panel example stays read-only.
+The second server has no module status or access sample. Neither server
+can open Music for configuration.
+
+- [x] Compare the synthetic server ID, module IDs, activation and lock
+  flags with the worker plan. The fixture contains no customer identity,
+  grant records or routing instructions.
+- [x] Check duplicate, missing, contradictory and foreign records. Keep
+  conflicting health details out of the catalogue and inspector.
+- [x] Check HTML and streamed responses with self-asserted roles. Keep
+  role, channel and alias identifiers out of the controls. A role choice
+  affects only the local picker. It cannot change permissions or settings.
+- [x] Tab from the scoped back link to the picker at four viewport sizes
+  and repeat the layout check with enlarged text.
+
+Run these checks from the workspace root with the locked dependencies
+available, then run the [loopback suites](#reproduce).
+
+```sh
+cargo test --offline --locked -p tjarvis-worker --test catalogue_routing dashboard_sample
+pnpm --dir apps/dashboard run test
+```
+
+No live permission or entitlement decision is available here. A customer
+view still needs authenticated server and module results from the API.
 
 ## Platform administration
 

@@ -32,6 +32,12 @@ function identities(rows: PlaceholderObject[], fields: string[]) {
   return ids;
 }
 
+export function exampleObjectNames(items: PlaceholderObject[]) {
+  const ids = identities(items, ["id", "name"]);
+  if (!ids?.size || items.some(item => ids.has(item.name))) return undefined;
+  return items.map(item => item.name);
+}
+
 // Server-side display data for local examples only. No configured route,
 // permission, entitlement, intent or delivery readiness is inferred here.
 export function destinationExample(context: DashboardContext, moduleId: "events" | "translations-and-language-mesh") {

@@ -27,6 +27,13 @@ branches and open reviews before editing. The coordinator owns shared
 access, billing, routing and persistence contracts. Assign module owners
 disjoint work and rotate independent review and QA within available slots.
 
+Use the [flagship acceptance queue](TASKS.md#flagship-acceptance-queue) for
+Events and Translations. Compare each dashboard state with its V4 source
+and record phone and desktop viewport captures from the local build.
+Keep display tiers, module grants, activation and Discord permissions
+distinct. Follow the [component patterns](implementation/23-dashboard-component-patterns.md)
+for typography, controls, keyboard focus and touch targets.
+
 ## Must read
 
 - `README.md`

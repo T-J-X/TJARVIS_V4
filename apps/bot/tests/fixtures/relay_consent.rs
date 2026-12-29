@@ -1,15 +1,21 @@
 //! Synthetic consent checks only. One source frame, two current worker plans.
 //! No message body, admission secret, delivery, audit write or enforcement.
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::{
     dispatch_compiled, frame, json, plan, rows, Capability, Cell, CompiledRuntimeConfig,
     DispatchContext, DispatchResult, Dispatcher, Event,
 };
-use tjarvis_modules::alliance::{relay_consent, AllianceState, RelayMembership, RelayScope};
+use tjarvis_modules::alliance::{
+    relay_consent, AllianceState, GlobalRelayStop, RelayMembership, RelayScope,
+};
 
 const MODULE: &str = "cross-server-alliance-tools";
 const ID: &str = "fixture-alliance";
+const CLEAR: GlobalRelayStop = GlobalRelayStop {
+    disabled: Some(false),
+    as_of: UNIX_EPOCH,
+};
 const ACTIVE: AllianceState<'static> = AllianceState {
     alliance_id: ID,
     status: "active",
@@ -57,8 +63,11 @@ impl Endpoint<'_> {
             .compiled_modules
             .iter()
             .filter(|m| m.module_id == MODULE);
+        // The destination has no dispatch call. Screen for the worker's
+        // version range here too. This cannot prove authenticity or freshness.
         plan.guild_id.as_str() == self.guild
             && plan.version > 0
+            && i64::try_from(plan.version).is_ok()
             && self.enabled == Some(true)
             && entries
                 .next()
@@ -91,6 +100,8 @@ struct Probe<'a> {
     source: Endpoint<'a>,
     target: Endpoint<'a>,
     alliance: AllianceState<'static>,
+    as_of: SystemTime,
+    global_stop: Option<GlobalRelayStop>,
     seen: Cell<Observation>,
 }
 
@@ -115,7 +126,8 @@ impl Dispatcher for Probe<'_> {
             };
             let consent = relay_consent(
                 scope,
-                UNIX_EPOCH,
+                self.as_of,
+                self.global_stop,
                 Some(self.alliance),
                 Some(self.source.member),
                 Some(self.target.member),
@@ -137,6 +149,18 @@ fn check(
     alliance: AllianceState<'static>,
     expected: Observation,
 ) {
+    check_at(source, target, alliance, UNIX_EPOCH, Some(CLEAR), expected);
+}
+
+#[track_caller]
+fn check_at(
+    source: Endpoint<'_>,
+    target: Endpoint<'_>,
+    alliance: AllianceState<'static>,
+    as_of: SystemTime,
+    global_stop: Option<GlobalRelayStop>,
+    expected: Observation,
+) {
     let event = frame(
         "MESSAGE_CREATE",
         json!({"guild_id": source.guild, "channel_id": "source", "id": "fixture"}),
@@ -151,6 +175,8 @@ fn check(
         source,
         target,
         alliance,
+        as_of,
+        global_stop,
         seen: Cell::new(Unrouted),
     };
     // The destination is checked as a plan only. Never forward the source event.
@@ -252,5 +278,58 @@ fn replay_rechecks_each_membership_and_emergency_stop_in_both_directions() {
             },
             Withheld,
         );
+    }
+}
+
+#[test]
+fn global_stop_blocks_both_directions_until_a_current_clear_result() {
+    let left = plan(rows("a", 1, "live", &["active"]));
+    let right = plan(rows("b", 1, "live", &["active"]));
+    let mut a = endpoint("a", "b", &left);
+    let mut b = endpoint("b", "a", &right);
+    both(a, b, ACTIVE, Confirmed);
+
+    // The subscriptions stay live. Refresh the local evidence independently.
+    let retry = UNIX_EPOCH + Duration::from_secs(1);
+    a.member.as_of = retry;
+    b.member.as_of = retry;
+    let alliance = AllianceState {
+        as_of: retry,
+        ..ACTIVE
+    };
+    let clear = GlobalRelayStop {
+        as_of: retry,
+        ..CLEAR
+    };
+    for (source, target) in [(a, b), (b, a)] {
+        for stop in [
+            None,
+            Some(CLEAR),
+            Some(GlobalRelayStop {
+                disabled: None,
+                ..clear
+            }),
+            Some(GlobalRelayStop {
+                disabled: Some(true),
+                ..clear
+            }),
+        ] {
+            check_at(source, target, alliance, retry, stop, Withheld);
+        }
+        check_at(source, target, alliance, retry, Some(clear), Confirmed);
+    }
+}
+
+#[test]
+fn target_plan_must_fit_the_worker_version_range_before_consent() {
+    let left = plan(rows("a", 1, "live", &["active"]));
+    let mut right = plan(rows("b", i64::MAX - 1, "live", &["active"]));
+    let limit = i64::MAX as u64;
+    assert_eq!(right.version, limit);
+    let source = endpoint("a", "b", &left);
+    check(source, endpoint("b", "a", &right), ACTIVE, Confirmed);
+    for version in [0, limit + 1, u64::MAX] {
+        right.version = version;
+        check(source, endpoint("b", "a", &right), ACTIVE, NotChecked);
     }
 }

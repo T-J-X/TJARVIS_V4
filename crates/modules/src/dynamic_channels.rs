@@ -1,7 +1,7 @@
 //! Offline eligibility for one already rendered dynamic channel name.
 
 use std::fmt;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 /// The caller resolves the unique live template for this guild and channel.
 /// Supply the last successful name and timestamp together, including across
@@ -74,26 +74,34 @@ fn usable_name(name: &str) -> bool {
     !name.trim().is_empty() && !name.chars().any(char::is_control)
 }
 
-/// Compare final names exactly. The caller validates Discord name rules,
-/// supplies trusted live access and complete history, and resolves any 429
-/// reset through the platform. Missing or stale targets cannot qualify.
-///
-/// Selection does not reserve a rename. The delivery layer must recheck
-/// current state and elapsed time per channel and atomically claim the key.
-/// Different windows can still be less than 600 seconds apart.
-pub fn select_rename(
+/// Timing and comparison only. A zero wait does not authorize delivery.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RenameCadence {
+    pub minimum_interval: Duration,
+    /// Time left on the configured interval, independent of Discord resets.
+    pub remaining: Duration,
+    /// True only when the render differs from both known names.
+    pub name_changed: bool,
+    /// Current platform confirmation for this target. No reset time is inferred.
+    pub rate_limits_clear: bool,
+}
+
+/// Inspect one current, authorized destination. The caller checks viewer
+/// access and supplies the same validated inputs as for [`select_rename`].
+/// Missing or inconsistent evidence yields no diagnostic. The result contains
+/// no names, identifiers or queue key and cannot be used to select a rename.
+pub fn rename_cadence(
     trusted_guild_id: &str,
     template: ChannelTemplate<'_>,
     target: Option<SyncedChannel<'_>>,
     render: RenderedName<'_>,
     window: UpdateWindow<'_>,
-) -> Option<RenameCandidate> {
+) -> Option<RenameCadence> {
     let target = target?;
     if !template.enabled
         || !template.is_current
         || !target.is_current
         || !target.can_manage
-        || !window.rate_limits_clear
         || template.min_refresh_seconds < 600
     {
         return None;
@@ -122,24 +130,44 @@ pub fn select_rename(
         return None;
     }
 
-    if !usable_name(target.current_name)
-        || !usable_name(render.name)
-        || render.name == target.current_name
-    {
+    if !usable_name(target.current_name) || !usable_name(render.name) {
         return None;
     }
-    match (template.last_rendered_name, template.last_updated_at) {
-        (None, None) => {}
-        (Some(previous), Some(updated_at)) => {
+    let minimum_interval = Duration::from_secs(template.min_refresh_seconds as u64);
+    let remaining = match (template.last_rendered_name, template.last_updated_at) {
+        (None, None) => Duration::ZERO,
+        (Some(previous), Some(updated_at)) if usable_name(previous) => {
             let elapsed = window.now.duration_since(updated_at).ok()?;
-            if !usable_name(previous)
-                || render.name == previous
-                || elapsed.as_secs() < template.min_refresh_seconds as u64
-            {
-                return None;
-            }
+            minimum_interval.saturating_sub(elapsed)
         }
         _ => return None,
+    };
+    Some(RenameCadence {
+        minimum_interval,
+        remaining,
+        name_changed: render.name != target.current_name
+            && template.last_rendered_name != Some(render.name),
+        rate_limits_clear: window.rate_limits_clear,
+    })
+}
+
+/// Compare final names exactly. The caller validates Discord name rules,
+/// supplies trusted live access and complete history, and resolves any 429
+/// reset through the platform. Missing or stale targets cannot qualify.
+///
+/// Selection does not reserve a rename. The delivery layer must recheck
+/// current state and elapsed time per channel and atomically claim the key.
+/// Different windows can still be less than 600 seconds apart.
+pub fn select_rename(
+    trusted_guild_id: &str,
+    template: ChannelTemplate<'_>,
+    target: Option<SyncedChannel<'_>>,
+    render: RenderedName<'_>,
+    window: UpdateWindow<'_>,
+) -> Option<RenameCandidate> {
+    let cadence = rename_cadence(trusted_guild_id, template, target, render, window)?;
+    if !cadence.rate_limits_clear || !cadence.name_changed || !cadence.remaining.is_zero() {
+        return None;
     }
 
     Some(RenameCandidate {
@@ -153,7 +181,7 @@ pub fn select_rename(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, UNIX_EPOCH};
+    use std::time::UNIX_EPOCH;
 
     const TEMPLATE: ChannelTemplate<'static> = ChannelTemplate {
         guild_id: "guild-a",
@@ -187,6 +215,79 @@ mod tests {
         bucket_time: WINDOW.bucket_time,
         name: "Local time 10:30",
     };
+
+    #[test]
+    fn cadence_preserves_the_exact_remaining_interval() {
+        let template = ChannelTemplate {
+            min_refresh_seconds: 900,
+            last_rendered_name: Some("earlier"),
+            last_updated_at: Some(UNIX_EPOCH),
+            ..TEMPLATE
+        };
+        let interval = Duration::from_secs(900);
+        let tick = Duration::from_micros(1);
+        for (elapsed, expected) in [
+            (Duration::from_secs(600), Duration::from_secs(300)),
+            (interval - tick, tick),
+            (interval, Duration::ZERO),
+            (interval + tick, Duration::ZERO),
+        ] {
+            let window = UpdateWindow {
+                now: UNIX_EPOCH + elapsed,
+                ..WINDOW
+            };
+            let view =
+                rename_cadence(TEMPLATE.guild_id, template, Some(TARGET), RENDER, window).unwrap();
+            assert_eq!(view.minimum_interval, interval);
+            assert_eq!(view.remaining, expected);
+            let candidate =
+                select_rename(TEMPLATE.guild_id, template, Some(TARGET), RENDER, window);
+            assert_eq!(candidate.is_some(), expected.is_zero());
+        }
+    }
+
+    #[test]
+    fn a_zero_wait_is_independent_of_name_changes_and_platform_limits() {
+        for (name, clear, changed) in [
+            (TARGET.current_name, true, false),
+            (RENDER.name, false, true),
+            (RENDER.name, true, true),
+        ] {
+            let render = RenderedName { name, ..RENDER };
+            let window = UpdateWindow {
+                rate_limits_clear: clear,
+                ..WINDOW
+            };
+            let view =
+                rename_cadence(TEMPLATE.guild_id, TEMPLATE, Some(TARGET), render, window).unwrap();
+            assert_eq!(view.minimum_interval, Duration::from_secs(600));
+            assert!(view.remaining.is_zero());
+            assert_eq!(view.name_changed, changed);
+            assert_eq!(view.rate_limits_clear, clear);
+            let candidate =
+                select_rename(TEMPLATE.guild_id, TEMPLATE, Some(TARGET), render, window);
+            assert_eq!(candidate.is_some(), clear && changed);
+        }
+    }
+
+    #[test]
+    fn cadence_requires_current_authority_and_complete_history() {
+        let inspect =
+            |template, target| rename_cadence(TEMPLATE.guild_id, template, target, RENDER, WINDOW);
+        assert!(inspect(TEMPLATE, None).is_none());
+        let mut denied = TARGET;
+        denied.can_manage = false;
+        assert!(inspect(TEMPLATE, Some(denied)).is_none());
+        let mut template = TEMPLATE;
+        template.last_rendered_name = Some(RENDER.name);
+        assert!(inspect(template, Some(TARGET)).is_none());
+        template.last_updated_at = Some(WINDOW.now + Duration::from_secs(1));
+        assert!(inspect(template, Some(TARGET)).is_none());
+        template.last_updated_at = Some(WINDOW.now);
+        let view = inspect(template, Some(TARGET)).unwrap();
+        assert!(!view.name_changed);
+        assert_eq!(view.remaining, view.minimum_interval);
+    }
 
     #[test]
     fn changing_values_in_one_window_share_a_private_delivery_key() {
@@ -234,6 +335,7 @@ mod tests {
                 template_hash,
                 ..RENDER
             };
+            assert!(rename_cadence(guild_id, template, Some(target), render, WINDOW).is_none());
             assert!(select_rename(guild_id, template, Some(target), render, WINDOW).is_none());
         }
     }

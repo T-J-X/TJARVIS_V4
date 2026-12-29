@@ -83,8 +83,22 @@ only one side cannot authorize a private lookup.
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch private_watchlist`. Replay a member update after revocation and use the same subject in two guilds. The callback must acknowledge a match and a miss identically. |
 | Confidentiality | A match is sensitive. Keep it out of public responses, logs and metrics. No reasons, trust signals or scores enter this check. It stores and sends nothing. |
 
+### Ambiguous private lookups
+
 The [schema](../implementation/high-risk-schemas/trust-watchlist-schema.md)
-allows multiple entries and a null expiry. Until those cases are defined,
-return no record for an ambiguous lookup and withhold a match for an
-unknown expiry. Role resolution, retention, audit routing and human review
+allows multiple entries per guild and member. The check asks for candidates
+only after verifying the update and reviewer evidence. A second candidate
+stops evaluation, even if both entries agree or only one appears active.
+The check chooses no winner by order or status. An unknown expiry still
+withholds the match.
+
+The caller must supply complete evidence for the exact lookup. An `Option`
+works when the source has already established uniqueness. Return no candidates
+if the lookup failed or completeness is uncertain. The check cannot detect
+omitted entries. Role resolution, retention, audit routing and human review
 remain open. This check cannot authorise enforcement or score a member.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test watchlist_candidates`.
+The [retry test](../crates/modules/tests/watchlist_candidates.rs)
+checks that a stale reviewer causes no lookup. After an authority refresh,
+the second candidate still stops the read, in either order.

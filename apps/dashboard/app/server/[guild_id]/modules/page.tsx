@@ -7,13 +7,12 @@ export default function ModulesPage({ params }: { params: { guild_id: string } }
   return (
     <div className="catalogue">
       <header className="catalogue-hero">
-        <p>Server modules</p>
         <h1>Module Control Centre</h1>
         <span>{context.modules.some((module) => module.status)
-          ? "See what’s active and what needs setup."
+          ? "Browse free, mixed and paid modules."
           : "Setup details are unavailable for this server."}</span>
       </header>
-      <ModuleControlCentre guildId={context.guild.id} modules={context.modules} moduleHealth={context.moduleHealth} />
+      <ModuleControlCentre context={context} />
     </div>
   );
 }

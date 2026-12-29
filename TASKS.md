@@ -1,10 +1,9 @@
 # V4 work queue
 
-Use `main` in the private `T-J-X/TJARVIS_V4` repository as the source of
-truth. On 2026-12-28 the verified signed main was
-`485b715e7f83bc163efecef0dc9d7e1dcf83eb6a` with tree
-`e466884dae2c6c9b9707ba1badd3777359a68664`, after the final delivered
-source increments 94–96. The hosted
+Use `main` in `T-J-X/TJARVIS_V4` as the source of truth. On 2026-12-29
+the verified signed main was `2159ca89201430b3362663623548977e5d79f181`
+with tree `c4b97adc3c53202e994c88e4b85f9c039c9877d2`, including
+the copyright notice. The earlier
 [monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52229520032)
 passed. Recheck the head and open reviews before editing or signing.
 Queued changes can advance independently.
@@ -21,7 +20,7 @@ does not establish acceptance, deployment or customer availability.
 | --- | --- |
 | Access | Retain [selective access](docs/access-boundaries.md), [anonymous API](docs/anonymous-api-access.md) and [compiled routing](docs/compiled-gateway.md) safeguards. |
 | Modules | [Worker-to-bot tests](docs/catalogue-routing-tests.md) cover all 35 entries. A mock callback verifies routing only. Audit and Bump Reminders have no supported Discord wire. Music stays on the roadmap. |
-| Dashboard | Run `pnpm --dir apps/dashboard run test` with a populated Cargo cache, then `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
+| Dashboard | [Compare the inspector with the worker](docs/dashboard-guild-scope.md#inspect-a-module). Run `pnpm --dir apps/dashboard run test` with a populated Cargo cache, then `test:guild-scope` and `test:admin-access` on one loopback build. Unknown servers stop and platform administration shows no records. |
 | API | Compare the catalogue with all 35 manifest entries. The dashboard suite checks 11 anonymous reads and seven blocked actions. [Client checks](docs/anonymous-api-access.md#dashboard-response-checks) reject invalid recipients in returned rules. Before transport they block wildcard guilds on 15 routes and wildcard module targets on three actions. |
 | Gateway | Check [raw payload identifiers](docs/gateway-normalization.md#raw-payload-identifiers), [message content](docs/gateway-normalization.md#message-content) and [thread metadata](docs/gateway-normalization.md#thread-metadata) with `gateway_duplicate_scope` and `compiled_scope`, then `shard_frames`, `shard_routing` and `reconnect_policy`. Review the two shard API return types before upgrading callers. |
 | Dispatch | Recheck [nested actor IDs](docs/gateway-normalization.md#nested-user-and-author-ids) and [interaction message IDs](docs/gateway-normalization.md#interaction-message-source) through compiled handlers. Check the [worker version range](docs/compiled-gateway.md#worker-version-range) before selecting a handler. |
@@ -34,22 +33,45 @@ does not establish acceptance, deployment or customer availability.
   the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
   in a fresh build directory, followed by the applicable browser suites.
   Verify the README images against the rendered preview if the dashboard changes.
-- **Access.** Extend the [receipt and routing checks](docs/access-boundaries.md)
-  to edits and deletes of recorded one-way copies. Recompile after revocation
-  and at expiry. Check that Utilities keeps its own grant and that viewer
-  permissions cannot reactivate Translations. Keep customer authentication
-  and invalidation of cached plans separate.
+- **Access.** Run the [recorded copy checks](docs/access-boundaries.md#recorded-native-copies)
+  after changes to dispatch or receipt handling. Test fresh plans after
+  revocation and at expiry. Check that Utilities keeps its own grant and that
+  viewer permissions cannot reactivate Translations. Customer authentication
+  and invalidation of cached plans remain separate requirements.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
   and the catalogue differences below before enabling real access.
   Absent or ambiguous grants stay locked.
+- **Server access.** [Compare the access summary](docs/dashboard-guild-scope.md#compare-server-access)
+  with the inspector on both sample servers. A missing decision cannot
+  become a grant. Check the requested and effective levels separately.
 - **Module work.** Follow the [locked build order](README.md#build-order-lock).
-  Retest the [eight example modules](implementation/28-codex-workspace-setup.md#reproduce-checks)
+  Retest the [nine example modules](implementation/28-codex-workspace-setup.md#reproduce-checks)
   when switching servers. Include disabled Moderation, welcome and goodbye
-  messages and the Events destination picker. Next, check how one sample
-  event appears on a card, in a channel, at signup, on a waitlist and as a
-  reminder. Keep actions disabled while prerequisites are open.
+  messages and the Events destination picker. Confirm that the
+  [five workshop views](modules/07-events.md#explore-an-event) stay separate
+  from the picker. Keep actions disabled while prerequisites are open.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
+
+### Flagship acceptance queue
+
+Use separate branches for each check. Keep test and publish unavailable
+until the corresponding identity, permission and delivery gates pass.
+
+1. **[Events](modules/07-events.md#explore-an-event).** Validate a one-off
+   schedule in the selected time zone, including skipped and repeated
+   local times, fractional offsets and an optional end. Compare local
+   and UTC previews on desktop, tablet and phone. Recheck the target,
+   due instant and cancellation before a reminder retry. Track recurrence
+   and exceptions, signup eligibility, waitlists and publishing separately
+   against the [Events schema](implementation/flagship-schemas/events-schema.md).
+2. **[Translation mesh](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination).**
+   Compare the route list and graph with a synthetic Rust plan. A missing
+   target stays unresolved. Keep provider checks bound to the selected
+   language pair and current draft. Before durable retries or metering,
+   reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
+   with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
+   that lack a route ID.
 
 ### Catalogue differences to resolve
 
@@ -57,7 +79,12 @@ Compare the [registry](crates/modules/src/lib.rs), [dashboard examples](apps/das
 and [numbered briefs](modules/) before any customer-facing rollout.
 These observations describe existing labels. They cannot grant access.
 
-- Events (07) has `Mixed` in the registry and `Pro` in the example.
+- The read-only dashboard follows the registry for all 35 classes,
+  categories and launch states. Check the public Axum response with
+  `pnpm --dir apps/dashboard run test` and combine category, status
+  and text filters in both layouts with `test:guild-scope`.
+  Events (07) displays `Mixed`. Its brief proposes `Pro`. Confirm the
+  commercial terms separately before offering access.
 - The registry says `Free` where 14 briefs start their pricing description
   with `Pro` (09, 11, 16, 18, 21, 22, 23, 25, 27, 29, 30, 31, 34, 35).
   Bump Reminders (23) explicitly leaves an alternative open.
@@ -84,8 +111,8 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join between two guild snapshots and a single usage increase |
 | [Trust and Watchlist](modules/28-trust-and-watchlist-system.md#local-acceptance--restricted-watchlist-check) | Current reviewer authority before a private member lookup |
 | [Cross-Server Alliance](modules/32-cross-server-alliance-tools.md#local-acceptance--relay-consent) | Bilateral relay consent, revocation and emergency stops |
-| [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds and duplicate transaction keys |
-| [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | Elapsed time, unchanged names and per-window duplicate keys |
+| [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds, duplicate transaction keys and [isolated ledger observations](modules/33-advanced-economy-and-mini-games.md#compare-one-simulated-ledger-change) |
+| [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | [Remaining interval](modules/35-dynamic-channel-names.md#inspect-the-refresh-interval), unchanged names, lost clearance, per-window duplicate keys and [four preview scenarios](modules/35-dynamic-channel-names.md#compare-four-channel-name-examples) |
 | [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment |
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 | [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |

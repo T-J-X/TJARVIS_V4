@@ -13,21 +13,30 @@ const out = mkdtempSync(join(tmpdir(), "tjarvis-examples-"));
 after(() => rmSync(out, { recursive: true, force: true }));
 execFileSync(process.execPath, [
   require.resolve("typescript/bin/tsc"), "--module", "commonjs", "--target", "ES2022",
-  "--strict", "--skipLibCheck", "--outDir", out,
+  "--strict", "--skipLibCheck", "--resolveJsonModule", "--esModuleInterop", "--outDir", out,
+  "app/lib/module-inspection.ts", "app/lib/channel-rename-example.ts",
   "app/lib/ticket-example.ts", "app/lib/verification-example.ts", "app/lib/responder-example.ts",
   "app/lib/translation-destinations.ts", "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
-  "app/lib/events-example.ts",
+  "app/lib/events-example.ts", "app/lib/event-studio-example.ts",
 ], { cwd: join(__dirname, ".."), stdio: "inherit" });
 
 function sample() {
   for (const name of [
     "dashboard-data", "example-targets", "ticket-example", "verification-example", "responder-example",
     "translation-destinations", "moderation-example", "welcome-example",
-    "destination-example", "events-example",
+    "destination-example", "events-example", "event-studio-example", "module-inspection", "channel-rename-example",
   ]) {
     delete require.cache[join(out, name + ".js")];
   }
-  const { getGuildContext } = require(join(out, "dashboard-data.js"));
+  const { getGuildContext, permissionDisplayLevel } = require(join(out, "dashboard-data.js"));
+  const samplePath = join(out, "module-access.sample.json");
+  delete require.cache[samplePath];
+  const inspectionSnapshot = require(samplePath);
+  const channelPath = join(out, "channel-rename.sample.json");
+  delete require.cache[channelPath];
+  const channelSnapshot = require(channelPath);
+  const { channelRenameExample } = require(join(out, "channel-rename-example.js"));
+  const { inspectModuleExample, serverAccessExample } = require(join(out, "module-inspection.js"));
   const { ticketExample } = require(join(out, "ticket-example.js"));
   const { verificationExample } = require(join(out, "verification-example.js"));
   const { responderExample, responderHealthSample } = require(join(out, "responder-example.js"));
@@ -35,14 +44,16 @@ function sample() {
   const { showModerationExample } = require(join(out, "moderation-example.js"));
   const { welcomeExample } = require(join(out, "welcome-example.js"));
   const { eventDestinations } = require(join(out, "events-example.js"));
+  const { eventStudioExample } = require(join(out, "event-studio-example.js"));
   const client = require(join(out, "api/client.js"));
   const first = getGuildContext("guild-1111");
   const second = getGuildContext("guild-2222");
   assert.ok(first && second && ticketExample(first, "tickets-and-transcripts"));
   assert.ok(verificationExample(first, "verification-and-anti-raid"));
   return {
-    first, second, ticketExample, verificationExample, responderExample, responderHealthSample,
-    translationDestinations, showModerationExample, welcomeExample, eventDestinations, client,
+    first, second, permissionDisplayLevel, inspectionSnapshot, inspectModuleExample, serverAccessExample, channelSnapshot, channelRenameExample,
+    ticketExample, verificationExample, responderExample, responderHealthSample,
+    translationDestinations, showModerationExample, welcomeExample, eventDestinations, eventStudioExample, client,
   };
 }
 

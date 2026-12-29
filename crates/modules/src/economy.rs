@@ -1,4 +1,4 @@
-//! Offline validation of one proposed change to simulated server currency.
+//! Offline checks for one proposed or observed change to simulated server currency.
 //! No wallet writes, key reservations or authority to issue rewards.
 
 /// Current administrator opt-in for this guild's economy.
@@ -117,6 +117,78 @@ pub fn validate_transaction(
         return Err(NegativeBalance);
     }
     Ok(())
+}
+
+/// Minimal independently observed transaction fields. Keep identifiers and
+/// balances private. No reason text or arbitrary metadata is needed.
+#[derive(Clone, Copy)]
+pub struct LedgerEntry<'a> {
+    pub guild_id: &'a str,
+    pub user_id: &'a str,
+    pub amount: i64,
+    pub idempotency_key: &'a str,
+}
+
+/// Caller-supplied evidence for one simulated operation.
+#[derive(Clone, Copy)]
+pub struct LedgerObservation<'a> {
+    /// Confirm only when authoritative observations bracket this operation
+    /// alone, with no missing rows, intervening changes or concurrent writers.
+    pub complete_and_isolated: bool,
+    pub before: Option<WalletBalance<'a>>,
+    /// Evidence from immediately before the operation.
+    pub key_before: Option<KeyCheck<'a>>,
+    pub after: Option<WalletBalance<'a>>,
+    /// All rows for the guild and opaque key immediately afterwards, across
+    /// every member. Preserve duplicates, including identical entries.
+    pub records: &'a [LedgerEntry<'a>],
+}
+
+/// Compare an independently supplied proposal with an isolated observation.
+/// The caller verifies access before any read and supplies confirmed admin
+/// opt-in. Withhold evidence if its freshness or binding is uncertain.
+///
+/// A match only confirms that the supplied fields agree. It cannot prove
+/// atomicity, discover omitted rows, reserve a key or authorize a retry.
+#[must_use]
+pub fn matches_ledger_change(
+    trusted_guild_id: &str,
+    trusted_user_id: &str,
+    opt_in: Option<AdminOptIn<'_>>,
+    transaction: ProposedTransaction<'_>,
+    observation: Option<LedgerObservation<'_>>,
+) -> bool {
+    let Some(LedgerObservation {
+        complete_and_isolated: true,
+        before: Some(before),
+        key_before,
+        after: Some(after),
+        records: [entry],
+    }) = observation
+    else {
+        return false;
+    };
+
+    if validate_transaction(
+        trusted_guild_id,
+        trusted_user_id,
+        opt_in,
+        Some(before),
+        transaction,
+        key_before,
+    )
+    .is_err()
+    {
+        return false;
+    }
+
+    entry.guild_id == trusted_guild_id
+        && entry.user_id == trusted_user_id
+        && entry.idempotency_key == transaction.idempotency_key
+        && entry.amount == transaction.amount
+        && after.guild_id == trusted_guild_id
+        && after.user_id == trusted_user_id
+        && before.balance.checked_add(entry.amount) == Some(after.balance)
 }
 
 #[cfg(test)]
@@ -301,5 +373,203 @@ mod tests {
             ),
             Ok(())
         );
+    }
+
+    const ENTRY: LedgerEntry<'static> = LedgerEntry {
+        guild_id: GUILD,
+        user_id: USER,
+        amount: -7,
+        idempotency_key: "Opaque:sample 007",
+    };
+    const AFTER: WalletBalance<'static> = WalletBalance {
+        balance: 5,
+        ..WALLET
+    };
+    const OBSERVED: LedgerObservation<'static> = LedgerObservation {
+        complete_and_isolated: true,
+        before: Some(WALLET),
+        key_before: Some(CHECK),
+        after: Some(AFTER),
+        records: &[ENTRY],
+    };
+
+    fn matches(observed: LedgerObservation<'_>) -> bool {
+        matches_ledger_change(GUILD, USER, Some(OPT_IN), TX, Some(observed))
+    }
+
+    #[test]
+    fn ledger_change_requires_one_complete_isolated_pair() {
+        assert!(matches(OBSERVED));
+        assert!(!matches_ledger_change(GUILD, USER, Some(OPT_IN), TX, None));
+        assert!(!matches(LedgerObservation {
+            complete_and_isolated: false,
+            ..OBSERVED
+        }));
+        assert!(!matches(LedgerObservation {
+            before: None,
+            ..OBSERVED
+        }));
+        assert!(!matches(LedgerObservation {
+            after: None,
+            ..OBSERVED
+        }));
+
+        let other = LedgerEntry {
+            user_id: "user-Y",
+            ..ENTRY
+        };
+        let check = |records: &[LedgerEntry<'_>]| {
+            matches(LedgerObservation {
+                records,
+                ..OBSERVED
+            })
+        };
+        assert!(!check(&[]));
+        assert!(!check(&[ENTRY, ENTRY]));
+        assert!(!check(&[ENTRY, other]));
+        assert!(!check(&[other, ENTRY]));
+    }
+
+    #[test]
+    fn ledger_change_binds_the_record_and_post_change_wallet() {
+        for entry in [
+            LedgerEntry {
+                guild_id: "guild-a",
+                ..ENTRY
+            },
+            LedgerEntry {
+                user_id: "user-x",
+                ..ENTRY
+            },
+            LedgerEntry {
+                idempotency_key: "opaque:sample 007",
+                ..ENTRY
+            },
+            LedgerEntry {
+                amount: -6,
+                ..ENTRY
+            },
+        ] {
+            assert!(!matches(LedgerObservation {
+                records: &[entry],
+                ..OBSERVED
+            }));
+        }
+        for after in [
+            WalletBalance {
+                guild_id: "guild-a",
+                ..AFTER
+            },
+            WalletBalance {
+                user_id: "user-x",
+                ..AFTER
+            },
+            WalletBalance {
+                balance: 6,
+                ..AFTER
+            },
+        ] {
+            assert!(!matches(LedgerObservation {
+                after: Some(after),
+                ..OBSERVED
+            }));
+        }
+        // A different amount and balance can agree with each other while
+        // disagreeing with the original proposal.
+        assert!(!matches(LedgerObservation {
+            after: Some(WalletBalance {
+                balance: 6,
+                ..AFTER
+            }),
+            records: &[LedgerEntry {
+                amount: -6,
+                ..ENTRY
+            }],
+            ..OBSERVED
+        }));
+    }
+
+    #[test]
+    fn ledger_change_keeps_the_original_preflight_requirements() {
+        let disabled = AdminOptIn {
+            confirmed: false,
+            ..OPT_IN
+        };
+        for (guild, user, opt_in) in [
+            ("guild-B", USER, Some(OPT_IN)),
+            (GUILD, "user-Y", Some(OPT_IN)),
+            (GUILD, USER, None),
+            (GUILD, USER, Some(disabled)),
+        ] {
+            assert!(!matches_ledger_change(
+                guild,
+                user,
+                opt_in,
+                TX,
+                Some(OBSERVED)
+            ));
+        }
+        for key_before in [
+            None,
+            Some(KeyCheck {
+                state: KeyState::Unknown,
+                ..CHECK
+            }),
+            Some(KeyCheck {
+                state: KeyState::Duplicate,
+                ..CHECK
+            }),
+            Some(KeyCheck {
+                guild_id: "guild-B",
+                ..CHECK
+            }),
+        ] {
+            assert!(!matches(LedgerObservation {
+                key_before,
+                ..OBSERVED
+            }));
+        }
+    }
+
+    #[test]
+    fn ledger_change_checks_the_signed_delta_at_both_limits() {
+        for (before, amount, after, expected) in [
+            (0, i64::MAX, i64::MAX, true),
+            (i64::MAX, -i64::MAX, 0, true),
+            (i64::MAX, 1, i64::MIN, false),
+            (i64::MAX, i64::MIN, -1, false),
+            (-1, 1, 0, false),
+        ] {
+            let proposal = ProposedTransaction { amount, ..TX };
+            let entries = [LedgerEntry { amount, ..ENTRY }];
+            let observation = LedgerObservation {
+                before: Some(WalletBalance {
+                    balance: before,
+                    ..WALLET
+                }),
+                after: Some(WalletBalance {
+                    balance: after,
+                    ..AFTER
+                }),
+                records: &entries,
+                ..OBSERVED
+            };
+            let compare =
+                |pair| matches_ledger_change(GUILD, USER, Some(OPT_IN), proposal, Some(pair));
+            assert_eq!(compare(observation), expected);
+            // An absent observation cannot stand in for an observed zero.
+            if before == 0 {
+                assert!(!compare(LedgerObservation {
+                    before: None,
+                    ..observation
+                }));
+            }
+            if after == 0 {
+                assert!(!compare(LedgerObservation {
+                    after: None,
+                    ..observation
+                }));
+            }
+        }
     }
 }

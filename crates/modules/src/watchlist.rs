@@ -45,20 +45,27 @@ pub struct PrivateMatch {
 
 /// After the platform checks the current route, flags, intent and entitlement,
 /// supply the authenticated viewer and trusted evaluation time independently
-/// of request claims. Revalidate the member update and role on every call. Use None
-/// for absent or uncertain evidence, including ambiguous lookup results.
+/// of request claims. Revalidate the member update and role on every call.
+///
+/// Supply the complete candidate set for this guild and member. Return no
+/// candidates on errors or incomplete evidence. An `Option` is sufficient
+/// when the source already guarantees uniqueness. Never truncate to a
+/// first match or skip a conflicting candidate.
 ///
 /// The lookup requires a current member update and an exact current role
 /// check. Every failed check yields `None`. A null expiry has no defined lifetime
 /// in the schema, so this check abstains until expiry can be established.
-pub fn passive_match<'a>(
+pub fn passive_match<'a, Candidates>(
     trusted_guild_id: &str,
     authenticated_viewer_id: &str,
     update: MemberUpdate<'_>,
     role: Option<WatchlistRoleCheck<'_>>,
     as_of: SystemTime,
-    lookup: impl FnOnce(&str, &str) -> Option<WatchlistEntry<'a>>,
-) -> Option<PrivateMatch> {
+    lookup: impl FnOnce(&str, &str) -> Candidates,
+) -> Option<PrivateMatch>
+where
+    Candidates: IntoIterator<Item = WatchlistEntry<'a>>,
+{
     let role = role?;
     if !update.current
         || update.as_of != as_of
@@ -74,8 +81,10 @@ pub fn passive_match<'a>(
         return None;
     }
 
-    let entry = lookup(trusted_guild_id, update.user_id)?;
-    if entry.guild_id != trusted_guild_id
+    let mut candidates = lookup(trusted_guild_id, update.user_id).into_iter();
+    let entry = candidates.next()?;
+    if candidates.next().is_some()
+        || entry.guild_id != trusted_guild_id
         || entry.user_id != update.user_id
         || entry.as_of != as_of
         || entry.status != "active"
@@ -114,7 +123,7 @@ mod tests {
         }
     }
 
-    fn check(entry: Option<WatchlistEntry<'_>>) -> Option<PrivateMatch> {
+    fn check<'a>(entries: impl IntoIterator<Item = WatchlistEntry<'a>>) -> Option<PrivateMatch> {
         passive_match(
             UPDATE.guild_id,
             ROLE.viewer_user_id,
@@ -123,7 +132,7 @@ mod tests {
             UNIX_EPOCH,
             |guild, subject| {
                 assert_eq!((guild, subject), (UPDATE.guild_id, UPDATE.user_id));
-                entry
+                entries
             },
         )
     }
@@ -134,12 +143,10 @@ mod tests {
         update: MemberUpdate<'_>,
         role: Option<WatchlistRoleCheck<'_>>,
     ) {
-        assert!(
-            passive_match(guild, viewer, update, role, UNIX_EPOCH, |_, _| {
-                panic!("unauthorised lookup")
-            })
-            .is_none()
-        );
+        fn forbidden(_: &str, _: &str) -> Option<WatchlistEntry<'static>> {
+            panic!("unauthorised lookup")
+        }
+        assert!(passive_match(guild, viewer, update, role, UNIX_EPOCH, forbidden).is_none());
     }
 
     #[test]
@@ -200,6 +207,31 @@ mod tests {
             update.user_id = bad;
             no_lookup(UPDATE.guild_id, ROLE.viewer_user_id, update, Some(ROLE));
         }
+    }
+
+    #[test]
+    fn ambiguous_candidates_cannot_be_resolved_by_order_or_status() {
+        let valid = active();
+        let removed = WatchlistEntry {
+            status: "removed",
+            ..valid
+        };
+        assert!(check([valid]).is_some());
+        for entries in [[valid, valid], [valid, removed], [removed, valid]] {
+            assert!(check(entries).is_none());
+        }
+    }
+
+    #[test]
+    fn a_second_candidate_stops_iteration() {
+        let mut reads = 0;
+        let candidates = std::iter::from_fn(|| {
+            reads += 1;
+            assert!(reads <= 2);
+            Some(active())
+        });
+        assert!(check(candidates).is_none());
+        assert_eq!(reads, 2);
     }
 
     #[test]

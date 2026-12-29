@@ -1,4 +1,6 @@
-//! Compare two guild invite snapshots offline. No joining member ID is needed.
+//! Offline invite checks. Comparing usage snapshots needs no joining member ID.
+
+pub mod retention;
 
 use std::collections::BTreeMap;
 use std::fmt;

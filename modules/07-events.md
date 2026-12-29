@@ -83,6 +83,36 @@ deleted Discord event does not establish cancellation on its own.
 The scheduler, late-delivery policy, recurrence, editor, calendar sync and
 actual sends remain outside this review.
 
+### Explore an event
+
+In **Acme Operations → Events**, open the **Event studio example**.
+Use the arrow keys or tap a label to compare five views of the same
+synthetic workshop. The example always uses `#announcements`.
+
+| View | What to check |
+| --- | --- |
+| Event card | The workshop starts at 18:00 UTC on Saturday 13 February 2027. |
+| Channel line | The same title and time fit in one message, with wrapping on small screens. |
+| Signups | The example shows 8 going, 3 maybe, 1 declined and 2 waitlisted. |
+| Waitlist | The count agrees with Signups. No people, seats or queue positions appear. |
+| Reminder | The sample reminder shows 17:45 UTC. The start time stays at 18:00 UTC. |
+
+Leave **Reminder** selected and try a different destination below.
+The workshop stays put. Switch to **Creator Hub** and the entire example
+should disappear. On returning to **Acme Operations**, expect **Event card**.
+
+The [server check](../apps/dashboard/app/lib/event-studio-example.ts)
+requires a unique synthetic channel and the matching `primary-events`
+alias. Only the channel label and five fixed views reach the component.
+Run `pnpm --dir apps/dashboard run test` for the
+[fixture checks](../apps/dashboard/tests/event-studio-example.test.cjs)
+and [the guild suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+for response contents, controls and server switching.
+
+No signup, reminder or message is created. The counts and times are
+illustrations. A real [Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
+still needs a draft and synced Discord data.
+
 ### Inspect an event destination
 
 Open **Acme Operations** in the [local dashboard](../README.md#run-locally)

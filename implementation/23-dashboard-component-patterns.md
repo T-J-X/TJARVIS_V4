@@ -17,12 +17,33 @@ out of the search component.
   Show No status where a server has no snapshot.
 - Use the same display state for badge, filter count and ordering. These
   labels confer no access. Show the global access chip once in the header.
-- Search names, summaries and categories locally. Combine a literal
-  search with one pressed status filter. Keep the filters scoped to the
-  current server and announce result counts, including zero results.
+- Search names, summaries, categories and public class labels locally. Combine a literal
+  search, one exact catalogue category and one pressed status filter.
+  Keep the status totals for the whole server. Announce the filtered
+  result count, including zero. Reset filters and grid or list layout
+  when changing servers. Clearing filters preserves the layout.
+- Render the registry class separately from setup and access. Check
+  preview labels against the public Axum catalogue. A class, guild tier
+  or founder label cannot establish a module grant. Do not infer access
+  from an enabled flag or expose purchase controls in a preview.
 - Keep every option visible without horizontal scrolling. Provide a
   keyboard-accessible reset and preserve space for the mobile navigation.
   Expanded checks expose only the selected module's own health details.
+
+### Server access
+
+Use one list of decisions for the selected server. Reuse the inspector’s
+checked examples and the catalogue’s icons, class labels and module links.
+Show inclusion or lock separately from activation. Count launch modules
+without a decision separately, and keep Music outside that count. Without
+any decisions, show an empty state and a link back to this server’s catalogue.
+Never fill gaps from the tier, global chip, a URL parameter or another server.
+
+Keep server health and permission checks beside the list on wide screens
+and below it on phones. Label online members accurately. Keep the requested
+and effective permissions separate from publishing readiness. Use the same
+system type, compact headings and visible focus rings as the catalogue.
+Make each row one keyboard link and keep controls at least 44 pixels tall.
 
 ### Module Card
 
@@ -50,6 +71,28 @@ Shows quick toggles only:
 Complex config belongs on the full module page.
 
 ### Module Page
+
+For the read-only inspector, use one module heading with the current
+status, description and a scoped link back to the catalogue. Show the
+catalogue class, server access, enablement and feature count separately.
+Keep the global founder label in the app header. On cards show only
+access exceptions such as a confirmed lock.
+
+Use only the selected example's server-side worker diagnostics for
+access. An absent, inconsistent or ambiguous sample leaves access
+unavailable. A lock or unavailable result cannot expose a routing
+form. An included module can still be disabled or need setup. Keep
+permission checks, warnings and requested and effective levels visible
+beside the sample configuration. Feature indicators are read-only.
+Use native, labelled controls for interactive examples and retain
+the current server context. No example enables an action on Discord.
+
+For a disabled module with a local demonstration, keep the example
+separate from configuration. Label it as a sample and use the current
+server’s checked display names. A group of native radio buttons can
+switch between fixed observations. Announce the selected result and
+keep any waiting time separate from permission or rate-limit clearance.
+Never turn a preview result into a delivery or publish control.
 
 Required layout:
 

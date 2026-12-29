@@ -4,6 +4,9 @@ const { chromium } = require("playwright");
 const { checkAuditPreview } = require("./audit-preview.cjs");
 const { auditFlights, checkAuditSwitch } = require("./audit-switch.cjs");
 const { checkCatalogue } = require("./catalogue-smoke.cjs");
+const { checkInspection } = require("./module-inspection.cjs");
+const { channelFlights, checkChannelPreview } = require("./channel-rename-preview.cjs");
+const { accessFlights, checkServerAccess } = require("./server-access.cjs");
 const { checkTicketPreview, ticketMarkers } = require("./ticket-preview.cjs");
 const { ticketFlights, checkTicketSwitch } = require("./ticket-switch.cjs");
 const { checkVerificationPreview, verificationFlights } = require("./verification-preview.cjs");
@@ -28,7 +31,7 @@ const routes = new Map([
 ]);
 const viewports = [[1440, 960], [820, 1180], [390, 844], [320, 740]];
 const workspaceData = /Acme Operations|Creator Hub|Founder · Lifetime|Dispatcher healthy|First-run onboarding|Module Control Centre/;
-const primaryData = /Founder · Lifetime|Dispatcher healthy|First-run onboarding|discord.events.create|#announcements|primary-events|translations-forward|global-fallback|98[.]7%|Calendar sync|permission checks and module prerequisites|Webhook management for translations/;
+const primaryData = /Founder · Lifetime|Setup blocked pending server verification|Dispatcher healthy|First-run onboarding|discord.events.create|#announcements|primary-events|translations-forward|global-fallback|98[.]7%|Calendar sync|permission checks and module prerequisites|Webhook management for translations/;
 const unknownGuildData = new RegExp([
   workspaceData.source, primaryData.source, ticketMarkers.source, translationMarkers.source, moderationMarkers.source, welcomeMarkers.source,
   eventsMarkers.source,
@@ -55,6 +58,8 @@ async function checkViewport(browser, width, height) {
   const welcomeChecks = welcomeFlights();
   const moderationChecks = moderationFlights();
   const translationChecks = translationFlights();
+  const channelChecks = channelFlights();
+  const accessChecks = accessFlights();
   try {
     await context.routeWebSocket("**/*", (socket) => {
       blocked.push("websocket");
@@ -87,6 +92,8 @@ async function checkViewport(browser, width, height) {
         await welcomeChecks.inspect(request, response);
         await moderationChecks.inspect(request, response);
         await translationChecks.inspect(request, response);
+        await channelChecks.inspect(request, response);
+        await accessChecks.inspect(request, response);
         await route.fulfill({ response });
       } finally {
         await response.dispose();
@@ -141,6 +148,14 @@ async function checkViewport(browser, width, height) {
     assert.equal(new Set(paths).size, 2, "Expected two synthetic workspaces");
     const [first, second] = [...new Set(paths)];
 
+    async function checkSetupSummary(base) {
+      const panel = page.locator(".server-summary");
+      assert.equal(await panel.isVisible(), width >= 768);
+      const message = base === first ? "Setup blocked pending server verification" : "Setup status unavailable";
+      assert.ok((await panel.textContent()).includes(message));
+      assert.equal(await panel.locator("a").getAttribute("href"), base + "/setup");
+    }
+
     for (const id of ["unknown-guild", "__proto__", "constructor"]) {
       for (const suffix of [...routes.keys(), "/modules/tickets-and-transcripts", "/modules/moderation-and-auto-mod", "/modules/onboarding-welcome-and-goodbye", "/modules/translations-and-language-mesh"]) {
         const path = "/server/" + id + suffix;
@@ -171,6 +186,7 @@ async function checkViewport(browser, width, height) {
         assert.ok((await page.locator(".app-topbar").innerText()).includes(name), path);
         assert.equal(await page.locator(".founder-chip").count(), founder, path);
         assert.equal(await page.locator("#server-selector").inputValue(), base.split("/")[2], path);
+        await checkSetupSummary(base);
         const nav = page.getByRole("navigation", {
           name: width < 768 ? "Mobile navigation" : "Server navigation",
         });
@@ -247,6 +263,9 @@ async function checkViewport(browser, width, height) {
       }
     }
 
+    await checkInspection({ page, first, second, visit, flight, fits });
+    await checkServerAccess({ page, first, second, visit, flight, fits, width, switchServer, flights: accessChecks });
+    await checkChannelPreview({ page, first, second, visit, flight, fits, width, switchServer, flights: channelChecks });
     await checkAuditPreview({ page, first, second, visit, flight, fits, width });
     await checkVerificationPreview({
       page, first, second, visit, flight, fits, width, switchServer, flights: verificationChecks,
@@ -290,6 +309,7 @@ async function checkViewport(browser, width, height) {
       assert.ok((await page.locator(".app-topbar").innerText()).includes(name));
       assert.equal(await page.locator(".founder-chip").count(), base === first ? 1 : 0);
       assert.equal(await page.locator("#server-selector").inputValue(), base.split("/")[2]);
+      await checkSetupSummary(base);
       const paths = await page.locator(".app-shell nav a").evaluateAll((nodes) => nodes.map((a) => a.pathname));
       assert.ok(paths.length > 0 && paths.every((path) => path.startsWith(base + "/")));
       const text = await page.locator(".app-shell").innerText();
@@ -299,6 +319,9 @@ async function checkViewport(browser, width, height) {
     // Switch with a local query and a status selected. Neither state belongs
     // to the next server or to a persistent URL.
     const search = page.getByRole("searchbox", { name: "Search modules" });
+    const category = page.getByRole("combobox", { name: "Module category" });
+    await category.selectOption("Core");
+    await page.getByRole("button", { name: "List view" }).click();
     await search.fill("translations");
     await page.getByRole("button", { name: "Attention", exact: true }).click();
     assert.equal(await page.locator(".module-card").count(), 1);
@@ -311,6 +334,8 @@ async function checkViewport(browser, width, height) {
     await page.waitForURL(target.origin + second + "/modules");
     await page.getByRole("heading", { name: /Module Control Centre/i }).waitFor();
     assert.equal(await search.inputValue(), "");
+    assert.equal(await category.inputValue(), "");
+    assert.equal(await page.locator(".module-grid").getAttribute("data-layout"), "grid");
     assert.equal(await page.locator(".module-card").count(), 35);
     assert.equal(await page.getByRole("button", { name: "All", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator(".founder-chip").count(), 0);
@@ -340,7 +365,7 @@ async function checkViewport(browser, width, height) {
   }
   assert.deepEqual(blocked, [], "Unexpected external request or write");
   assert.deepEqual(errors, [], "Unexpected browser exceptions");
-  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, events, welcome, moderation, translations, responder, verification, ticket and audit preview switching");
+  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, event-studio, events, welcome, moderation, translations, responder, verification, ticket and audit preview switching");
 }
 
 async function main() {

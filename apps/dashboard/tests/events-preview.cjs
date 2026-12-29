@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { checkDestinationLabel } = require("./destination-check.cjs");
+const { checkEventSample, inspectEventSample } = require("./event-studio-check.cjs");
 const { componentType, previewFlights } = require("./preview-flight.cjs");
 
 const suffix = "/modules/events";
@@ -9,12 +10,14 @@ const privateFields = /translations-forward|\b(?:wa|c)-\d+\b|targetChannelId|mod
 const eventsMarkers = new RegExp([
   privateFields.source, ...Object.keys(targets), ...aliases, "EventDestinationPreview",
   "Event destination example", "Target channel", "Webhook alias", "Reset selection", "No event alias",
+  "eventSample", "EventStudioPreview", "Event studio example", "Paper plane workshop", "Workshop waitlist", "Workshop reminder",
 ].join("|"), "i");
 const eventsFlights = () => previewFlights(suffix, eventsMarkers);
 
-// Inspect only the destination props. The surrounding shell has its own server
+// Inspect both Events projections. The surrounding shell has its own server
 // selector and the pre-existing Required role field has separate option values.
 function inspectDestinations(body) {
+  inspectEventSample(body);
   let found = 0;
   for (const row of body.split("\n")) {
     if (!row.includes('"destinations"')) continue;
@@ -131,7 +134,7 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
   try {
     // Reuse the guild smoke loop's first Events document.
     const html = await response.text();
-    assert.ok(html.includes("Event destination example") && !privateFields.test(html));
+    assert.ok(html.includes("Event destination example") && html.includes("Event studio example") && !privateFields.test(html));
     await flight(path, false, privateFields, inspectDestinations);
     await discovery();
     assert.equal(await status.getAttribute("aria-live"), "polite");
@@ -145,6 +148,8 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
       return () => before === snapshot();
     });
     try {
+      stage = "switching between the five event examples";
+      const verifyReminder = await checkEventSample({ page, width, interact: true });
       await choose("#general");
       await choose("#announcements");
       await choose("#alerts");
@@ -156,12 +161,15 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
       await choose("#general");
       assert.ok(await unchanged.evaluate(check => check()));
 
+      stage = "checking the fixed example after changing destinations";
+      await verifyReminder();
       stage = "checking the second server's component stream";
       await open(second);
       await unavailable();
       stage = "returning without a document reload";
       await open(first);
       await discovery();
+      await checkEventSample({ page, width, interact: false });
       assert.ok(await unchanged.evaluate(check => check()));
     } finally {
       await unchanged.dispose();
