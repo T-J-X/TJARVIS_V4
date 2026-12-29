@@ -94,6 +94,9 @@ until the corresponding identity, permission and delivery gates pass.
    Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
    through the London clock changes. Recheck A’s roster and reminder
    after editing and cancelling B in the worker fixture.
+   [Move or cancel one occurrence](modules/07-events.md#move-or-cancel-one-occurrence)
+   with a current worker plan and independent editor approval. Preserve
+   the rule count and every other start. Recheck after grant removal.
    [Compare two schedules](modules/07-events.md#compare-two-schedules-privately)
    only after both view checks pass. Distinguish missing evidence from
    no visible starts and two visible schedules with no overlap.

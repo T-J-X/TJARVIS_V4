@@ -40,6 +40,8 @@ mod currency_check;
 mod digest_preview;
 #[path = "fixtures/event_channel_dispatch.rs"]
 mod event_channel_dispatch;
+#[path = "fixtures/event_edit_access.rs"]
+mod event_edit_access;
 #[path = "fixtures/event_reference_sync.rs"]
 mod event_reference_sync;
 #[path = "fixtures/event_reminder_retry.rs"]

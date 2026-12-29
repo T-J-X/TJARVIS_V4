@@ -141,6 +141,29 @@ check every nonempty weekday set and each matching initial weekday.
 Local-zone series in Rust, other rule forms, detached edits, persistent
 instances and scheduler boundaries remain separate work.
 
+### Move or cancel one occurrence
+
+Use the [compiled preview](../apps/bot/src/events.rs) for an attached,
+scheduled instance of an active UTC series. Supply an authenticated
+editor, the current worker version and one fresh decision for the exact
+action. A move approval cannot authorize cancellation. A missing grant,
+duplicate decision or wrong guild stops before the schedule lookup.
+
+The [occurrence check](../crates/modules/src/events/occurrence_edit.rs)
+requires one complete series and instance pair. Confirm the original
+start and end, series link and both observation times. Withhold a partial
+read or an expansion that omits earlier exceptions.
+
+- Move the second date beyond the third. It keeps its original index
+  in the preview. A move onto another start is ambiguous. An ordinary
+  overlap needs a [separate check](#compare-two-schedules-privately).
+- Cancel the second date. The third keeps its time and no extra date
+  appears. Cancelling the last visible date yields an empty list.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test event_occurrence_edit`
+and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_edit_access::`.
+Neither check changes a roster, writes an exception or cancels a job.
+
 ### Compare two schedules privately
 
 The [offline comparison](../crates/modules/src/events/conflicts.rs) reports

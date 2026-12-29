@@ -1,4 +1,4 @@
-//! Offline checks for scheduled event channels and member RSVP changes.
+//! Offline checks for event channels, member RSVPs and individual schedule changes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
@@ -7,11 +7,46 @@ use tjarvis_discord::gateway::{
     DispatchContext, ModuleHealthState, NormalizedGatewayEvent, NormalizedGatewayEventType as Kind,
     SyncState,
 };
+use tjarvis_modules::events::occurrence_edit::{
+    preview_occurrence_edit, EditAccess, EditPreview, Editor, OccurrenceEdit, ScheduledOccurrence,
+};
 use tjarvis_modules::events::references::ScheduledEventLink;
 use tjarvis_modules::events::rsvp_change::{
     preview_rsvp_change, ChangeAccess, ChangePreview, Member, ReadScope, RsvpChange, RsvpRead,
     SignupEligibility,
 };
+
+fn current_events(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    guild_id: &str,
+) -> Option<()> {
+    if plan.guild_id != guild_id
+        || !is_valid_runtime_guild_id(guild_id)
+        || current_version == 0
+        || i64::try_from(current_version).is_err()
+        || plan.version != current_version
+    {
+        return None;
+    }
+    crate::compiled::active_entry(plan, "events")?;
+    Some(())
+}
+
+/// Preview a move or cancellation in a current Events plan. Resolve
+/// the editor and version independently. Refresh the exact action
+/// decisions, series and attached instance on every attempt.
+pub fn preview_compiled_occurrence_edit<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    editor: Editor<'_>,
+    edit: OccurrenceEdit<'_>,
+    decisions: &[EditAccess<'_>],
+    lookup: impl FnOnce(&str, &str, &str) -> &'a [ScheduledOccurrence<'a>],
+) -> Option<EditPreview> {
+    current_events(plan, current_version, editor.guild_id)?;
+    preview_occurrence_edit(editor, edit, decisions, lookup)
+}
 
 /// Check an existing answer against the current compiled Events plan.
 /// Resolve the member and current version independently of the plan and
@@ -27,15 +62,7 @@ pub fn preview_compiled_rsvp_change<'a, 'b>(
     eligibility: Option<SignupEligibility<'_>>,
     lookup: impl FnOnce(Member<'_>, ReadScope) -> Option<RsvpRead<'b>>,
 ) -> Option<ChangePreview<'a>> {
-    if plan.guild_id != trusted.snapshot.guild_id
-        || !is_valid_runtime_guild_id(&plan.guild_id)
-        || current_version == 0
-        || i64::try_from(current_version).is_err()
-        || plan.version != current_version
-    {
-        return None;
-    }
-    crate::compiled::active_entry(plan, "events")?;
+    current_events(plan, current_version, trusted.snapshot.guild_id)?;
     preview_rsvp_change(trusted, change, access, eligibility, None, lookup)
 }
 
