@@ -1,4 +1,6 @@
-//! Offline checks of recorded ticket destinations after a guild sync.
+//! Offline checks for posted panel buttons and recorded ticket destinations.
+
+pub mod button;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
