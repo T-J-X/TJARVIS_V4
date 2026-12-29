@@ -1,0 +1,115 @@
+.frequency, .pattern, .occurrences {
+  color: #d9e2f5;
+  margin-top: .85rem;
+  line-height: 1.42;
+  font-size: .85rem;
+  font-weight: 590;
+  min-width: 0;
+}
+.frequency > div, .days, .numbers, .rail {
+  display: grid;
+  gap: .36rem;
+  min-width: 0;
+}
+.frequency > div {
+  padding: .25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background-color: var(--field);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+}
+.frequency label, .days label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: .67rem;
+  color: #c8d5ed;
+  cursor: pointer;
+}
+.frequency input, .days input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+.frequency label:has(:enabled):hover, .days label:has(:enabled):hover { border-color: var(--cyan); }
+.frequency label:has(:disabled) { color: #92a0b8; cursor: default; }
+.frequency label:has(:checked), .days label:has(:checked) {
+  background-color: var(--selected);
+  border-color: #65cede;
+  color: var(--cyan);
+}
+.frequency label:has(:focus-visible), .days label:has(:focus-visible) {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.numbers label { display: grid; align-content: end; gap: .4rem; }
+.numbers input, .rail select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  font-size: 1rem;
+  font-weight: 480;
+  color: #f2f6ff;
+  background-color: var(--field);
+  border: 1px solid #52617c;
+  border-radius: .74rem;
+  padding: .5rem .62rem;
+  font-variant-numeric: tabular-nums;
+}
+.numbers input[aria-invalid="true"] { border-color: #ffac9d; }
+.pattern fieldset { margin-top: .95rem; }
+.days { margin-top: .45rem; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.days label { background: var(--field); border-color: #43526b; }
+.days label:has(:disabled) { color: #071421; background: var(--cyan); cursor: default; }
+.pattern p, .occurrences p { color: #b6c4db; font-size: .82rem; font-weight: 440; margin-top: .52rem; line-height: 1.52; }
+
+.caption { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .28rem .6rem; }
+.caption span { color: #94e9dc; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.rail { margin-top: .5rem; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: .58rem; }
+.rail button:enabled { border-color: #425a73; background: var(--selected); }
+.rail select { text-align: center; font-weight: 600; cursor: pointer; }
+.nearby { display: none; }
+@container output (min-width: 28rem) {
+  .nearby { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .45rem; margin-top: .75rem; }
+  .nearby button[aria-pressed] {
+    display: grid;
+    justify-items: center;
+    padding: .55rem .1rem;
+    background: #111c2c;
+    color: #e3efff;
+    gap: .22rem;
+    font-variant-numeric: tabular-nums;
+    border-color: #374761;
+  }
+  .nearby button span { font-size: .74rem; font-weight: 510; opacity: .84; }
+  .nearby button[aria-pressed="true"] { background-color: var(--cyan); border-color: var(--cyan); color: #071421; }
+}
+@container event-form (max-width: 22.5rem) {
+  .days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container event-form (max-width: 17rem) {
+  .frequency > div { gap: .2rem; }
+  .numbers { grid-template-columns: minmax(0, 1fr); }
+}
+@container event-form (max-width: 13.8rem) {
+  .frequency > div { grid-template-columns: minmax(0, 1fr); }
+  .days { grid-template-columns: repeat(auto-fit, minmax(max(44px, 2.35rem), 1fr)); }
+}
+@container output (max-width: 20rem) {
+  .rail { grid-template-columns: 1fr 1fr; }
+  .rail select { grid-column: 1 / -1; grid-row: 1; }
+}
+@container output (max-width: 13.8rem) {
+  .rail select { font-size: max(16px, .75rem); padding-inline: .26rem; }
+}
+@media (forced-colors: active) {
+  .frequency label:has(:checked), .days label:has(:checked) { border: 2px solid Highlight; }
+  .days label:has(:disabled) { border-style: double; text-decoration: underline; }
+}

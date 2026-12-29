@@ -86,6 +86,56 @@ request, grant or usage record is involved.
 **Reset example** returns to English. Changing the example leaves the
 webhook destination alone. Switching servers clears both controls.
 
+## Inspect a candidate message
+
+In **Mesh network**, start with a new English message and open the
+German card. The written example starts in Embedded. Choose
+Webhook-native and select `translations-forward`. The author line
+changes to **Example member**. The result is untested even if a single
+route for these channels has a successful sample test.
+
+- Closing the sheet discards its format and alias choice. Reopen it to
+  verify that the source channel and mesh example still match.
+- The French card has no eligible native alias. German to English has
+  no listed direction. Neither case silently switches formats.
+- Retry skips recorded copies. Missing destinations and recorded copies
+  have explanations only. A blocked message has no candidate sheets.
+
+The [Rust preview](../apps/bot/tests/translation_mesh_preview.rs) and
+[dashboard cases](../apps/dashboard/tests/translation-mesh-display.test.cjs)
+cover nine candidates across the original and retry examples, including
+the unlisted direction. The [shared synthetic facts](../apps/bot/tests/fixtures/translation_examples.rs)
+exercise the alias manager for both tabs. Run these checks from the
+repository root. The examples cannot send or save anything.
+
+```sh
+cargo test --locked --offline -p tjarvis-bot --test translation_mesh_preview --test translation_route_preview
+node --test apps/dashboard/tests/translation-mesh-display.test.cjs
+```
+
+## Preview a single route
+
+Choose **Single route** under **Language mesh** on Acme Operations.
+The three handwritten sentences illustrate the message formats.
+They come from the example itself. No translation service runs.
+
+| Try this | What to check |
+| --- | --- |
+| Start with English to German | Embedded shows TJARVIS, the example author and the source channel. Only this original sample has a recorded test. |
+| Reverse direction | German to English is absent from the sample language list. No target text appears. Reversing again restores the message without restoring the test. |
+| Choose Webhook-native | Choose `translations-forward` for `#alerts` to see a message attributed to the example member. No alias is selected automatically. |
+| Change the destination to French | The Events alias cannot be used. The native preview stops. Choose Embedded explicitly to see the example. |
+| Reset route | Return to the original embedded example and its recorded test. The mesh and destination picker keep their own selections. |
+
+The [server projection](../apps/dashboard/app/lib/translation-route-example.ts)
+requires the same included, disabled example as the mesh. The
+[Rust comparison](../apps/bot/tests/translation_route_preview.rs)
+checks all six directions and each alias against the selected channel.
+Run `cargo test --locked --offline -p tjarvis-bot --test translation_route_preview`
+and `node --test tests/translation-route.test.cjs` from the repository
+root and dashboard directory respectively. Listing a direction and
+previewing a message confer no delivery or provider access.
+
 ## Inspect a webhook destination
 
 Open **Translations & Language Mesh** in the synthetic Acme Operations
@@ -162,6 +212,63 @@ Run `cargo test --locked --offline -p tjarvis-modules --test mesh_channels`
 for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
 Reverse the inventory, remove a copied destination and try an echo from a
 one-way route. No status authorizes delivery or includes message content.
+
+### Check a language direction
+
+Compare one current route or mesh destination with the
+[reported language directions](../crates/modules/src/translations/language_check.rs).
+Use this check only after verifying guild access, current configuration
+and message origin. It accepts no message body, endpoint or credentials.
+
+1. Supply the current guild, opaque provider and draft references and
+   one snapshot instant. Replace the provider reference when configuration
+   changes. Give each edit, undo, new test input and retry a fresh draft
+   reference. These references are local to the caller.
+2. Build the inventory from a complete read. Missing, empty, malformed,
+   duplicate, mixed or stale results require a refresh. Never substitute
+   a language picker. English to French says nothing about the reverse
+   direction or a path through another language.
+3. Rebuild the selection from the current route preview or the checked
+   mesh. A route awaiting detection has no confirmed source. Only a
+   visible candidate can receive a mesh diagnostic.
+4. Compare exactly one synthetic test result for that selection. An
+   explicitly empty list means untested. Missing, conflicting or changed
+   evidence requires a refresh. A listed direction and a successful
+   test are separate facts. Neither authorizes translation.
+
+| Local check | Command |
+| --- | --- |
+| Pair direction, draft, provider, alias and result isolation | `cargo test --locked --offline -p tjarvis-modules --test language_check` |
+| Visibility, missing channels, recorded copies and intent | `cargo test --locked --offline -p tjarvis-modules --test mesh_channels` |
+| Compiled access before a diagnostic | `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch sku_mesh` |
+
+These checks exercise [language discovery and route pairing](../source/discord-bot-modules-requirements.md)
+with caller-supplied observations. Live provider configuration, detection,
+customer identity, durable results and metering remain separate work.
+
+### Check a mesh display choice
+
+For each visible candidate, pass the current language inventory and an
+explicit display choice to
+[`with_mesh_display`](../crates/modules/src/translations/language_check.rs).
+An unknown direction stops before alias lookup. A single route, a
+previous display choice or a recorded copy cannot supply the candidate.
+
+- Embedded needs no alias. Native needs one enabled alias matching the
+  exact guild, module and target through the
+  [alias manager](../crates/webhooks/src/alias.rs). Count the results of
+  the exact lookup before filtering disabled rows. An absent or ambiguous
+  result stops the preview. Never fall back to another format or channel.
+- Compare test evidence with the formatted selection. A result for a
+  different alias, a sibling destination, an unformatted node or a
+  single route cannot qualify it. Build a new selection on every edit.
+- This is a local comparison of supplied metadata. It grants no rights
+  to read messages, impersonate a member, spend quota or send a webhook.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test mesh_display`
+for the [scope and evidence cases](../crates/modules/tests/mesh_display.rs).
+The compiled `selective_dispatch sku_mesh` check above also verifies that
+the sole remaining candidate can be blocked by the manager.
 
 ### Single-direction route preview
 

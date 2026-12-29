@@ -1,6 +1,7 @@
 //! Metadata-only planning for one-way routes, mesh messages and recorded copies.
 
 pub mod channel_preview;
+pub mod language_check;
 pub mod mapped_changes;
 pub mod single_route;
 

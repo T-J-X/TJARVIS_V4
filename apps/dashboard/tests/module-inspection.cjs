@@ -9,6 +9,7 @@ const raw = /compiled_modules|locked_by_entitlement|targetChannelId|moduleScope|
 const restricted = new RegExp([
   raw.source, "roleNames|Required role|Feature preview|discord[.](webhooks|events)|Routing and targets",
   "mesh-(?:title|controls|destinations|map)|Sample routes only|noIntent",
+  "single-panel|network-panel|Translation mode|Original sample test passed|Meet at the fountain|directions.{0,12}source",
   "primary-events|translations-forward|global-fallback|#announcements|#alerts|Webhook alias not yet configured",
 ].join("|"));
 const foreign = new RegExp([

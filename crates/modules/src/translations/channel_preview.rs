@@ -1,10 +1,9 @@
 //! Resolve one mesh plan against a current guild inventory for display.
 //! The result contains no addresses, message content or provider decisions.
-use super::{concrete_id, single_route::RouteSnapshot, MeshNode, MeshSkip, MessageCreate};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::SystemTime,
+use super::{
+    concrete_id, single_route::RouteSnapshot, MeshNode, MeshSkip, MeshTarget, MessageCreate,
 };
+use std::{collections::BTreeMap, time::SystemTime};
 
 /// One coherent, complete read of the selected mesh and guild-wide copy
 /// index, including disabled nodes and copies from non-mesh routes.
@@ -69,6 +68,28 @@ pub fn preview_mesh_channels(
     mesh: Option<MeshRead<'_>>,
     inventory: Option<ChannelInventory<'_>>,
 ) -> Result<Vec<NodeState>, PreviewIssue> {
+    map_preview(
+        trusted_guild_id,
+        now,
+        source,
+        message_content_confirmed,
+        mesh,
+        inventory,
+        |state, _| state,
+    )
+}
+
+// Only expose a planner target to other local checks after both the
+// channel sync and the copy index have accepted that exact destination.
+pub(super) fn map_preview<'a, T>(
+    trusted_guild_id: &str,
+    now: SystemTime,
+    source: MessageCreate<'a>,
+    message_content_confirmed: bool,
+    mesh: Option<MeshRead<'a>>,
+    inventory: Option<ChannelInventory<'_>>,
+    describe: impl Fn(NodeState, Option<MeshTarget<'a>>) -> T,
+) -> Result<Vec<T>, PreviewIssue> {
     use PreviewIssue::{Planning, RefreshChannels, RefreshMesh};
     if source.guild_id != trusted_guild_id {
         return Err(Planning(MeshSkip::ScopeMismatch));
@@ -108,22 +129,24 @@ pub fn preview_mesh_channels(
         Err(MeshSkip::NoTargets) => Vec::new(),
         Err(reason) => return Err(Planning(reason)),
     };
-    let destinations: BTreeSet<_> = targets
+    let destinations: BTreeMap<_, _> = targets
         .into_iter()
-        .map(|target| target.target_channel_id)
+        .map(|target| (target.target_channel_id, target))
         .collect();
 
     Ok(mesh
         .nodes
         .iter()
         .map(|node| match visibility.get(node.channel_id) {
-            None => NodeState::Missing,
-            Some(None) => NodeState::VisibilityUnknown,
-            Some(Some(false)) => NodeState::NotVisible,
-            _ if node.channel_id == source.channel_id => NodeState::Source,
-            _ if !node.enabled => NodeState::Disabled,
-            _ if destinations.contains(node.channel_id) => NodeState::Candidate,
-            _ => NodeState::AlreadyMapped,
+            None => describe(NodeState::Missing, None),
+            Some(None) => describe(NodeState::VisibilityUnknown, None),
+            Some(Some(false)) => describe(NodeState::NotVisible, None),
+            _ if node.channel_id == source.channel_id => describe(NodeState::Source, None),
+            _ if !node.enabled => describe(NodeState::Disabled, None),
+            _ => match destinations.get(node.channel_id) {
+                Some(target) => describe(NodeState::Candidate, Some(*target)),
+                None => describe(NodeState::AlreadyMapped, None),
+            },
         })
         .collect())
 }

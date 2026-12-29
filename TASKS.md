@@ -1,11 +1,11 @@
 # V4 work queue
 
 Use `main` in `T-J-X/TJARVIS_V4` as the source of truth. On 2026-12-29
-the verified signed main was `2159ca89201430b3362663623548977e5d79f181`
-with tree `c4b97adc3c53202e994c88e4b85f9c039c9877d2`, including
-the copyright notice. The earlier
-[monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52229520032)
-passed. Recheck the head and open reviews before editing or signing.
+the verified signed main was `09df369a9b3175fc55fb8e63b990f39778fef024`
+with tree `44e49980e49fd0a09846902b35a653cb19bca766`. It includes the
+copyright notice, revised README, module catalogue and server access view.
+The [monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52431250897)
+passed on that commit. Recheck the head and open reviews before editing or signing.
 Queued changes can advance independently.
 
 ## Foundation review
@@ -59,29 +59,40 @@ Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
 
 1. **[Events](modules/07-events.md#explore-an-event).** The local workshop
-   now validates a one-off schedule and optional end. Keep the
+   handles one-off schedules and [UTC series](modules/07-events.md#try-a-series-in-the-workshop).
+   Keep the
    [zone tests](apps/dashboard/tests/event-schedule.test.cjs) and
    [editor checks](apps/dashboard/tests/event-schedule.cjs) green across
    skipped and repeated times and fractional offsets. The
    [reminder check](modules/07-events.md#recheck-a-channel-reminder)
    now pins the target and due instant. Keep payload comparison, atomic
-   claims and stale completions with central delivery. Compare the
-   [UTC recurrence preview](modules/07-events.md#preview-a-recurring-series)
-   with the workshop before connecting any editor to stored instances.
+   claims and stale completions with central delivery. Verify the
+   [twelve series examples](apps/bot/tests/event_series_preview.rs) against
+   the [Rust planner](modules/07-events.md#preview-a-recurring-series).
    Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
    Keep the [twelve routing cases](apps/bot/tests/translation_mesh_preview.rs)
    aligned with the [Rust channel preview](modules/08-translations-and-language-mesh.md#compare-mesh-channels).
-   Keep missing targets unresolved. Next, bind provider checks to the
-   selected language pair and current draft. Before durable retries or metering,
+   Keep missing targets unresolved. Verify [language support and test
+   results](modules/08-translations-and-language-mesh.md#check-a-language-direction)
+   against the selected direction and current draft. Compare the
+   [six single routes](apps/bot/tests/translation_route_preview.rs) with
+   the [two message formats](modules/08-translations-and-language-mesh.md#preview-a-single-route).
+   Check [message examples](modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
+   against the [mesh display check](modules/08-translations-and-language-mesh.md#check-a-mesh-display-choice).
+   Keep single-route evidence separate. Verify reverse-direction support
+   and the exact alias for each direction before adding two-way routing.
+   Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
    that lack a route ID.
 
 For visual acceptance, use the [inspector checks](docs/dashboard-guild-scope.md#inspect-a-module).
-Check the folded phone controls, route details and focus return separately
-from planner correctness. Verify both normal and doubled text.
+Check the occurrence picker, folded phone controls, route details and focus
+return separately from planner correctness. Verify both normal and doubled
+text. The [tablet drawer and mobile steps](implementation/27-dashboard-frontend-contract.md#events)
+remain open for the full Events builder.
 
 ### Catalogue differences to resolve
 

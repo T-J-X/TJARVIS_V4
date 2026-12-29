@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from "react";
 import {
-  calendarLabel, clockLabel, workshopDraft, workshopNoticeMinutes, workshopWeek,
-  type OneOffDraft, type workshopSchedule,
+  calendarLabel, clockLabel, workshopNoticeMinutes, workshopWeek, type OneOffDraft,
 } from "@/app/lib/event-schedule";
+import type { RepeatDraft, WorkshopPlan } from "@/app/lib/event-series";
+import { Frequency, RepeatSettings } from "./event-repeat";
 import styles from "./event-studio.module.css";
-
-type Schedule = ReturnType<typeof workshopSchedule>;
 
 function Slot({ field, value, invalid, change }: {
   field: "start" | "end";
@@ -67,10 +66,13 @@ function WeekStrip({ start, change }: { start: string; change: (value: string) =
   );
 }
 
-export function EventScheduleEditor({ draft, schedule, setDraft, jump }: {
+export function EventScheduleEditor({ draft, repeat, plan, setDraft, setRepeat, reset, jump }: {
   draft: OneOffDraft;
-  schedule: Schedule;
+  repeat: RepeatDraft;
+  plan: WorkshopPlan;
   setDraft: (next: OneOffDraft) => void;
+  setRepeat: (next: RepeatDraft) => void;
+  reset: () => void;
   jump: () => void;
 }) {
   const [zones, setZones] = useState<string[]>([]);
@@ -79,15 +81,18 @@ export function EventScheduleEditor({ draft, schedule, setDraft, jump }: {
   useEffect(() => {
     setZones(Intl.supportedValuesOf?.("timeZone").filter(zone => zone !== "UTC") ?? []);
   }, []);
-  const issue = schedule.ok ? undefined : schedule.field;
+  const issue = plan.ok ? undefined : plan.field;
+  const first = plan.ok ? plan.dates[0] : undefined;
+  const recurring = repeat.mode !== "once";
   const start = (value: string) => setDraft({ ...draft, start: value });
   return (
     <section className={styles.editor} aria-labelledby="workshop-schedule">
       <header className={styles.editorHeading}>
         <h3 id="workshop-schedule" tabIndex={-1}>Schedule</h3>
-        <button type="button" onClick={() => setDraft({ ...workshopDraft })}>Reset schedule</button>
+        <button type="button" onClick={reset}>Reset schedule</button>
       </header>
-      <WeekStrip start={draft.start} change={start} />
+      <Frequency repeat={repeat} change={setRepeat} utc={draft.zone === "UTC"} />
+      {repeat.mode !== "weekly" && <WeekStrip start={draft.start} change={start} />}
       <Slot field="start" value={draft.start} invalid={issue === "start"} change={start} />
       <label className={styles.optional}>
         <input type="checkbox" checked={draft.end !== undefined}
@@ -100,7 +105,7 @@ export function EventScheduleEditor({ draft, schedule, setDraft, jump }: {
       )}
       <label className={styles.zone}>
         Event time zone
-        <select value={draft.zone} onChange={e => setDraft({ ...draft, zone: e.target.value })}
+        <select value={draft.zone} disabled={recurring} onChange={e => setDraft({ ...draft, zone: e.target.value })}
           aria-invalid={issue === "zone"} aria-describedby={issue === "zone" ? "schedule-error" : "zone-hint"}>
           <option value="UTC">UTC</option>
           {zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
@@ -108,23 +113,27 @@ export function EventScheduleEditor({ draft, schedule, setDraft, jump }: {
       </label>
       <p id="zone-hint" className={styles.hint}>
         {draft.zone !== "UTC" && <bdi>{draft.zone.replaceAll("_", " ")}</bdi>}
-        Changing the zone keeps the local time you entered.
+        {recurring ? "Series use UTC. Choose Once to change the time zone." :
+          draft.zone === "UTC" ? "Changing the zone keeps the local time you entered." :
+          "Changing the zone keeps the local time you entered. Choose UTC to repeat."}
       </p>
-      {schedule.ok ? (
+      <RepeatSettings start={draft.start} repeat={repeat} change={setRepeat} plan={plan} />
+      {first && (
         <div className={styles.summary} aria-live="polite" aria-atomic="true">
-          <p>Starts in UTC</p>
-          <strong data-start={new Date(schedule.times.start).toISOString()}>
-            {calendarLabel(schedule.times.start)} · {clockLabel(schedule.times.start)} UTC
+          <p>{recurring ? "First event in UTC" : "Starts in UTC"}</p>
+          <strong data-start={new Date(first.start).toISOString()}>
+            {calendarLabel(first.start)} · {clockLabel(first.start)} UTC
           </strong>
-          {schedule.times.end !== undefined && (
-            <span data-end={new Date(schedule.times.end).toISOString()}>
-              Ends {calendarLabel(schedule.times.end)} · {clockLabel(schedule.times.end)} UTC
+          {first.end !== undefined && (
+            <span data-end={new Date(first.end).toISOString()}>
+              Ends {calendarLabel(first.end)} · {clockLabel(first.end)} UTC
             </span>
           )}
           <span>Example reminder {workshopNoticeMinutes} minutes before the start</span>
         </div>
-      ) : <p id="schedule-error" role="alert" className={styles.error}>{schedule.message}</p>}
-      <button className={styles.jump} type="button" disabled={!schedule.ok} onClick={jump}>View preview ↓</button>
+      )}
+      {!plan.ok && <p id="schedule-error" role="alert" className={styles.error}>{plan.message}</p>}
+      <button className={styles.jump} type="button" disabled={!plan.ok} onClick={jump}>View preview ↓</button>
     </section>
   );
 }

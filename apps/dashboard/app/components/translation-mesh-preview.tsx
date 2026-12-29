@@ -2,6 +2,9 @@
 
 import { useRef, useState } from "react";
 import type { MeshDestination, MeshSource } from "@/app/lib/translation-mesh-example";
+import type { RouteOptions } from "@/app/lib/translation-route-example";
+import { meshDisplay, type MeshDisplay } from "@/app/lib/translation-mesh-display";
+import { MeshMessage, TranslationModes } from "./translation-route-preview";
 import styles from "./translation-mesh.module.css";
 
 const examples = [
@@ -65,36 +68,47 @@ function ChannelMap({ source, routes }: { source: MeshSource; routes: MeshDestin
   );
 }
 
-function RouteCard({ source, route }: { source: MeshSource; route: MeshDestination }) {
+function RouteCard({ source, route, display }: { source: MeshSource; route: MeshDestination; display?: MeshDisplay }) {
   const sheet = useRef<HTMLDialogElement>(null);
+  const [preview, setPreview] = useState(0);
   const title = "route-" + route.code;
   const outcome = status[route.state];
+  function open() {
+    // A rapid reopen can precede the native close event. Always remount
+    // the message editor so it cannot retain a previous alias choice.
+    setPreview(previous => previous + 1);
+    sheet.current?.showModal();
+  }
   return (
     <li data-state={route.state}>
-      <button type="button" aria-haspopup="dialog" className={styles.route} onClick={() => sheet.current?.showModal()}>
+      <button type="button" aria-haspopup="dialog" className={styles.route} onClick={open}>
         <Endpoint node={route} />
         <span className={styles.state}>{outcome.label}</span>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
       </button>
-      <dialog ref={sheet} className={styles.sheet} aria-labelledby={title} aria-describedby={title + "-note"}>
+      <dialog ref={sheet} className={styles.sheet} aria-labelledby={title} aria-describedby={title + "-note"}
+        onClose={event => { if (!event.currentTarget.open) setPreview(0); }}>
         <header>
           <h3 id={title}>{source.language} to {route.language}</h3>
           <button type="button" aria-label="Close route" onClick={() => sheet.current?.close()}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18" /></svg>
           </button>
         </header>
-        <dl>
-          <div><dt>Source</dt><dd><bdi>{source.channel}</bdi></dd></div>
-          <div><dt>Destination</dt><dd><bdi>{route.channel ?? "Unresolved"}</bdi></dd></div>
-        </dl>
-        <strong className={styles.state}>{outcome.label}</strong>
-        <p id={title + "-note"}>{outcome.detail}</p>
+        <div className={styles.sheetBody} tabIndex={0} role="region" aria-label="Route details">
+          <dl>
+            <div><dt>Source</dt><dd><bdi>{source.channel}</bdi></dd></div>
+            <div><dt>Destination</dt><dd><bdi>{route.channel ?? "Unresolved"}</bdi></dd></div>
+          </dl>
+          <strong className={styles.state}>{outcome.label}</strong>
+          <p id={title + "-note"}>{outcome.detail}</p>
+          {preview > 0 && display && <MeshMessage display={display} key={preview} />}
+        </div>
       </dialog>
     </li>
   );
 }
 
-export function TranslationMeshPreview({ sources }: { sources: MeshSource[] }) {
+function MeshWorkshop({ sources, options }: { sources: MeshSource[]; options?: RouteOptions }) {
   const [index, setIndex] = useState(0);
   const [example, setExample] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -109,6 +123,67 @@ export function TranslationMeshPreview({ sources }: { sources: MeshSource[] }) {
     setExample(0);
     setExpanded(false);
   }
+
+  return (
+    <div className={styles.workshop}>
+      <button type="button" className={styles.choose} aria-expanded={choosing} aria-controls="mesh-controls"
+        onClick={() => setChoosing(!choosing)}>
+        <span>
+          <span className="sr-only">Source channel </span>
+          <bdi>{source.channel}</bdi> · {source.language}
+          <span className={styles.current}>{examples[example].label}</span>
+        </span>
+        <span>{choosing ? "Done" : "Change"}</span>
+      </button>
+      <div id="mesh-controls" className={styles.controls} data-open={choosing}>
+        <label>
+          Source channel
+          <select value={index} onChange={e => setIndex(Number(e.target.value))}>
+            {sources.map((item, i) => <option key={item.code} value={i}>{item.channel} · {item.language}</option>)}
+          </select>
+        </label>
+        <label>
+          Example
+          <select value={example} onChange={e => setExample(Number(e.target.value))}>
+            {examples.map((item, i) => <option key={item.key} value={i}>{item.label}</option>)}
+          </select>
+        </label>
+        <button type="button" className={styles.reset} onClick={reset}>Reset example</button>
+      </div>
+      <div className={styles.content} data-expanded={expanded}>
+        <section className={styles.list} aria-labelledby="mesh-destinations">
+          <div className={styles.summary}>
+            <h3 id="mesh-destinations">Destinations</h3>
+            <span aria-live="polite" aria-atomic="true">
+              <span className="sr-only">{source.language}, {examples[example].label}. {blocked?.title} </span>
+              {count} {count === 1 ? "candidate" : "candidates"}
+            </span>
+          </div>
+          {blocked ? (
+            <div className={styles.stop}>
+              <strong>{blocked.title}</strong>
+              <p>{blocked.detail}</p>
+            </div>
+          ) : (
+            <>
+              <ul>
+                {routes.map(route => (
+                  <RouteCard key={source.code + "-" + example + "-" + route.code}
+                    source={source} route={route} display={meshDisplay(options, source, routes, route)} />
+                ))}
+              </ul>
+              <button className={styles.toggle} type="button" aria-controls="mesh-map" aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}>{expanded ? "Hide" : "Show"} channel map</button>
+            </>
+          )}
+        </section>
+        {!blocked && <ChannelMap source={source} routes={routes} />}
+      </div>
+    </div>
+  );
+}
+
+export function TranslationMeshPreview({ sources, options }: { sources: MeshSource[]; options?: RouteOptions }) {
   function jump() {
     const heading = document.getElementById("routing-title");
     heading?.focus({ preventScroll: true });
@@ -125,56 +200,9 @@ export function TranslationMeshPreview({ sources }: { sources: MeshSource[] }) {
         </button>
         <p>Sample routes only. Nothing is translated or sent.</p>
       </header>
-      <div className={styles.workshop}>
-        <button type="button" className={styles.choose} aria-expanded={choosing} aria-controls="mesh-controls"
-          onClick={() => setChoosing(!choosing)}>
-          <span>
-            <span className="sr-only">Source channel </span>
-            <bdi>{source.channel}</bdi> · {source.language}
-            <span className={styles.current}>{examples[example].label}</span>
-          </span>
-          <span>{choosing ? "Done" : "Change"}</span>
-        </button>
-        <div id="mesh-controls" className={styles.controls} data-open={choosing}>
-          <label>
-            Source channel
-            <select value={index} onChange={e => setIndex(Number(e.target.value))}>
-              {sources.map((item, i) => <option key={item.code} value={i}>{item.channel} · {item.language}</option>)}
-            </select>
-          </label>
-          <label>
-            Example
-            <select value={example} onChange={e => setExample(Number(e.target.value))}>
-              {examples.map((item, i) => <option key={item.key} value={i}>{item.label}</option>)}
-            </select>
-          </label>
-          <button type="button" className={styles.reset} onClick={reset}>Reset example</button>
-        </div>
-        <div className={styles.content} data-expanded={expanded}>
-          <section className={styles.list} aria-labelledby="mesh-destinations">
-            <div className={styles.summary}>
-              <h3 id="mesh-destinations">Destinations</h3>
-              <span aria-live="polite" aria-atomic="true">
-                <span className="sr-only">{source.language}, {examples[example].label}. {blocked?.title} </span>
-                {count} {count === 1 ? "candidate" : "candidates"}
-              </span>
-            </div>
-            {blocked ? (
-              <div className={styles.stop}>
-                <strong>{blocked.title}</strong>
-                <p>{blocked.detail}</p>
-              </div>
-            ) : (
-              <>
-                <ul>{routes.map(route => <RouteCard key={route.code} source={source} route={route} />)}</ul>
-                <button className={styles.toggle} type="button" aria-controls="mesh-map" aria-expanded={expanded}
-                  onClick={() => setExpanded(!expanded)}>{expanded ? "Hide" : "Show"} channel map</button>
-              </>
-            )}
-          </section>
-          {!blocked && <ChannelMap source={source} routes={routes} />}
-        </div>
-      </div>
+      <TranslationModes options={options}>
+        <MeshWorkshop sources={sources} options={options} />
+      </TranslationModes>
     </section>
   );
 }

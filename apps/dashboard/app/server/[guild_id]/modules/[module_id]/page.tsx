@@ -23,6 +23,7 @@ import { TranslationDestinationPreview } from "@/app/components/translation-dest
 import { translationDestinations } from "@/app/lib/translation-destinations";
 import { TranslationMeshPreview } from "@/app/components/translation-mesh-preview";
 import { translationMeshExample } from "@/app/lib/translation-mesh-example";
+import { translationRouteExample } from "@/app/lib/translation-route-example";
 import { ChannelRenamePreview } from "@/app/components/channel-rename-preview";
 import { channelRenameExample } from "@/app/lib/channel-rename-example";
 
@@ -55,7 +56,7 @@ export default function ModuleDetailPage({
     <div className="module-inspector">
       <ModuleOverview module={moduleData} guildId={guild.id} access={access} />
       {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
-      {mesh ? <TranslationMeshPreview key={guild.id} sources={mesh} /> : null}
+      {mesh ? <TranslationMeshPreview key={guild.id} sources={mesh} options={translationRouteExample(context, moduleId)} /> : null}
       {roadmap || !objects || !configuration ? (
         <EmptyState
           title={roadmap ? "On the roadmap" : "Configuration unavailable"}

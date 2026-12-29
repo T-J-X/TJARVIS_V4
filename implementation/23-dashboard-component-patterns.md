@@ -134,6 +134,19 @@ channel visible and preserve the selected view when times change. A reset
 or a server change discards the draft. No test, save or publish action
 follows from a successful preview.
 
+### Series preview
+
+Keep **Once** available for local time zones. Explain why the daily and
+weekly examples require UTC. Show the first day in the weekly choices
+and identify it in writing. Keep a selectable list of every visible
+occurrence and previous and next controls. Add direct date buttons where
+space allows. A longer series must show how many dates fit.
+
+Update every preview for the selected occurrence. Hide earlier dates on
+invalid input and never borrow signup or waitlist counts from another
+date. Keep the [workshop checks](../modules/07-events.md#try-a-series-in-the-workshop)
+independent of the routing and permission controls.
+
 ### Mesh route preview
 
 Show one source and its outgoing paths in saved order. Use the same
@@ -148,6 +161,14 @@ small screens and return focus to the originating card when it closes.
 Use ordinary scrolling and visible buttons. No dragging or hover required.
 The source and example choices stay local to the selected server and
 independent of the role, channel and webhook alias pickers.
+
+Pair the mesh with a **Single route** tab. Preserve the local example
+when changing tabs and discard both drafts on server change. Show the
+source and destination languages in text. Label written examples clearly.
+On a phone stack the controls above the message. Report an unsupported
+direction or missing alias in place of the destination message. Keep
+language discovery separate from recorded test evidence and clear that
+evidence on the first edit, even if the user later reverses the edit.
 
 ### Mobile/iPad
 
