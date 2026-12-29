@@ -77,3 +77,93 @@ test("a stale activation or repeated decision is withheld without granting the r
   first.setup.guildId = "foreign";
   assert.equal(serverAccessExample(first), undefined);
 });
+
+const { accessFlights } = require("./access-flights.cjs");
+const secondAccess = "http://127.0.0.1:3000/server/two/access";
+
+function flightSample({
+  address = secondAccess,
+  headers = { rsc: "1" },
+  status = 200,
+  type = "text/x-component",
+  body = "Permissions unavailable",
+} = {}) {
+  const request = {
+    url: () => address + "?_rsc=test",
+    headers: () => headers,
+    method: () => "GET",
+    response: async () => response,
+  };
+  const response = {
+    request: () => request,
+    status: () => status,
+    headers: () => ({ "content-type": type }),
+    text: async () => body,
+  };
+  return { request, response };
+}
+
+async function openSecond(flights, ...frames) {
+  let armed = false;
+  let clicks = 0;
+  const page = {
+    waitForRequest: async matches => {
+      armed = true;
+      const choice = frames.find(frame => matches(frame.request));
+      assert.ok(choice);
+      return choice.request;
+    },
+  };
+  const link = { click: async () => { assert.ok(armed); clicks++; } };
+  await flights.follow(page, link, secondAccess);
+  assert.equal(clicks, 1);
+}
+
+test("a partial prefetch cannot replace the second server navigation", async () => {
+  const flights = accessFlights(/first-only/);
+  const frames = [
+    flightSample({ headers: { rsc: "1", "next-router-prefetch": "1" }, body: "partial" }),
+    flightSample({ address: secondAccess.replace("/two/", "/one/"), body: "first-only" }),
+    flightSample({ address: secondAccess.replace(":3000/", ":3001/"), body: "other origin" }),
+    flightSample({ headers: {}, type: "text/html" }),
+    flightSample(),
+  ];
+  for (const { request, response } of frames) await flights.inspect(request, response);
+  await openSecond(flights, ...frames);
+  flights.assertPrefetchClean(secondAccess);
+});
+
+test("a later good response never hides an unsafe or uninspected first navigation", async () => {
+  const flights = accessFlights(/first-only/);
+  const valid = flightSample();
+  await flights.inspect(valid.request, valid.response);
+  for (const options of [
+    { body: "partial" },
+    { body: "Permissions unavailable first-only" },
+    { body: "Permissions unavailable NEXT_NOT_FOUND" },
+    { status: 404 },
+    { type: "text/html" },
+  ]) {
+    const bad = flightSample(options);
+    await flights.inspect(bad.request, bad.response);
+    await assert.rejects(openSecond(flights, bad, valid), assert.AssertionError);
+  }
+  await assert.rejects(openSecond(flights, flightSample(), valid), assert.AssertionError);
+  await openSecond(flights, valid);
+});
+
+test("a clean navigation cannot erase an unsafe second server prefetch", async () => {
+  for (const options of [
+    { body: "first-only" },
+    { body: "NEXT_HTTP_ERROR_FALLBACK" },
+    { status: 500 },
+    { type: "text/html" },
+  ]) {
+    const flights = accessFlights(/first-only/);
+    const prefetch = flightSample({ ...options, headers: { rsc: "1", "next-router-prefetch": "1" } });
+    const good = flightSample();
+    for (const { request, response } of [prefetch, good]) await flights.inspect(request, response);
+    await openSecond(flights, prefetch, good);
+    assert.throws(() => flights.assertPrefetchClean(secondAccess), /Unsafe Access prefetch/);
+  }
+});

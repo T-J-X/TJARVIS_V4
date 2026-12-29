@@ -3,12 +3,12 @@
 const assert = require("node:assert/strict");
 const { expect } = require("playwright/test");
 
-const { componentType, previewFlights } = require("./preview-flight.cjs");
+const { accessFlights } = require("./access-flights.cjs");
 const raw = /compiled_modules|locked_by_entitlement|targetChannelId|moduleScope|channelScope|\b(?:r|c|wa)-[123]\b|roleNames|primary-events|#announcements/;
 const privatePreview = /Founder · Lifetime|Publishing blocked|manage webhooks|discord\.webhooks|translations-and-language-mesh|trust-and-watchlist-system|Included|\bLocked\b/i;
 const foreign = new RegExp(raw.source + "|" + privatePreview.source, "i");
 
-const accessFlights = () => previewFlights("/access", foreign, "Permissions unavailable");
+const trackAccess = () => accessFlights(foreign);
 
 async function checkServerAccess({ page, first, second, visit, flight, fits, width, switchServer, flights }) {
   const main = page.getByRole("main");
@@ -75,16 +75,11 @@ async function checkServerAccess({ page, first, second, visit, flight, fits, wid
     if (await page.locator("#server-selector").inputValue() !== base.split("/")[2]) await switchServer(base);
     const access = nav.getByRole("link", { name: "Access", exact: true });
     if (base === second) {
-      const [response] = await Promise.all([
-        page.waitForResponse(res => new URL(res.url()).pathname === base + "/access" &&
-          componentType.test(res.headers()["content-type"])),
-        access.click(),
-      ]);
-      assert.ok(flights.verified(response));
+      await flights.follow(page, access, new URL(page.url()).origin + base + "/access");
     } else await access.click();
     await page.waitForURL("**" + base + "/access");
     await check(base);
   }
 }
 
-module.exports = { accessFlights, checkServerAccess };
+module.exports = { accessFlights: trackAccess, checkServerAccess };

@@ -62,6 +62,10 @@ It does not query customer accounts or grant permissions.
 - [x] Switch to Creator Hub and reopen **Access**. Its own health counts
   remain visible. It has no module decisions or permission snapshot.
   Check the page and component responses with forged role parameters.
+  Bind the click to the first navigation request for that server.
+  Check background prefetches separately for private data and errors.
+  A partial prefetch can omit the page heading. A navigation must show
+  the unavailable state. A later clean response cannot excuse a failure.
 - [x] Navigate back by keyboard or touch. Compare the summary with the
   three inspector pages. Check the catalogue and setup links stay within
   the selected server.
