@@ -67,8 +67,10 @@ until the corresponding identity, permission and delivery gates pass.
    [reminder check](modules/07-events.md#recheck-a-channel-reminder)
    now pins the target and due instant. Keep payload comparison, atomic
    claims and stale completions with central delivery. Verify the
-   [twelve series examples](apps/bot/tests/event_series_preview.rs) against
+   [finite and ongoing series](apps/bot/tests/event_series_preview.rs) against
    the [Rust planner](modules/07-events.md#preview-a-recurring-series).
+   Limit the preview to the first 12 months even when the rule has no
+   final occurrence. Recheck that clearing the option restores the count.
    Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
    through the London clock changes. Recheck A’s roster and reminder
    after editing and cancelling B in the worker fixture.

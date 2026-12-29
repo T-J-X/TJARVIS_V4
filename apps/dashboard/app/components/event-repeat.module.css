@@ -64,6 +64,19 @@
   font-variant-numeric: tabular-nums;
 }
 .numbers input[aria-invalid="true"] { border-color: #ffac9d; }
+.numbers input:disabled { background: #151a29; border-color: #39445b; }
+.numbers input:disabled::placeholder { color: #b6c4db; opacity: 1; }
+.ongoing {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .6rem;
+  margin-top: .36rem;
+  cursor: pointer;
+}
+.ongoing input { flex: 0 0 auto; width: 1.15rem; height: 1.15rem; accent-color: var(--cyan); }
+.ongoing input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.ongoing:has(:checked) { color: var(--cyan); }
 .pattern fieldset { margin-top: .95rem; }
 .days { margin-top: .45rem; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .days label { background: var(--field); border-color: #43526b; }

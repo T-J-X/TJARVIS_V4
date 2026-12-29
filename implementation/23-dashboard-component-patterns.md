@@ -140,7 +140,9 @@ Keep **Once** available for local time zones. Explain why the daily and
 weekly examples require UTC. Show the first day in the weekly choices
 and identify it in writing. Keep a selectable list of every visible
 occurrence and previous and next controls. Add direct date buttons where
-space allows. A longer series must show how many dates fit.
+space allows. A longer series must show how many dates fit. For an ongoing
+series show the event number and **Ongoing**. Require an explicit choice
+to remove the limit. Keep the total disabled until that choice is cleared.
 
 Update every preview for the selected occurrence. Hide earlier dates on
 invalid input and never borrow signup or waitlist counts from another

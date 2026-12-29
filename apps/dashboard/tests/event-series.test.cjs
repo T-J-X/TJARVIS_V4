@@ -10,13 +10,16 @@ const weekly = { ...once, mode: "weekly" };
 const day = 86_400_000;
 
 test("the studio produces the same UTC rule, dates and ends as the Rust preview cases", () => {
-  assert.equal(cases.length, 12);
+  assert.equal(cases.length, 15);
+  assert.equal(cases.filter(example => example.count === null).length, 3);
   for (const { start, first, duration, mode, interval, count, extraDays, rule, days } of cases) {
     const end = duration === null ? undefined : new Date((first + duration * 60) * 1000).toISOString().slice(0, 16);
-    const plan = workshopPlan({ start, end, zone: "UTC" }, { mode, interval, count, extraDays });
+    const plan = workshopPlan({ start, end, zone: "UTC" }, {
+      mode, interval, count: count ?? "6", ongoing: count === null, extraDays,
+    });
     assert.ok(plan.ok);
     assert.equal(plan.rule, rule);
-    assert.equal(plan.total, Number(count));
+    assert.equal(plan.total, count === null ? null : Number(count));
     assert.deepEqual(plan.dates, days.map(offset => {
       const at = first * 1000 + offset * day;
       const slot = { start: at, reminder: at - 15 * 60_000 };
@@ -70,6 +73,24 @@ test("an enormous count stays within one calendar year and a one-off ignores hid
   const one = { ...workshopDraft, zone: "America/New_York" };
   assert.deepEqual(workshopPlan(one, { ...once, count: "", interval: "" }),
     { ok: true, dates: [workshopSchedule(one).times], total: 1 });
+});
+
+test("only an explicit ongoing series omits the count and stops at the preview horizon", () => {
+  const ongoing = { ...daily, ongoing: true, count: "" };
+  const draft = { start: "2027-03-01T00:05", zone: "UTC" };
+  const plan = workshopPlan(draft, ongoing);
+  assert.equal(plan.rule, "FREQ=DAILY;INTERVAL=1");
+  assert.equal(plan.total, null);
+  assert.equal(plan.dates.length, 366);
+  assert.equal(new Date(plan.dates.at(-1).start).toISOString(), "2028-02-29T00:05:00.000Z");
+  for (const value of [false, undefined, null, 1, "true", [], {}]) {
+    assert.equal(workshopPlan(draft, { ...ongoing, ongoing: value }).ok, false);
+  }
+  assert.equal(workshopPlan(draft, { ...weekly, ongoing: "false" }).ok, false);
+  assert.equal(workshopPlan(draft, { ...ongoing, interval: "" }).ok, false);
+  assert.equal(workshopPlan({ ...draft, zone: "Europe/London" }, ongoing).ok, false);
+  assert.equal(workshopPlan({ ...draft, start: "9999-12-31T18:00" }, ongoing).field, "start");
+  assert.deepEqual(workshopPlan(draft, { ...ongoing, mode: "once" }), workshopPlan(draft, once));
 });
 
 test("the selected occurrence drives all five views without duplicating the original signups", () => {

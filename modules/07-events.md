@@ -198,15 +198,19 @@ still needs a verified server draft and synced Discord data.
 3. Check **Signups** and **Waitlist**. They show no data for a new date,
    even when only one occurrence fits. The workshop's original counts
    belong only to **Once**.
-4. Try **Daily**. The preview starts its 12-month window at the first
+4. Choose **No end date for this series**. The event total is disabled.
+   An ongoing rule omits `COUNT` and previews only the first 12 months.
+   It can have just one visible date. Clear the checkbox to restore the
+   previous total. An empty or invalid total removes the preview.
+5. Try **Daily**. The preview starts its 12-month window at the first
    event and reports how many dates fit. Invalid inputs clear the dates.
    Editing the schedule returns to the first date. **Reset schedule**
    restores the one-off example and its time zone control.
 
 Run `cargo test --locked --offline -p tjarvis-bot --test event_series_preview`
 and `pnpm --dir apps/dashboard run test`. The [shared cases](../apps/dashboard/tests/fixtures/workshop-series.json)
-compare 12 drafts with the Rust planner, including overnight ends and a
-leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
+compare 12 finite and 3 ongoing drafts with the Rust planner, including
+overnight ends and a leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
 also cover editing, wrong-server isolation and stale dates. All changes
 remain local to the synthetic workshop.
 

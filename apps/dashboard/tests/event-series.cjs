@@ -16,11 +16,13 @@ function eventSeries(page, width) {
   const button = name => studio.getByRole("button", { name, exact: true });
   const activate = control => width < 1024 ? control.tap() : control.press("Enter");
   const fields = preview.locator("dd");
+  const ongoing = field("No end date for this series");
 
   async function fresh() {
     await expect(mode("Once")).toBeChecked();
     await expect(dates).toHaveCount(0);
     await expect(field("Total events")).toHaveCount(0);
+    await expect(ongoing).toHaveCount(0);
     await expect(zone).toBeEnabled();
     await expect(zone).toHaveValue("UTC");
   }
@@ -69,6 +71,23 @@ function eventSeries(page, width) {
       }
       await dates.selectOption("5");
       await expect(button("Next occurrence")).toBeDisabled();
+      if (width < 1024) await ongoing.tap();
+      else await ongoing.press("Space");
+      await expect(ongoing).toBeChecked();
+      await expect(field("Total events")).toBeDisabled();
+      await expect(field("Total events")).toHaveValue("");
+      await expect(dates).toHaveValue("0");
+      await expect(dates.locator("option")).toHaveCount(79);
+      await expect(studio.locator("#repeat-range")).toContainText("79 dates");
+      await dates.selectOption("78");
+      await expect(button("Next occurrence")).toBeDisabled();
+      await expect(fields).toHaveText(["Wed 14 Feb 2029", "17:45 UTC"]);
+      await ongoing.uncheck();
+      await expect(field("Total events")).toHaveValue("6");
+      await expect(studio.locator("#repeat-range")).toHaveCount(0);
+      await expect(dates.locator("option")).toHaveCount(6);
+      await expect(dates).toHaveValue("0");
+      await dates.selectOption("5");
       await activate(button("Previous occurrence"));
       await expect(dates).toHaveValue("4");
       await expect(view("Reminder")).toBeChecked();

@@ -18,7 +18,14 @@ fn event_studio_dates_and_ends_agree_with_the_bounded_utc_series() {
         "../../dashboard/tests/fixtures/workshop-series.json"
     ))
     .unwrap();
-    assert_eq!(fixtures.len(), 12);
+    assert_eq!(fixtures.len(), 15);
+    assert_eq!(
+        fixtures
+            .iter()
+            .filter(|case| case["count"].is_null())
+            .count(),
+        3
+    );
     for case in fixtures {
         let first = instant(case["first"].as_i64().unwrap());
         let end_at = case["duration"]
@@ -31,6 +38,10 @@ fn event_studio_dates_and_ends_agree_with_the_bounded_utc_series() {
             end_at,
             recurrence_rule: case["rule"].as_str().unwrap(),
         };
+        assert_eq!(
+            draft.recurrence_rule.contains("COUNT="),
+            !case["count"].is_null()
+        );
         // The editor simulates the preview clock at the first event.
         let slots = preview_series("studio", draft, first).unwrap();
         let days = case["days"].as_array().unwrap();
