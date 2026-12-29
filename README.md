@@ -205,13 +205,16 @@ caches, use the offline flags for Cargo and pnpm install. See the
 for the separate browser checks.
 
 <details>
-<summary>Which build do the screenshots show?</summary>
+<summary>Dashboard screenshot sources</summary>
 
-Both images show the same local Next.js build at 1440×960 and 390×844.
-The original dashboard tree was `76d7a8828f5d914db116d9030492f9afd3ea27b1`.
-The build of `4d7fa80b5ef69f280949050bff6d43f5c6268585` reproduced both
-PNG files byte for byte. Use `git rev-parse HEAD:apps/dashboard` to
-identify your checkout.
+The [catalogue refresh](https://github.com/T-J-X/TJARVIS_V4/commit/7b4754009263753f245f184aaa38b8d6577ba96a)
+updated both views of **Acme Operations**. The desktop capture (1440 × 960)
+shows the module grid. The phone capture (390 × 844) stacks the cards
+above the bottom navigation.
+
+The [earlier build notes](https://github.com/T-J-X/TJARVIS_V4/blob/d8ed70d426b2f31624e1870521f4a0889965df12/README.md?plain=1#L207-L219)
+document the previous pair of screenshots.
+
 The [browser tests](apps/dashboard/tests/dashboard-guild-smoke.cjs)
 also exercise a small phone and tablet, keyboard navigation, server
 switching and access to the correct setup details.
