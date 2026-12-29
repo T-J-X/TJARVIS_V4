@@ -6,6 +6,10 @@ use tjarvis_modules::translations::{
         NodeState::{self, *},
         PreviewIssue::{self, *},
     },
+    language_check::{
+        CheckContext, DirectionStatus::Listed, LanguageCheck, LanguageInventory, ReportedDirection,
+        TestObservation, TestState,
+    },
     single_route::{RouteMapping, RouteSnapshot},
     MeshNode, MeshSkip, MessageCreate, MessageMapping,
 };
@@ -363,4 +367,108 @@ fn a_deleted_fourth_node_never_receives_a_replacement_on_retry() {
             Err(Planning(MeshSkip::MessageContentRequired))
         );
     }
+}
+
+const REVIEW: CheckContext<'static> = CheckContext {
+    guild_id: GUILD,
+    provider_ref: "example",
+    draft_ref: "draft",
+    as_of: UNIX_EPOCH,
+};
+
+#[test]
+fn language_checks_belong_only_to_visible_candidates_after_loop_and_retry_checks() {
+    let mesh = nodes();
+    let copies = [RouteMapping {
+        route_id: None,
+        mapping: COPY,
+    }];
+    let snapshot = RouteSnapshot::new(GUILD, &copies).unwrap();
+    let check = |sync: &[ChannelRead<'_>], source, intent| {
+        LanguageCheck::for_mesh(
+            REVIEW,
+            source,
+            intent,
+            Some(read(&mesh, &snapshot)),
+            Some(inventory(sync)),
+        )
+    };
+    assert!(matches!(
+        check(&channels(), SOURCE, false),
+        Err(Planning(MeshSkip::MessageContentRequired))
+    ));
+    let echo = MessageCreate {
+        channel_id: "two",
+        message_id: "copy",
+        ..SOURCE
+    };
+    assert!(matches!(
+        check(&channels(), echo, true),
+        Err(Planning(MeshSkip::MappedEcho))
+    ));
+    let mut sync = channels();
+    let selected = check(&sync, SOURCE, true).unwrap();
+    assert!(selected[0].is_some());
+    assert_eq!(selected[1..], [None, None]);
+    for visible in [Some(false), None] {
+        sync[2].visible = visible;
+        assert_eq!(check(&sync, SOURCE, true).unwrap(), [None, None, None]);
+    }
+    assert_eq!(check(&sync[..2], SOURCE, true).unwrap(), [None, None, None]);
+    sync[0].visible = None;
+    assert!(matches!(
+        check(&sync, SOURCE, true),
+        Err(Planning(MeshSkip::SourceUnavailable))
+    ));
+    let mut disabled = nodes();
+    disabled[0].enabled = false;
+    let check = LanguageCheck::for_mesh(
+        REVIEW,
+        SOURCE,
+        true,
+        Some(read(&disabled, &snapshot)),
+        Some(inventory(&channels())),
+    )
+    .unwrap();
+    assert_eq!(check, [None, None, None]);
+}
+
+#[test]
+fn a_language_test_for_one_mesh_destination_does_not_apply_to_its_sibling() {
+    let mut mesh = nodes();
+    // Two routes can target the same language but different channels.
+    mesh[0].language = "fr";
+    let sync = channels();
+    let snapshot = RouteSnapshot::new(GUILD, &[]).unwrap();
+    let selected = LanguageCheck::for_mesh(
+        REVIEW,
+        SOURCE,
+        true,
+        Some(read(&mesh, &snapshot)),
+        Some(inventory(&sync)),
+    )
+    .unwrap();
+    let report = LanguageInventory::from_complete(
+        REVIEW,
+        &[ReportedDirection {
+            context: REVIEW,
+            source: "en",
+            target: "fr",
+        }],
+    );
+    let first = selected[0].unwrap();
+    let evidence = [TestObservation {
+        check: first,
+        passed: true,
+    }];
+    assert_eq!(
+        first.diagnose(REVIEW, report.as_ref(), Some(&evidence)),
+        Listed(TestState::Passed)
+    );
+    assert_eq!(
+        selected[2]
+            .unwrap()
+            .diagnose(REVIEW, report.as_ref(), Some(&evidence)),
+        Listed(TestState::Refresh)
+    );
 }

@@ -163,6 +163,39 @@ for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
 Reverse the inventory, remove a copied destination and try an echo from a
 one-way route. No status authorizes delivery or includes message content.
 
+### Check a language direction
+
+Compare one current route or mesh destination with the
+[reported language directions](../crates/modules/src/translations/language_check.rs).
+Use this check only after verifying guild access, current configuration
+and message origin. It accepts no message body, endpoint or credentials.
+
+1. Supply the current guild, opaque provider and draft references and
+   one snapshot instant. Replace the provider reference when configuration
+   changes. Give each edit, undo, new test input and retry a fresh draft
+   reference. These references are local to the caller.
+2. Build the inventory from a complete read. Missing, empty, malformed,
+   duplicate, mixed or stale results require a refresh. Never substitute
+   a language picker. English to French says nothing about the reverse
+   direction or a path through another language.
+3. Rebuild the selection from the current route preview or the checked
+   mesh. A route awaiting detection has no confirmed source. Only a
+   visible candidate can receive a mesh diagnostic.
+4. Compare exactly one synthetic test result for that selection. An
+   explicitly empty list means untested. Missing, conflicting or changed
+   evidence requires a refresh. A listed direction and a successful
+   test are separate facts. Neither authorizes translation.
+
+| Local check | Command |
+| --- | --- |
+| Pair direction, draft, provider, alias and result isolation | `cargo test --locked --offline -p tjarvis-modules --test language_check` |
+| Visibility, missing channels, recorded copies and intent | `cargo test --locked --offline -p tjarvis-modules --test mesh_channels` |
+| Compiled access before a diagnostic | `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch sku_mesh` |
+
+These checks exercise [language discovery and route pairing](../source/discord-bot-modules-requirements.md)
+with caller-supplied observations. Live provider configuration, detection,
+customer identity, durable results and metering remain separate work.
+
 ### Single-direction route preview
 
 A server can route one source channel to another in more than one

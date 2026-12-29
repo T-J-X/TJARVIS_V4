@@ -74,8 +74,11 @@ until the corresponding identity, permission and delivery gates pass.
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
    Keep the [twelve routing cases](apps/bot/tests/translation_mesh_preview.rs)
    aligned with the [Rust channel preview](modules/08-translations-and-language-mesh.md#compare-mesh-channels).
-   Keep missing targets unresolved. Next, bind provider checks to the
-   selected language pair and current draft. Before durable retries or metering,
+   Keep missing targets unresolved. Verify [language support and test
+   results](modules/08-translations-and-language-mesh.md#check-a-language-direction)
+   against the selected direction and current draft. Next, show a synthetic
+   single route alongside the mesh, with separate embedded and native
+   examples. Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
    that lack a route ID.
