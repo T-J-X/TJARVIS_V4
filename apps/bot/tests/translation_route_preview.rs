@@ -1,24 +1,19 @@
 //! Synthetic routes. The module stays disabled. Exercise the local planners
 //! with hypothetical input, never a provider, webhook or message payload.
 use serde_json::{json, Value};
-use std::time::UNIX_EPOCH;
+
 use tjarvis_modules::translations::{
     language_check::{
-        CheckContext,
         DirectionStatus::{Listed, NotListed},
-        LanguageCheck, LanguageInventory, ReportedDirection, TestObservation, TestState,
+        LanguageCheck, TestObservation, TestState,
     },
     single_route::{preview_single_routes, DisplayMode, RouteSnapshot, SingleRoute},
     MessageCreate,
 };
 
-const CONTEXT: CheckContext<'static> = CheckContext {
-    guild_id: "guild-1111",
-    provider_ref: "sample-list",
-    draft_ref: "original",
-    as_of: UNIX_EPOCH,
-};
-const MODULE: &str = "translations-and-language-mesh";
+#[path = "fixtures/translation_examples.rs"]
+mod examples;
+use examples::{languages, scope, CONTEXT, MODULE};
 const CHANNELS: [(&str, &str); 3] = [("c-1", "en"), ("c-2", "fr"), ("c-3", "de")];
 
 fn select(from: usize, to: usize, display: DisplayMode<'static>) -> Option<LanguageCheck<'static>> {
@@ -44,11 +39,7 @@ fn select(from: usize, to: usize, display: DisplayMode<'static>) -> Option<Langu
         source,
         &[route],
         Some(&current),
-        |guild, alias, module, channel| {
-            guild == CONTEXT.guild_id
-                && module == MODULE
-                && matches!((channel, alias), ("c-1", "wa-3") | ("c-3", "wa-2"))
-        },
+        scope,
     )
     .ok()?;
     assert_eq!(selected.len(), 1);
@@ -71,19 +62,7 @@ fn every_example_matches_directional_discovery_and_only_the_original_test_is_cur
         "../../dashboard/app/lib/translation-route.sample.json"
     ))
     .unwrap();
-    let pairs = [
-        ("en", "fr"),
-        ("en", "de"),
-        ("fr", "en"),
-        ("fr", "de"),
-        ("de", "fr"),
-    ]
-    .map(|(source, target)| ReportedDirection {
-        context: CONTEXT,
-        source,
-        target,
-    });
-    let inventory = LanguageInventory::from_complete(CONTEXT, &pairs).unwrap();
+    let inventory = languages();
     let recorded = [TestObservation {
         check: select(0, 2, DisplayMode::Embedded).unwrap(),
         passed: true,

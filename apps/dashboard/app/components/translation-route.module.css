@@ -129,6 +129,29 @@
 .checks { justify-content: start; margin-top: 1rem; }
 .checks [data-listed="true"] { color: #85e7d8; }
 .checks [data-listed="false"], .preview .flow .blocked { color: #ffce95; }
+.candidate { min-width: 0; margin-top: 1rem; overflow-wrap: anywhere; }
+.candidate .editor { padding: 0; gap: .85rem; }
+.candidate .preview {
+  margin-top: 1rem;
+  padding: .9rem;
+  gap: .8rem;
+  border: 1px solid var(--stroke);
+  border-radius: .9rem;
+}
+.candidate .preview header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .32rem;
+  flex-wrap: wrap;
+}
+.candidate h4 { color: #e6ebf8; font-weight: 610; font-size: .94rem; }
+.candidate .preview header span { color: var(--subtle); font-size: .8rem; }
+.candidate .flow { gap: .69rem; }
+.candidate .flow > div + div { padding-top: .75rem; }
+.candidate .message { padding: .75rem; }
+.candidate .message[data-format="native"] { padding: 0; }
+.candidate .checks { margin-top: .75rem; gap: .25rem .86rem; }
 @container mesh (max-width: 14rem) {
   .tabs button[role="tab"] { padding-inline: .08rem; letter-spacing: -.015em; }
   .editor, .preview { padding-inline: .45rem; }

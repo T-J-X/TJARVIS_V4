@@ -7,7 +7,7 @@
   min-width: 0;
 }
 .mesh svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.heading, .summary, .sheet header, .controls {
+.heading, .summary, .sheet > header, .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -162,15 +162,34 @@
   background: #171d2d;
   color: #f0f4ff;
   border-radius: 1.1rem;
-  padding: 1.24rem;
-  overflow: auto;
+  padding: 0;
+  overflow: hidden;
   overscroll-behavior: contain;
   box-shadow: 0 24px 90px #030811a6;
 }
 .sheet::backdrop { background: #050813b8; }
-.sheet header { flex-wrap: nowrap; gap: .5rem; }
-.sheet header button { width: 44px; flex: none; padding: 0; }
-.sheet dl { margin: 1rem 0; padding: .82rem 0; border-block: 1px solid var(--stroke); }
+.sheet[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.sheet > header {
+  flex-wrap: nowrap;
+  gap: .5rem;
+  padding: .8rem 1.1rem;
+  border-bottom: 1px solid var(--stroke);
+}
+.sheet h3 { min-width: 0; overflow-wrap: anywhere; }
+.sheet > header button { width: 44px; flex: none; padding: 0; }
+.sheetBody {
+  padding: 0 1.1rem calc(1.1rem + env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: .8rem;
+  overflow-wrap: anywhere;
+}
+.sheetBody:focus-visible { outline-offset: -3px; }
+.sheet dl { margin: 0 0 .82rem; padding: .65rem 0; border-bottom: 1px solid var(--stroke); }
 .sheet dl div { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-block: .35rem; }
 .sheet dt { color: var(--subtle); font-size: .84rem; }
 .sheet dd { font-weight: 560; font-size: .89rem; }
@@ -179,9 +198,15 @@
   .sheet {
     width: 100%;
     margin: auto auto 0;
-    padding: 1.25rem 1.1rem calc(1.4rem + env(safe-area-inset-bottom));
     border-radius: 1.25rem 1.25rem 0 0;
   }
+}
+@media (max-height: 25rem) {
+  .sheet[open] { display: block; overflow: auto; }
+  .sheetBody { overflow: visible; }
+}
+@container mesh (max-width: 15rem) {
+  .sheet > header, .sheetBody { padding-inline: .6rem; }
 }
 @container mesh (min-width: 59rem) {
   .content:has(.map) { grid-template-columns: minmax(0, 1.4fr) minmax(22rem, 1fr); }

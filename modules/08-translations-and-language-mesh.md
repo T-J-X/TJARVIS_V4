@@ -86,6 +86,33 @@ request, grant or usage record is involved.
 **Reset example** returns to English. Changing the example leaves the
 webhook destination alone. Switching servers clears both controls.
 
+## Inspect a candidate message
+
+In **Mesh network**, start with a new English message and open the
+German card. The written example starts in Embedded. Choose
+Webhook-native and select `translations-forward`. The author line
+changes to **Example member**. The result is untested even if a single
+route for these channels has a successful sample test.
+
+- Closing the sheet discards its format and alias choice. Reopen it to
+  verify that the source channel and mesh example still match.
+- The French card has no eligible native alias. German to English has
+  no listed direction. Neither case silently switches formats.
+- Retry skips recorded copies. Missing destinations and recorded copies
+  have explanations only. A blocked message has no candidate sheets.
+
+The [Rust preview](../apps/bot/tests/translation_mesh_preview.rs) and
+[dashboard cases](../apps/dashboard/tests/translation-mesh-display.test.cjs)
+cover nine candidates across the original and retry examples, including
+the unlisted direction. The [shared synthetic facts](../apps/bot/tests/fixtures/translation_examples.rs)
+exercise the alias manager for both tabs. Run these checks from the
+repository root. The examples cannot send or save anything.
+
+```sh
+cargo test --locked --offline -p tjarvis-bot --test translation_mesh_preview --test translation_route_preview
+node --test apps/dashboard/tests/translation-mesh-display.test.cjs
+```
+
 ## Preview a single route
 
 Choose **Single route** under **Language mesh** on Acme Operations.

@@ -2,11 +2,13 @@
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { RouteChannel, RouteOptions } from "@/app/lib/translation-route-example";
+import type { MeshDisplay } from "@/app/lib/translation-mesh-display";
 import styles from "./translation-route.module.css";
 
 type Mode = "network" | "single";
 type Format = "embedded" | "native";
-type Draft = { source: string; target: string; format: Format; alias: string; edited: boolean };
+type Choice = { format: Format; alias: string };
+type Draft = Choice & { source: string; target: string; edited: boolean };
 
 const original: Draft = { source: "en", target: "de", format: "embedded", alias: "", edited: false };
 
@@ -17,20 +19,59 @@ const phrases: Record<string, string> = {
   de: "Wir treffen uns um zwölf am Brunnen.",
 };
 
-function MessageExample({ source, target, draft, status }: {
+function DisplayControls({ group, draft, target, edit }: {
+  group: string;
+  draft: Choice;
+  target: RouteChannel;
+  edit: (choice: Partial<Choice>) => void;
+}) {
+  return (
+    <>
+      <fieldset>
+        <legend>Display mode</legend>
+        <div className={styles.format}>
+          {(["embedded", "native"] as const).map(format => (
+            <label key={format}>
+              <input type="radio" name={group} value={format} checked={draft.format === format}
+                onChange={() => edit({ format })} />
+              {format === "native" ? "Webhook-native" : "Embedded"}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {draft.format === "native" && (
+        <div className={styles.alias}>
+          <label>
+            Route alias
+            <select value={draft.alias} disabled={!target.alias} onChange={e => edit({ alias: e.target.value })}>
+              <option value="">{target.alias ? "Choose an alias" : "No matching alias"}</option>
+              {target.alias && <option value={target.alias}>{target.alias}</option>}
+            </select>
+          </label>
+          {target.alias && draft.alias === target.alias && (
+            <span aria-hidden="true">Selected <bdi>{target.alias}</bdi></span>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function MessageExample({ source, target, draft, status, mesh = false }: {
   source: RouteChannel;
   target: RouteChannel;
-  draft: Draft;
+  draft: Choice;
+  mesh?: boolean;
   status: RouteOptions["directions"][number]["status"];
 }) {
   const native = draft.format === "native";
   const listed = status !== "unlisted";
-  const recorded = status === "recorded" && !draft.edited && !native;
+  const recorded = status === "recorded" && !mesh && !native;
   const missing = native && (!target.alias || draft.alias !== target.alias);
   return (
     <div className={styles.preview}>
       <header>
-        <h3>Message preview</h3>
+        {mesh ? <h4>Message preview</h4> : <h3>Message preview</h3>}
         <span>Written example</span>
       </header>
       <div aria-live="polite" aria-atomic="true" className={styles.flow}>
@@ -58,6 +99,22 @@ function MessageExample({ source, target, draft, status }: {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function MeshMessage({ display }: { display: MeshDisplay }) {
+  const [choice, setChoice] = useState<Choice>({ format: "embedded", alias: "" });
+  const { source, target, listed } = display;
+  return (
+    <div className={styles.candidate}>
+      {listed && (
+        <div className={styles.editor}>
+          <DisplayControls group={"mesh-" + target.code} target={target} draft={choice}
+            edit={change => setChoice({ ...choice, alias: "", ...change })} />
+        </div>
+      )}
+      <MessageExample source={source} target={target} draft={choice} status={listed ? "listed" : "unlisted"} mesh />
     </div>
   );
 }
@@ -103,34 +160,10 @@ function SingleRoute({ options }: { options: RouteOptions }) {
             </select>
           </label>
         </div>
-        <fieldset>
-          <legend>Display mode</legend>
-          <div className={styles.format}>
-            {(["embedded", "native"] as const).map(format => (
-              <label key={format}>
-                <input type="radio" name="route-format" value={format} checked={draft.format === format}
-                  onChange={() => edit({ format })} />
-                {format === "native" ? "Webhook-native" : "Embedded"}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {draft.format === "native" && (
-          <div className={styles.alias}>
-            <label>
-              Route alias
-              <select value={draft.alias} disabled={!target.alias} onChange={e => edit({ alias: e.target.value })}>
-                <option value="">{target.alias ? "Choose an alias" : "No matching alias"}</option>
-                {target.alias && <option value={target.alias}>{target.alias}</option>}
-              </select>
-            </label>
-            {target.alias && draft.alias === target.alias && (
-              <span aria-hidden="true">Selected <bdi>{target.alias}</bdi></span>
-            )}
-          </div>
-        )}
+        <DisplayControls group="route-format" draft={draft} target={target} edit={edit} />
       </div>
-      <MessageExample source={source} target={target} draft={draft} status={direction.status} />
+      <MessageExample source={source} target={target} draft={draft}
+        status={draft.edited && direction.status === "recorded" ? "listed" : direction.status} />
     </div>
   );
 }

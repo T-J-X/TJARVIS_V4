@@ -29,6 +29,28 @@ function meshPreview(page, width) {
   async function exercise() {
     const before = page.url();
     await fresh();
+    const german = cards.nth(1).getByRole("button");
+    const candidate = panel.getByRole("dialog", { name: "English to German", exact: true });
+    const native = candidate.getByRole("radio", { name: "Webhook-native" });
+    const alias = candidate.getByRole("combobox", { name: "Route alias" });
+    await activate(german);
+    await expect(candidate.locator('[data-format="embedded"] p[lang="de"]')).toBeVisible();
+    await expect(candidate).toContainText("No test for these settings");
+    await expect(candidate).not.toContainText("Original sample test passed");
+    if (width < 1024) await native.tap();
+    else await native.press("Space");
+    await expect(alias).toHaveValue("");
+    await expect(alias.locator("option")).toHaveText(["Choose an alias", "translations-forward"]);
+    await expect(candidate.locator("[data-format]")).toHaveCount(0);
+    await alias.selectOption("translations-forward");
+    await expect(candidate.locator('[data-format="native"] strong')).toHaveText("Example member");
+    await page.keyboard.press("Escape");
+    await expect(candidate).toBeHidden();
+    if (width >= 1024) await expect(german).toBeFocused();
+    await activate(german);
+    await expect(candidate.getByRole("radio", { name: "Embedded" })).toBeChecked();
+    await expect(alias).toHaveCount(0);
+    await activate(candidate.getByRole("button", { name: "Close route" }));
     if (await button(/Change$/).isVisible()) await activate(button(/Change$/));
     await select("Source channel").selectOption("1");
     await select("Example").selectOption("1");
@@ -48,6 +70,8 @@ function meshPreview(page, width) {
     await expect(sheet).toBeVisible();
     await expect(sheet.locator("dd")).toHaveText(["#announcements", "Unresolved"]);
     await expect(sheet).toContainText("no other channel takes its place");
+    await expect(sheet.getByRole("radio")).toHaveCount(0);
+    await expect(sheet.locator("[data-format]")).toHaveCount(0);
     const close = sheet.getByRole("button", { name: "Close route" });
     await expect(close).toBeFocused();
     if (width < 1024) await close.tap();
@@ -56,6 +80,12 @@ function meshPreview(page, width) {
       await expect(missing).toBeFocused();
     }
     await expect(sheet).toBeHidden();
+    await activate(cards.nth(1).getByRole("button"));
+    const recorded = panel.getByRole("dialog", { name: "French to German" });
+    await expect(recorded).toContainText("Already copied");
+    await expect(recorded.getByRole("radio")).toHaveCount(0);
+    await expect(recorded.locator("[data-format]")).toHaveCount(0);
+    await activate(recorded.getByRole("button", { name: "Close route" }));
     if (await button(/Change$/).isVisible()) await activate(button(/Change$/));
     for (const [index, reason] of [["2", "Loop prevented"], ["3", "Message access required"]]) {
       await select("Example").selectOption(index);
@@ -68,6 +98,12 @@ function meshPreview(page, width) {
     await expect(choices.nth(1)).toHaveValue("0");
     // Leave the client in a distinctive state for the in-app guild switch.
     await select("Source channel").selectOption("2");
+    await activate(cards.first().getByRole("button"));
+    const unsupported = panel.getByRole("dialog", { name: "German to English" });
+    await expect(unsupported).toContainText("Direction not listed");
+    await expect(unsupported.getByRole("radio")).toHaveCount(0);
+    await expect(unsupported.locator("[data-format]")).toHaveCount(0);
+    await activate(unsupported.getByRole("button", { name: "Close route" }));
     await select("Example").selectOption("1");
     assert.deepEqual(await states(cards), ["recorded", "candidate", "missing"]);
     await expect(main.locator(".permission-levels dd")).toHaveText(["Publish", "View"]);

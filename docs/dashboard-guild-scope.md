@@ -122,6 +122,13 @@ requires a fresh alias choice. Check both tabs with touch, arrow keys,
 Home and End. Return from the other server and confirm the default
 mesh and route drafts are restored together.
 
+Open the [candidate sheet](../modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
+for English to German. Verify that it has no test evidence from the
+single route. Switch to native, choose the alias and reopen the sheet.
+It should start in Embedded. At doubled text check that the message can
+scroll without hiding the title or close button. Skip any recorded or
+missing destination. Confirm that German to English offers no alias.
+
 Run these checks from the workspace root with the locked dependencies
 available, then run the [loopback suites](#reproduce).
 

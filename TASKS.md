@@ -79,8 +79,10 @@ until the corresponding identity, permission and delivery gates pass.
    against the selected direction and current draft. Compare the
    [six single routes](apps/bot/tests/translation_route_preview.rs) with
    the [two message formats](modules/08-translations-and-language-mesh.md#preview-a-single-route).
-   Next, surface the [mesh display check](modules/08-translations-and-language-mesh.md#check-a-mesh-display-choice)
-   in candidate details. Keep single-route evidence separate.
+   Check [message examples](modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
+   against the [mesh display check](modules/08-translations-and-language-mesh.md#check-a-mesh-display-choice).
+   Keep single-route evidence separate. Verify reverse-direction support
+   and the exact alias for each direction before adding two-way routing.
    Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
