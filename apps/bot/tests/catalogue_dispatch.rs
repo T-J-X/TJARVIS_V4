@@ -60,6 +60,8 @@ mod fixtures;
 mod giveaway_entry;
 #[path = "fixtures/goal_progress.rs"]
 mod goal_progress;
+#[path = "fixtures/goodbye_departure.rs"]
+mod goodbye_departure;
 #[path = "fixtures/inbox_review.rs"]
 mod inbox_review;
 #[path = "fixtures/invite_delta.rs"]
