@@ -146,6 +146,9 @@ until the corresponding identity, permission and delivery gates pass.
    Check [both event timestamps](modules/08-translations-and-language-mesh.md#preserve-event-and-reminder-times)
    again after a slot moves. Remove each module grant in turn and
    confirm that an Events-only reminder can still run its own checks.
+   Recheck [user, role and channel opt-outs](modules/08-translations-and-language-mesh.md#check-mesh-opt-outs)
+   before either event text is read. A clear destination must never
+   stand in for a blocked sibling.
    Exercise [Compare return route](apps/dashboard/tests/translation-route.cjs)
    on touch and keyboard. Change an endpoint and switch servers with
    the comparison open. Neither alias should follow the draft.

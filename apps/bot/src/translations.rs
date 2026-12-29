@@ -3,7 +3,8 @@ use std::time::SystemTime;
 use tjarvis_core::CompiledRuntimeConfig;
 use tjarvis_modules::translations::{
     channel_preview::{ChannelInventory, MeshRead},
-    timestamps::{preserves_reset_timestamps, ResetPreview},
+    exclusions::MeshCheck,
+    timestamps::{check_automatic_reset, ResetPreview},
     MeshTarget,
 };
 
@@ -13,17 +14,16 @@ use tjarvis_modules::translations::{
 pub struct EventMeshAccess<'a> {
     pub as_of: SystemTime,
     pub target: MeshTarget<'a>,
+    pub author_id: &'a str,
     pub event_visible: bool,
     pub translation_authorized: bool,
     pub message_content_confirmed: bool,
 }
 
-/// Project only the two plain display fields. Obtain them after checking
-/// caller access and message provenance. Refresh both from the current
-/// occurrence and exact stored reminder after any edit or cancellation.
+/// Supply complete, current metadata for this edge, never the event text.
+/// Refresh every read after a membership, schedule or channel change.
 pub struct EventMeshRead<'a> {
-    pub original: ResetPreview<'a>,
-    pub translated: ResetPreview<'a>,
+    pub check: MeshCheck<'a>,
     pub mesh: Option<MeshRead<'a>>,
     pub channels: Option<ChannelInventory<'a>>,
 }
@@ -31,19 +31,23 @@ pub struct EventMeshRead<'a> {
 /// Withhold the result on missing evidence, even when timestamps match.
 /// The caller authenticates the independent guild, current worker version,
 /// audience and eligibility decisions. A match confers no delivery rights.
+/// Only the deferred lookup may read text from the current occurrence and
+/// exact stored reminder. Return None for a cancelled or uncertain slot.
 #[must_use]
-pub fn check_compiled_event_times(
+pub fn check_compiled_event_times<'a>(
     plan: &CompiledRuntimeConfig,
     guild_id: &str,
     current_version: u64,
     now: SystemTime,
     decisions: &[EventMeshAccess<'_>],
     read: EventMeshRead<'_>,
+    lookup: impl FnOnce(MeshTarget<'_>) -> Option<(ResetPreview<'a>, ResetPreview<'a>)>,
 ) -> bool {
     let [access] = decisions else { return false };
     if access.as_of != now
         || access.target.guild_id != guild_id
-        || access.target != read.original.target
+        || access.target != read.check.target
+        || access.author_id != read.check.author_id
         || !access.event_visible
         || !access.translation_authorized
         || !access.message_content_confirmed
@@ -52,13 +56,5 @@ pub fn check_compiled_event_times(
     {
         return false;
     }
-    preserves_reset_timestamps(
-        guild_id,
-        now,
-        access.message_content_confirmed,
-        read.original,
-        read.translated,
-        read.mesh,
-        read.channels,
-    )
+    check_automatic_reset(guild_id, now, read.check, read.mesh, read.channels, lookup)
 }

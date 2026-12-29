@@ -3,6 +3,7 @@
 
 use super::{
     channel_preview::{map_preview, ChannelInventory, MeshRead},
+    exclusions::{guard_mesh_target, Decision, MeshCheck},
     MeshTarget, MessageCreate,
 };
 use std::time::SystemTime;
@@ -70,6 +71,35 @@ pub fn preserves_reset_timestamps(
     if !current.is_ok_and(|matches| matches.contains(&true)) {
         return false;
     }
+    same_instants(original, translated)
+}
+
+/// For an automatic mesh preview, check the original author, current roles
+/// and both endpoints before reading either pair of plain text fields.
+/// The caller must independently authorize both modules and the audience.
+#[must_use]
+pub fn check_automatic_reset<'a>(
+    guild_id: &str,
+    now: SystemTime,
+    check: MeshCheck<'_>,
+    mesh: Option<MeshRead<'_>>,
+    channels: Option<ChannelInventory<'_>>,
+    read: impl FnOnce(MeshTarget<'_>) -> Option<(ResetPreview<'a>, ResetPreview<'a>)>,
+) -> bool {
+    let mut matches = false;
+    let decision = guard_mesh_target(guild_id, now, check, mesh, channels, |target| {
+        if let Some((original, translated)) = read(target) {
+            matches = original.as_of == now
+                && translated.as_of == now
+                && original.target == target
+                && translated.target == target
+                && same_instants(original, translated);
+        }
+    });
+    decision == Decision::Clear && matches
+}
+
+fn same_instants(original: ResetPreview<'_>, translated: ResetPreview<'_>) -> bool {
     let (Some(start), Some(due)) = (full_date(original.event_card), full_date(original.reminder))
     else {
         return false;

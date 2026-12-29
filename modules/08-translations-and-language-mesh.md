@@ -225,13 +225,34 @@ for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
 Reverse the inventory, remove a copied destination and try an echo from a
 one-way route. No status authorizes delivery or includes message content.
 
+### Check mesh opt-outs
+
+Before reading text for an automatic destination, confirm the author and
+the original message independently. Use [one current selection](../crates/modules/src/translations/exclusions.rs)
+for the guild, source message, mesh, channel pair and languages. The
+caller must resolve opt-outs and supply a complete set of current roles.
+
+- Check the user, every role, the source channel and the destination.
+  A clear result for one direction or destination cannot clear another.
+- A single applicable opt-out stops the read. A missing role list, an
+  unresolved decision or a duplicate observation withholds the result,
+  including the reason. An empty role list needs independent confirmation.
+- Refresh on each attempt. Withhold the check when message content access,
+  source identity, channel visibility or the current copy index is uncertain.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test translation_exclusions`
+for [deferred read counts](../crates/modules/tests/translation_exclusions.rs).
+These checks consume resolved decisions. Storage, inheritance, provider
+calls and live delivery remain separate.
+
 ### Preserve event and reminder times
 
 Use the [compiled comparison](../apps/bot/src/translations.rs) on the
 [two reset slots](07-events.md#check-two-teams-around-reset). The current
 worker plan must enable both modules. Resolve audience, origin, message
-content and translation rights independently for the current destination
-before supplying either preview. Keep participant data out of both.
+content and translation rights independently for the current destination.
+Only after [opt-outs](#check-mesh-opt-outs) clear can the lookup supply
+either preview. Keep participant data out of both.
 
 The [comparison](../crates/modules/src/translations/timestamps.rs) checks
 one full Discord date in each plain field. A translated label may change,
@@ -243,8 +264,8 @@ Run `cargo test --locked --offline -p tjarvis-modules --test translation_timesta
 and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry::reset_slots`.
 Replace Team B's 01:00 start with 01:30 UTC. Its old reminder must fail
 while A still shows 23:00 and 22:45 UTC. The check covers a pre-event
-reminder only. It does not validate arbitrary Markdown or mentions,
-resolve member opt-outs, call a provider or permit delivery.
+reminder only. Verify that an excluded author, role or channel prevents
+both text reads. Markdown, mentions and actual delivery remain open.
 
 ### Check a mirrored mesh reply
 
