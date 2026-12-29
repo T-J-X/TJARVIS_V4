@@ -80,8 +80,35 @@ identifies it within that occurrence.
 If a reminder disappears, check the current instance, cancellation status,
 new due time and prior delivery before retrying. A sync refresh for a
 deleted Discord event does not establish cancellation on its own.
-The scheduler, late-delivery policy, recurrence, editor, calendar sync and
-actual sends remain outside this review.
+The scheduler, late-delivery policy, recurrence, calendar sync and actual
+sends remain outside this review.
+
+### Recheck a channel reminder
+
+Keep the [original check](../crates/modules/src/events/reminder_retry.rs)
+when retrying an explicit channel reminder. A schedule edit can change
+the due instant without changing the key. A matching key alone cannot identify
+the original due instant, reminder row, guild or destination.
+
+1. Require fresh module activation, entitlement, permission to send in the
+   exact channel and clearance from the central rate limiter before lookup.
+2. Read one current reminder and its occurrence together for the trusted
+   guild and original reminder ID. Reject missing, duplicate, cancelled,
+   already sent or foreign rows. Never substitute an occurrence channel.
+3. Compare the exact key, target and due instant with the original check.
+   A changed job needs a separate evaluation.
+
+Run the [row checks](../crates/modules/tests/event_retry.rs) with
+`cargo test --locked --offline -p tjarvis-modules --test event_retry`.
+Run the [worker plan example](../apps/bot/tests/fixtures/event_reminder_retry.rs)
+with `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry`.
+It removes just the Events grant and separately checks disabled, expired,
+revoked, wrong-guild and missing-capability cases.
+
+This in-memory comparison cannot reserve delivery or detect an edited
+message. The central delivery layer still needs to compare the payload,
+recheck access and limits, claim atomically and reject a late completion
+from an earlier attempt. A successful check emits no receipt.
 
 ### Explore an event
 

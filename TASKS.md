@@ -62,8 +62,10 @@ until the corresponding identity, permission and delivery gates pass.
    now validates a one-off schedule and optional end. Keep the
    [zone tests](apps/dashboard/tests/event-schedule.test.cjs) and
    [editor checks](apps/dashboard/tests/event-schedule.cjs) green across
-   skipped and repeated times and fractional offsets. Recheck the target,
-   due instant and cancellation before a reminder retry. Track recurrence
+   skipped and repeated times and fractional offsets. The
+   [reminder check](modules/07-events.md#recheck-a-channel-reminder)
+   now pins the target and due instant. Keep payload comparison, atomic
+   claims and stale completions with central delivery. Track recurrence
    and exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination).**
