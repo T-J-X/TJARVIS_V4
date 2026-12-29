@@ -1,11 +1,12 @@
 # V4 work queue
 
 Use `main` in `T-J-X/TJARVIS_V4` as the source of truth. On 2026-12-29
-the verified signed main was `09df369a9b3175fc55fb8e63b990f39778fef024`
-with tree `44e49980e49fd0a09846902b35a653cb19bca766`. It includes the
-copyright notice, revised README, module catalogue and server access view.
-The [monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52431250897)
-passed on that commit. Recheck the head and open reviews before editing or signing.
+the verified signed main was `9f774fed1fa93ad3aea5511bd592d370c6ce1819`
+with tree `8738de49fdd70cd6379a4cce760335b6dc6238ea`. It includes the
+copyright notice, revised README, reset fixture and two-way route checks.
+The [Rust and dashboard checks](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52445869686)
+passed on that commit. Its migration check is a placeholder. Recheck the
+head and open reviews before editing or signing.
 Queued changes can advance independently.
 
 ## Foundation review
@@ -130,6 +131,18 @@ Check the occurrence picker, folded phone controls, route details and focus
 return separately from planner correctness. Verify both normal and doubled
 text. The [tablet drawer and mobile steps](implementation/27-dashboard-frontend-contract.md#events)
 remain open for the full Events builder.
+
+### Planned paid guild pages
+
+Keep this [independent proposal](docs/adr/2026-12-29-public-guild-pages.md)
+outside the 35-entry catalogue pending approval. Preserve all 34 launch
+IDs and the separate Music roadmap entry. Run
+`cargo test --locked --offline -p tjarvis-bot --test guild_landing_registration --test guild_landing_preview`.
+Check that the real compiler and permission evaluator reject the unknown
+fixture label. Exercise the separate test-only page with two guilds,
+explicit confirmation, withdrawn approval and no fallback to draft content.
+Check keyboard navigation and 320, 390, 820 and 1440 px widths at default
+and doubled text. Keep external links, media serving and publication blocked.
 
 ### Catalogue differences to resolve
 

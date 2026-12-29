@@ -38,6 +38,13 @@ and customer identity separately.
 | **Cross-language events.** [V4 mesh brief](../source/discord-bot-modules-requirements.md). | [Reset routing](../modules/07-events.md#check-two-teams-around-reset) checks target selection, UTC instants and Discord tokens independently. [Reply checks](../crates/modules/tests/translation_replies.rs) require the exact current parent copy in each destination. | Preserve timestamps through actual rendering, validate mention policy, opt-outs and destination permissions. No provider or posting is exercised. |
 | **Translation directions.** V4 requires selective channel pairs and fan-out. | [Route evidence](../apps/bot/tests/fixtures/receipt_route.rs) checks the grant and alias before a reported source. [Mesh display](../crates/modules/tests/mesh_display.rs) isolates each selected alias and direction. | Verify provider discovery and quotas. Resolve mesh retry identity before enabling delivery or mirrored actions. |
 
+## Guild pages and onboarding
+
+| Capability and public reference | V4 evidence | Remaining acceptance |
+| --- | --- | --- |
+| **Public guild page · planned paid capability.** MEE6 documents a [public XP leaderboard][public-board] with an optional Premium join button. That source does not establish a general onboarding page. | The [test-only page](../apps/bot/tests/guild_landing_preview.rs) previews names, colours, welcome text, image descriptions, step links and role or verification guidance. Admin confirmation and paid coverage are separate checks. | Review the [proposal](../docs/adr/2026-12-29-public-guild-pages.md) before registering a new module. Real admin identity, entitlement resolution, approved media, publication, withdrawal and anonymous serving remain open. |
+| **Welcome and roles.** Carl-bot documents [channel or DM greetings][carl-greetings] and [automatic roles and reaction-role modes][carl-roles]. | [Welcome checks](../apps/bot/tests/fixtures/welcome_join.rs) recheck membership and permissions. The page fixture shows guidance only. | Keep role assignment and verification behind their own checks. Never transfer either authority to a public visitor. |
+
 ## Moderation, automation and member workflows
 
 | Capability and public reference | V4 evidence | Remaining acceptance |
@@ -50,7 +57,7 @@ and customer identity separately.
 
 ## Further comparisons
 
-Dyno, Carl-bot, YAGPDB and Ticket Tool remain research leads from the
+Dyno, YAGPDB and Ticket Tool remain research leads from the
 original brief. Validate their current documentation before using them
 to prioritize rules, role assignment, staff workflows or transcripts.
 Keep the [builder scorecard](03-module-pricing-and-builder-scorecard.md)
@@ -68,3 +75,6 @@ review.
 [grant]: https://help.mee6.xyz/en/articles/615134-how-can-users-gain-roles-from-custom-commands
 [welcome]: https://help.mee6.xyz/en/articles/615145-how-to-give-a-role-to-new-members-welcome-role
 [management]: https://mee6.xyz/en/plugins/management
+[public-board]: https://help.mee6.xyz/en/articles/616232-how-to-make-your-mee6-leaderboard-public
+[carl-greetings]: https://docs.carl.gg/greetings.md
+[carl-roles]: https://docs.carl.gg/roles.md
