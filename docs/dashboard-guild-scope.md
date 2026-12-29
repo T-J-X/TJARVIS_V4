@@ -127,6 +127,16 @@ requires a fresh alias choice. Check both tabs with touch, arrow keys,
 Home and End. Return from the other server and confirm the default
 mesh and route drafts are restored together.
 
+Choose **Compare return route**. Check that the German source remains
+visible without return format controls or an English destination message.
+Select French as the destination
+and compare again. Change only the return to Webhook-native. It must
+start without a selected alias. Select `global-fallback` and verify that
+the English example changes while the French one stays embedded.
+At doubled text check both sets of controls and the channel names.
+Hide and reopen the comparison, then change servers with it open.
+Neither action may restore an earlier return alias.
+
 Open the [candidate sheet](../modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
 for English to German. Verify that it has no test evidence from the
 single route. Switch to native, choose the alias and reopen the sheet.

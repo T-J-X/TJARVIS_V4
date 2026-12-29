@@ -89,6 +89,9 @@ until the corresponding identity, permission and delivery gates pass.
    Keep single-route evidence separate. Check
    [both directions](modules/08-translations-and-language-mesh.md#compare-a-return-route)
    against their own language support, destination alias and test results.
+   Exercise [Compare return route](apps/dashboard/tests/translation-route.cjs)
+   on touch and keyboard. Change an endpoint and switch servers with
+   the comparison open. Neither alias should follow the draft.
    Resolve how the single alias field maps to two native destinations
    before saving bidirectional routes.
    Before durable retries or metering,

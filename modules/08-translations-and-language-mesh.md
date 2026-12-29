@@ -127,6 +127,18 @@ They come from the example itself. No translation service runs.
 | Change the destination to French | The Events alias cannot be used. The native preview stops. Choose Embedded explicitly to see the example. |
 | Reset route | Return to the original embedded example and its recorded test. The mesh and destination picker keep their own selections. |
 
+Choose **Compare return route** to keep the first direction visible
+while you check the other one. For English to German, the return is
+unlisted. For English to French, both embedded messages appear. Try
+**Webhook-native** on the return and select `global-fallback` for
+`#general`. The French destination still has no matching alias.
+
+Opening the comparison clears the original test result. Each direction
+then has its own display choice. Hiding the return discards its choices.
+Changing an endpoint closes the comparison and clears both aliases.
+These are [two independent previews](#compare-a-return-route). Nothing
+is saved, tested against a provider or sent.
+
 The [server projection](../apps/dashboard/app/lib/translation-route-example.ts)
 requires the same included, disabled example as the mesh. The
 [Rust comparison](../apps/bot/tests/translation_route_preview.rs)

@@ -28,7 +28,7 @@ function DisplayControls({ group, draft, target, edit }: {
   return (
     <>
       <fieldset>
-        <legend>Display mode</legend>
+        <legend>{group === "return-format" ? "Return display mode" : "Display mode"}</legend>
         <div className={styles.format}>
           {(["embedded", "native"] as const).map(format => (
             <label key={format}>
@@ -42,7 +42,7 @@ function DisplayControls({ group, draft, target, edit }: {
       {draft.format === "native" && (
         <div className={styles.alias}>
           <label>
-            Route alias
+            {group === "return-format" ? "Return alias" : "Route alias"}
             <select value={draft.alias} disabled={!target.alias} onChange={e => edit({ alias: e.target.value })}>
               <option value="">{target.alias ? "Choose an alias" : "No matching alias"}</option>
               {target.alias && <option value={target.alias}>{target.alias}</option>}
@@ -119,8 +119,54 @@ export function MeshMessage({ display }: { display: MeshDisplay }) {
   );
 }
 
+type ReturnProps = {
+  options: RouteOptions;
+  source: RouteChannel;
+  target: RouteChannel;
+  format: Format;
+  draft: Choice | null;
+  change: (next: Choice | null) => void;
+};
+
+function ReturnRoute({ options, source, target, format, draft, change }: ReturnProps) {
+  const back = options.directions.find(item => item.source === target.code && item.target === source.code);
+  if (!back) return <p>Return route unavailable.</p>;
+  const listed = back.status !== "unlisted";
+  return (
+    <div className={styles.returnRoute}>
+      <button type="button" aria-controls="return-route" aria-expanded={draft !== null}
+        onClick={() => change(draft ? null : { format, alias: "" })}>
+        <span>{draft ? "Hide return route" : "Compare return route"}</span>
+        <span>{target.language} → {source.language}</span>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <section aria-label="Return route" id="return-route" hidden={!draft}>
+        {draft && (
+          <div className={styles.single}>
+            <div className={styles.editor}>
+              <div>
+                <h3>Return direction</h3>
+                <p><bdi>{target.channel}</bdi> → <bdi>{source.channel}</bdi></p>
+              </div>
+              {listed ? (
+                <DisplayControls group="return-format" draft={draft} target={source}
+                  edit={next => change({ ...draft, alias: "", ...next })} />
+              ) : (
+                <p>Try a different language pair above to compare both messages.</p>
+              )}
+            </div>
+            <MessageExample source={target} target={source} draft={draft}
+              status={listed ? "listed" : "unlisted"} />
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function SingleRoute({ options }: { options: RouteOptions }) {
   const [draft, setDraft] = useState<Draft>(original);
+  const [back, setBack] = useState<Choice | null>(null);
   const source = options.channels.find(item => item.code === draft.source);
   const target = options.channels.find(item => item.code === draft.target);
   const direction = options.directions.find(item => item.source === draft.source && item.target === draft.target);
@@ -129,6 +175,7 @@ function SingleRoute({ options }: { options: RouteOptions }) {
   // Even an edit followed by a reversal invalidates the last test.
   // An alias never follows a change in direction or destination.
   function edit(change: Partial<Pick<Draft, "source" | "target" | "format" | "alias">>) {
+    if ("source" in change || "target" in change) setBack(null);
     setDraft({ ...draft, alias: "", ...change, edited: true });
   }
   function channels(except: string) {
@@ -137,34 +184,41 @@ function SingleRoute({ options }: { options: RouteOptions }) {
     ));
   }
   return (
-    <div className={styles.single}>
-      <div className={styles.editor}>
-        <header>
-          <h3>Direction</h3>
-          <button type="button" onClick={() => setDraft(original)}>Reset route</button>
-        </header>
-        <div className={styles.path}>
-          <label>
-            From
-            <select value={source.code} onChange={e => edit({ source: e.target.value })}>
-              {channels(target.code)}
-            </select>
-          </label>
-          <button type="button" aria-label="Reverse direction" onClick={() => edit({ source: target.code, target: source.code })}>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M4 7h16l-4-4m4 14H4l4 4" /></svg>
-          </button>
-          <label>
-            To
-            <select value={target.code} onChange={e => edit({ target: e.target.value })}>
-              {channels(source.code)}
-            </select>
-          </label>
+    <>
+      <div className={styles.single}>
+        <div className={styles.editor}>
+          <header>
+            <h3>Direction</h3>
+            <button type="button" onClick={() => { setBack(null); setDraft(original); }}>Reset route</button>
+          </header>
+          <div className={styles.path}>
+            <label>
+              From
+              <select value={source.code} onChange={e => edit({ source: e.target.value })}>
+                {channels(target.code)}
+              </select>
+            </label>
+            <button type="button" aria-label="Reverse direction" onClick={() => edit({ source: target.code, target: source.code })}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M4 7h16l-4-4m4 14H4l4 4" /></svg>
+            </button>
+            <label>
+              To
+              <select value={target.code} onChange={e => edit({ target: e.target.value })}>
+                {channels(source.code)}
+              </select>
+            </label>
+          </div>
+          <DisplayControls group="route-format" draft={draft} target={target} edit={edit} />
         </div>
-        <DisplayControls group="route-format" draft={draft} target={target} edit={edit} />
+        <MessageExample source={source} target={target} draft={draft}
+          status={draft.edited && direction.status === "recorded" ? "listed" : direction.status} />
       </div>
-      <MessageExample source={source} target={target} draft={draft}
-        status={draft.edited && direction.status === "recorded" ? "listed" : direction.status} />
-    </div>
+      <ReturnRoute options={options} source={source} target={target} format={draft.format} draft={back}
+        change={next => {
+          setDraft({ ...draft, edited: true });
+          setBack(next);
+        }} />
+    </>
   );
 }
 
