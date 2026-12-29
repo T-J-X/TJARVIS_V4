@@ -1,6 +1,6 @@
 <picture>
   <source media="(max-width: 640px)" srcset="docs/readme-assets/tjarvis-narrow.svg">
-  <img src="docs/readme-assets/tjarvis-wide.svg" width="100%" alt="TJARVIS V4 by TJX, modular Discord community administration.">
+  <img src="docs/readme-assets/tjarvis-wide.svg" width="100%" alt="">
 </picture>
 
 <h1 align="center">TJARVIS V4</h1>
@@ -17,14 +17,12 @@
   <a href="#run-locally">Setup</a>
 </p>
 
-Choose the capabilities your community needs, without paying for every
-module. TJARVIS V4 is the modular SaaS under development by TJX: a server
-could add **Translations**, then keep its existing event, moderation and
-support workflow.
+Open the [dashboard preview](#dashboard-preview) for **Acme Operations**,
+a sample Discord server. Choose the same channel in **Events** and
+**Translations** to see how the available webhooks change.
 
-**Product direction:** 34 launch-target modules, one roadmap entry, and
-independent module access. No pricing, checkout, public bot installation
-or live billing is enabled in this source build.
+The catalogue lists 34 launch targets and one roadmap entry. The plan
+allows separate access to each module. Pricing and live billing are disabled.
 
 ## Development status
 
@@ -65,8 +63,9 @@ You can also [compare welcome and goodbye messages](modules/03-onboarding-welcom
 or [try the role hierarchy check](modules/04-moderation-and-auto-mod.md#try-the-ban-check-example).
 Switch to **Creator Hub** to see the catalogue without a setup snapshot.
 Both servers use synthetic data. Nothing is saved or sent to Discord.
-The captures below are authentic earlier local build screenshots; they are
-not a claim that current active module work or public SaaS is finished.
+These earlier read-only captures show **Translations & Language Mesh**
+marked **Attention** because setup is incomplete. The counts and access
+labels belong to the sample server.
 
 <picture>
   <source media="(max-width: 640px)" srcset="docs/images/modules-mobile.png">
