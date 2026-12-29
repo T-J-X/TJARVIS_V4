@@ -16,7 +16,7 @@ use tjarvis_modules::events::rsvp_change::{
     SignupEligibility,
 };
 
-fn current_events(
+pub(crate) fn current_events(
     plan: &CompiledRuntimeConfig,
     current_version: u64,
     guild_id: &str,

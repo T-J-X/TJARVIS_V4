@@ -326,8 +326,8 @@ and [worker example](../apps/bot/tests/fixtures/event_reset_slots.rs).
 Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry::reset_slots`.
 The worker example keeps rosters and reminder identities separate. It
 moves B to 01:30 UTC, rejects the old retry, then cancels B and rechecks
-A. It checks each mesh destination with the original timestamp held
-alongside the selected route. The route planner never sees signup data.
+A. It checks the [translated card and reminder](08-translations-and-language-mesh.md#preserve-event-and-reminder-times)
+against the exact destination. The route planner never sees signup data.
 These are in-memory checks. They create no events or deliveries.
 
 ### Inspect an event destination

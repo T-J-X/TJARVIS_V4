@@ -225,6 +225,27 @@ for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
 Reverse the inventory, remove a copied destination and try an echo from a
 one-way route. No status authorizes delivery or includes message content.
 
+### Preserve event and reminder times
+
+Use the [compiled comparison](../apps/bot/src/translations.rs) on the
+[two reset slots](07-events.md#check-two-teams-around-reset). The current
+worker plan must enable both modules. Resolve audience, origin, message
+content and translation rights independently for the current destination
+before supplying either preview. Keep participant data out of both.
+
+The [comparison](../crates/modules/src/translations/timestamps.rs) checks
+one full Discord date in each plain field. A translated label may change,
+but the event instant and the separate stored reminder must match their
+originals exactly. Extra, escaped, swapped or malformed tokens fail.
+Refresh both fields on an edit and withhold cancelled events upstream.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test translation_timestamps`
+and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry::reset_slots`.
+Replace Team B's 01:00 start with 01:30 UTC. Its old reminder must fail
+while A still shows 23:00 and 22:45 UTC. The check covers a pre-event
+reminder only. It does not validate arbitrary Markdown or mentions,
+resolve member opt-outs, call a provider or permit delivery.
+
 ### Check a mirrored mesh reply
 
 Use the [reply preview](../crates/modules/src/translations/replies.rs) for

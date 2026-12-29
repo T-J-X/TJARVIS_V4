@@ -131,6 +131,9 @@ until the corresponding identity, permission and delivery gates pass.
    using a fresh worker plan. Drop the grant, change the parent copy
    and remove the alias separately. An unavailable display must withhold
    the comparison even if the parent has changed.
+   Check [both event timestamps](modules/08-translations-and-language-mesh.md#preserve-event-and-reminder-times)
+   again after a slot moves. Remove each module grant in turn and
+   confirm that an Events-only reminder can still run its own checks.
    Exercise [Compare return route](apps/dashboard/tests/translation-route.cjs)
    on touch and keyboard. Change an endpoint and switch servers with
    the comparison open. Neither alias should follow the draft.
