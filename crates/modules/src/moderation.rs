@@ -5,6 +5,7 @@
 pub mod ban_retry;
 pub mod case_links;
 pub mod content_check;
+pub mod infraction_window;
 
 use std::fmt;
 

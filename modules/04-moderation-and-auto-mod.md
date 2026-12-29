@@ -173,3 +173,38 @@ authorizes another attempt.
 The comparison reads no reason or message content. It cannot confirm
 delivery or reserve a case number. Atomic duplicate protection,
 authorization, current case status, audit and execution remain separate.
+
+### Review infractions in a time window
+
+The [offline review](../crates/modules/src/moderation/infraction_window.rs)
+counts records and sums recorded points for one member in one guild.
+Supply the current [window in minutes](../implementation/flagship-schemas/moderation-schema.md)
+and a trusted review time. Before reading private history, require one
+current grant for enabled Moderation and separate permission for this
+reviewer, member and window. Refresh both decisions on every attempt.
+
+Use a single complete read covering both ends of the window. Include
+one row per infraction and one identity per referenced case. Two
+infractions can share a case. Only a confirmed null leaves a case
+unlinked. Omit reasons, staff details and message content.
+
+| Observation | How to read it |
+| --- | --- |
+| All records | A complete empty read reports zero. Missing evidence returns no summary. Signed points are added with checked arithmetic. |
+| Expiry | Counts and point sums distinguish expiry before, exactly at and after review. A confirmed null expiry has its own total. |
+| Creation time | Records created exactly at the start or review time also appear in separate subtotals. Adding those subtotals again would double count them. |
+
+Nonpositive or unrepresentable windows, missing points, duplicate IDs,
+unresolved links, mixed scopes, stale observations and creation times
+outside the window withhold all totals. An expiry before creation also
+withholds the read.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test infraction_window`
+for synthetic access, timing, privacy and refresh checks. Run
+`cargo test --locked --offline -p tjarvis-modules --lib moderation::infraction_window::`
+for signed overflow checks.
+
+Keep the counts and point sums private. The caller must authenticate
+the reviewer, verify the evidence and bound the read. The schema leaves
+escalation at exact boundaries open. This review applies no thresholds,
+changes no records and initiates no action.
