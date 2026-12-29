@@ -87,3 +87,28 @@ still requires retention, early departure handling, fraud checks,
 verification where enabled and role hierarchy checks. Sync, duplicate
 suppression, previews and delivery remain open. Resolve the conflicting
 commercial and alias declarations before integration.
+
+### Compare a departure with the recorded deadline
+
+The [timing check](../crates/modules/src/invites/retention.rs) answers
+one question for a confirmed membership. Did that member leave before
+the retention deadline on the selected attribution? A departure exactly
+at the deadline returns false. The comparison uses the original departure
+time even when reviewed later.
+
+Require a single current record and one independently confirmed departure
+for the same guild, member and join instant. Missing or conflicting records,
+an absent deadline, a stale read or a different membership yield no result.
+The caller must verify the link to the original join. The proposed schema
+has no join or departure timestamps on the attribution, and an invite usage
+change cannot prove this link.
+
+```sh
+cargo test --locked --offline -p tjarvis-modules --lib invites::retention::
+cargo test --locked --offline -p tjarvis-modules --test invite_departure
+```
+
+The [external tests](../crates/modules/tests/invite_departure.rs)
+cover guild and repeat-join isolation as well as the exact deadline.
+Keep all inputs private. The comparison records nothing and does not
+choose a duration, issue or reverse credit, or process a live departure.
