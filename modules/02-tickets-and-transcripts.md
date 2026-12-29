@@ -176,6 +176,26 @@ The preview cannot establish prior claim history. It stores no content,
 changes no assignment, emits no audit record and provides no transcript
 or staff-note access.
 
+### Staff close preview
+
+The [close check](../crates/modules/src/tickets/close.rs) handles an open,
+unassigned ticket. Authenticate the staff member, signed close action
+and original post upstream. Confirm that a reason was supplied without
+passing its text. Check the current guild, channel, operator, ticket and
+interaction against a separate close decision and an unused global key
+before reading private state. Claim authority cannot substitute.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test ticket_close`
+and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch ticket_claim::`.
+Change the source post, actor, grant, claim decision and replay state in
+the [worker fixture](../apps/bot/tests/fixtures/ticket_claim.rs).
+Require one current ticket with no claimant or prior closure timestamp.
+
+The proposal identifies `closed` and `ticket.closed`. It reserves
+nothing and grants no transcript access. Check lifecycle history
+separately, including whether a ticket was reopened. Claimed tickets,
+atomic closure, audit writes, retention and deletion remain open.
+
 ### Recheck ticket destinations
 
 After a channel sync, check the [recorded channel and optional category](../apps/bot/src/tickets.rs)
