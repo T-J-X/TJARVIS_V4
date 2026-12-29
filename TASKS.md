@@ -84,6 +84,9 @@ until the corresponding identity, permission and delivery gates pass.
    Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
    through the London clock changes. Recheck A’s roster and reminder
    after editing and cancelling B in the worker fixture.
+   [Compare two schedules](modules/07-events.md#compare-two-schedules-privately)
+   only after both view checks pass. Distinguish missing evidence from
+   no visible starts and two visible schedules with no overlap.
    Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**

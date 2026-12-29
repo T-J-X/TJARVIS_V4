@@ -140,6 +140,39 @@ check every nonempty weekday set and each matching initial weekday.
 Local-zone series, other rule forms, detached edits, persistent instances
 and scheduler boundaries remain separate work.
 
+### Compare two schedules privately
+
+The [offline comparison](../crates/modules/src/events/conflicts.rs) reports
+the first overlap between two UTC drafts for one viewer. For example, add
+a one-hour end to the Wednesday series above. Compare it with a weekly
+Monday event starting on 21 February 2028 at 18:30 UTC for one hour.
+Their first overlap is 28 February from 18:30 to 19:00 UTC. Starting the
+Monday event at 19:00 instead leaves the intervals adjacent.
+
+The platform must verify module access and provide an independent view
+decision for each distinct schedule before either lookup. Use the same
+authenticated viewer, trusted guild and read instant throughout. Supply
+one complete, current draft per lookup. Use `FREQ=DAILY;COUNT=1` only to
+project a confirmed one-off into the [UTC planner](#preview-a-recurring-series).
+Repeat both checks and reads after an edit or retry.
+
+| Result | Meaning |
+| --- | --- |
+| `None` | Withhold the comparison. Check access, scope, freshness, missing ends and unsupported rules. |
+| `NoVisiblePair` | At least one valid schedule has no visible starts. |
+| `Disjoint` | Both schedules have visible starts and their intervals share no time. |
+| `Overlap` | The first intersecting pair shares time from the reported start up to the exclusive end. |
+
+Only starts inside the rolling window participate. An earlier start stays
+outside even when its end falls inside. A visible start keeps its full end.
+The comparison cannot establish general availability or reserve a venue.
+It reads no titles or rosters, stores nothing and never blocks or changes
+an event. Keep the result private.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib events::conflicts::`
+and `cargo test --locked --offline -p tjarvis-modules --test event_conflicts`
+for the interval comparison and [synthetic cases](../crates/modules/tests/event_conflicts.rs).
+
 ### Explore an event
 
 In **Acme Operations → Events**, open **Event studio**. Pick a day on
