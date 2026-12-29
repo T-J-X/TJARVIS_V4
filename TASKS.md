@@ -69,8 +69,9 @@ until the corresponding identity, permission and delivery gates pass.
    and exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#inspect-a-webhook-destination).**
-   Compare the route list and graph with a synthetic Rust plan. A missing
-   target stays unresolved. Keep provider checks bound to the selected
+   Compare the route list and graph with the
+   [Rust channel preview](modules/08-translations-and-language-mesh.md#compare-mesh-channels).
+   Keep missing targets unresolved and provider checks bound to the selected
    language pair and current draft. Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)

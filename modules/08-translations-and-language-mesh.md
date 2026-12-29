@@ -116,7 +116,26 @@ mapping snapshot and prior copies. Never treat missing mappings as empty.
 [Loop reservation, metering and throttles](../implementation/flagship-schemas/translations-schema.md)
 still precede real delivery. A mesh-only delivery needs an agreed route ID
 for the retry key. Manual translation, editing, deletion, reactions,
-retention jobs, the visual builder and full module acceptance remain open.
+retention jobs, the full visual builder and module acceptance remain open.
+
+### Compare mesh channels
+
+The [channel preview](../crates/modules/src/translations/channel_preview.rs)
+compares the route-aware plan with a complete channel inventory. Supply
+the same trusted guild and instant for the mesh, current copy index and
+inventory. A stale, duplicate or foreign sync row invalidates the whole
+report. An unavailable inventory requires a refresh.
+
+Read the result in the original node order. The source must be visible
+and enabled. A missing destination stays missing even if another channel
+has a similar name. Unknown visibility, denied visibility, disabled nodes
+and recorded copies stay distinct. A candidate still needs separate send,
+alias, provider, usage and rate checks.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test mesh_channels`
+for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
+Reverse the inventory, remove a copied destination and try an echo from a
+one-way route. No status authorizes delivery or includes message content.
 
 ### Single-direction route preview
 
