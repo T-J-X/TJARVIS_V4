@@ -140,7 +140,7 @@ the platform replaces or invalidates it.
 ### Native route preview
 
 Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch receipt_route`.
-All three tests use a synthetic guild grant, the worker's serialized plan,
+All four tests use a synthetic guild grant, the worker's serialized plan,
 compiled dispatch and a [one-way route](../modules/08-translations-and-language-mesh.md).
 An existing Spanish copy leaves one German destination on the same
 channel pair. Only that route should ask for a matching webhook alias.
@@ -160,6 +160,17 @@ intent separately and checks a preselected viewer's View and Publish
 permissions independently. It authenticates nobody, loads no message
 body and makes no delivery. A previously compiled plan still needs
 invalidation when a grant changes.
+
+For the [source observation](../modules/08-translations-and-language-mesh.md#check-a-reported-source-language)
+check, only the pending German destination has an unresolved source.
+One inspection follows selection and the alias check. Without a report
+the source stays unconfirmed. French to German is absent from the
+fixture inventory, while English to German is listed and still untested.
+No observation changes the selected route. An early, expired, deleted or foreign
+receipt, a disabled module or the wrong guild prevents inspection.
+Unconfirmed origin, missing intent, a recorded copy, a mapping conflict
+or a missing, disabled, ambiguous or foreign alias also stops the read.
+Utilities keeps its own grant. No detector or provider runs.
 
 ### Recorded native copies
 

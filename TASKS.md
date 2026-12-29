@@ -29,6 +29,11 @@ does not establish acceptance, deployment or customer availability.
 
 ## Next bounded tasks
 
+- **Product priority.** Use the existing dashboard to expose or test
+  module behavior. Work through the launch checks below with current
+  permissions, module grants, cross-module inputs and replay safety.
+  Separate durable storage decisions from offline checks. Defer the
+  visual redesign until a separate review after module acceptance.
 - **Integration.** Recheck the signed parent and candidate trees. Run
   the [workspace checks](implementation/28-codex-workspace-setup.md#reproduce-checks)
   in a fresh build directory, followed by the applicable browser suites.
@@ -36,7 +41,9 @@ does not establish acceptance, deployment or customer availability.
 - **Access.** Run the [recorded copy checks](docs/access-boundaries.md#recorded-native-copies)
   after changes to dispatch or receipt handling. Test fresh plans after
   revocation and at expiry. Check that Utilities keeps its own grant and that
-  viewer permissions cannot reactivate Translations. Customer authentication
+  viewer permissions cannot reactivate Translations. Recheck
+  [native route diagnostics](docs/access-boundaries.md#native-route-preview)
+  before reading a reported source language. Customer authentication
   and invalidation of cached plans remain separate requirements.
 - **Owner decisions.** Resolve [customer linkage and grant inputs](docs/access-boundaries.md#remaining-decisions)
   and the catalogue differences below before enabling real access.
