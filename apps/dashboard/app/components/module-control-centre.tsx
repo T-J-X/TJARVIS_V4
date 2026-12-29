@@ -1,6 +1,6 @@
 import type { ModuleListing, ModuleHealth } from "@/app/lib/dashboard-data";
 import { CatalogueFilters, type ListingItem } from "@/app/components/catalogue-filters";
-import { ModuleCard } from "@/app/components/module-card";
+import { catalogueClassLabel, ModuleCard } from "@/app/components/module-card";
 import { ExpandedModuleCard } from "@/app/components/expanded-module-card";
 import { displayStatus } from "@/app/components/module-health-badge";
 
@@ -19,7 +19,7 @@ export function ModuleControlCentre({ guildId, modules, moduleHealth }: ModuleCo
     const canInspect = module.launchStatus === "Launch" && module.status && health?.moduleId === moduleId;
     return {
       id: moduleId,
-      fields: [name, summary, category],
+      fields: [name, summary, category, catalogueClassLabel(module)],
       status: displayStatus(module),
       card: canInspect
         ? <ExpandedModuleCard guildId={guildId} module={module} health={health} />

@@ -10,10 +10,10 @@ interface NavigationProps {
 }
 
 const paths = {
-  setup: "M5 5h14v14H5z M8 12l3 3 5-6",
-  modules: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
-  access: "M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M12 10v4",
-  analytics: "M4 4v16h16 M8 15l4-5 3 2 5-7",
+  setup: "M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  modules: "M3 3h7v7H3z M17.5 2 22 6.5 17.5 11 13 6.5z M3 14h7v7H3z M14 14h7v7h-7z",
+  access: "M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 11l2 2 4-4",
+  analytics: "M4 20h16M6 16v-4m6 4V4m6 12V8",
 };
 
 function NavigationLinks({ activeGuildId, items }: NavigationProps): JSX.Element {

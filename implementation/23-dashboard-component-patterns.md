@@ -17,9 +17,15 @@ out of the search component.
   Show No status where a server has no snapshot.
 - Use the same display state for badge, filter count and ordering. These
   labels confer no access. Show the global access chip once in the header.
-- Search names, summaries and categories locally. Combine a literal
-  search with one pressed status filter. Keep the filters scoped to the
-  current server and announce result counts, including zero results.
+- Search names, summaries, categories and public class labels locally. Combine a literal
+  search, one exact catalogue category and one pressed status filter.
+  Keep the status totals for the whole server. Announce the filtered
+  result count, including zero. Reset filters and grid or list layout
+  when changing servers. Clearing filters preserves the layout.
+- Render the registry class separately from setup and access. Check
+  preview labels against the public Axum catalogue. A class, guild tier
+  or founder label cannot establish a module grant. Do not infer access
+  from an enabled flag or expose purchase controls in a preview.
 - Keep every option visible without horizontal scrolling. Provide a
   keyboard-accessible reset and preserve space for the mobile navigation.
   Expanded checks expose only the selected module's own health details.

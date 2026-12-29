@@ -40,7 +40,7 @@ export interface ModuleManifest {
   hasWarnings: boolean;
   category: string;
   launchStatus: "Launch" | "Roadmap";
-  pricingClass: string;
+  pricingClass: "Free" | "Mixed" | "Pro" | "Roadmap Only";
   requiredPermissions: string[];
   requiredIntents: string[];
   optionalIntents: string[];
@@ -94,7 +94,7 @@ export interface AuditLogRecord {
 
 export type ModuleListing = Pick<
   ModuleManifest,
-  "moduleId" | "name" | "summary" | "category" | "featureCount" | "launchStatus"
+  "moduleId" | "name" | "summary" | "category" | "featureCount" | "launchStatus" | "pricingClass"
 > & {
   status?: Pick<ModuleManifest, "state" | "healthState" | "hasWarnings" | "lastUpdated">;
 };
@@ -480,7 +480,7 @@ const moduleCatalogueSeed: ModuleManifest[] = [
     hasWarnings: false,
     category: "Events",
     launchStatus: "Launch",
-    pricingClass: "Pro",
+    pricingClass: "Mixed",
     requiredPermissions: ["CREATE_EVENTS", "MANAGE_EVENTS"],
     requiredIntents: ["GUILD_MESSAGES", "GUILD_SCHEDULED_EVENTS"],
     optionalIntents: ["GUILD_MEMBERS"],
@@ -1537,8 +1537,8 @@ export const getGuildFounderAccess = (guildId: string): FounderAccessSummary => 
 
 // The catalogue is shared. Only this explicit synthetic workspace has a
 // setup snapshot, status, feature settings and synced object previews.
-function listing({ moduleId, name, summary, category, featureCount, launchStatus }: ModuleManifest): ModuleListing {
-  return { moduleId, name, summary, category, featureCount, launchStatus };
+function listing({ moduleId, name, summary, category, featureCount, launchStatus, pricingClass }: ModuleManifest): ModuleListing {
+  return { moduleId, name, summary, category, featureCount, launchStatus, pricingClass };
 }
 
 const catalogue = modulesSeed.map(listing);

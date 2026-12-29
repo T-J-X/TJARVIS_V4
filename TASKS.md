@@ -1,10 +1,9 @@
 # V4 work queue
 
-Use `main` in the private `T-J-X/TJARVIS_V4` repository as the source of
-truth. On 2026-12-28 the verified signed main was
-`485b715e7f83bc163efecef0dc9d7e1dcf83eb6a` with tree
-`e466884dae2c6c9b9707ba1badd3777359a68664`, after the final delivered
-source increments 94–96. The hosted
+Use `main` in `T-J-X/TJARVIS_V4` as the source of truth. On 2026-12-29
+the verified signed main was `2159ca89201430b3362663623548977e5d79f181`
+with tree `c4b97adc3c53202e994c88e4b85f9c039c9877d2`, including
+the copyright notice. The earlier
 [monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52229520032)
 passed. Recheck the head and open reviews before editing or signing.
 Queued changes can advance independently.
@@ -57,7 +56,12 @@ Compare the [registry](crates/modules/src/lib.rs), [dashboard examples](apps/das
 and [numbered briefs](modules/) before any customer-facing rollout.
 These observations describe existing labels. They cannot grant access.
 
-- Events (07) has `Mixed` in the registry and `Pro` in the example.
+- The read-only dashboard follows the registry for all 35 classes,
+  categories and launch states. Check the public Axum response with
+  `pnpm --dir apps/dashboard run test` and combine category, status
+  and text filters in both layouts with `test:guild-scope`.
+  Events (07) displays `Mixed`. Its brief proposes `Pro`. Confirm the
+  commercial terms separately before offering access.
 - The registry says `Free` where 14 briefs start their pricing description
   with `Pro` (09, 11, 16, 18, 21, 22, 23, 25, 27, 29, 30, 31, 34, 35).
   Bump Reminders (23) explicitly leaves an alternative open.

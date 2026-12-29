@@ -20,11 +20,18 @@ module access before any real data or changes are enabled. See
 - [x] All 35 cards are visible. The 34 launch links preserve the server.
   Unknown modules return 404. Music stays on the roadmap. A known module
   without matching configuration shows an empty state.
-- [x] Each catalogue filter has a stable name, a separate count with
-  singular or plural units, and a pressed state. Tab reaches the first
-  filter from search. Space and Enter select filters without moving
-  focus. Counts describe each status across the selected server, while
-  the results line reflects the current search.
+- [x] Tab moves through search, the category selector, grid and list
+  controls and the status filters. Each status button has a stable name,
+  a pressed state and a count for the whole server. Combine a literal
+  search with one category and status. The results line announces
+  matches, including zero. Clear returns focus to search and keeps the
+  chosen layout. Switching servers resets the layout and filters.
+- [x] Search for **Free**, **Mixed** or **Paid** to find catalogue
+  classes. Both fixtures match the 35 public Axum entries by ID,
+  category, launch status and class. These labels describe the
+  registry. They grant no access and set no commercial terms.
+- [x] The setup summary and its link follow the selected server.
+  The header shows a single founder label only for the active sample.
 - [x] Events and Translations show only their matching sample aliases and
   the shared alias in the scoped preview. Browsing aliases cannot authorize
   delivery. No test sends a Discord request or performs a write.

@@ -13,12 +13,12 @@ export function ServerSelector({ guilds, activeGuildId }: ServerSelectorProps): 
 
   return (
     <div className="server-switcher">
-      <label htmlFor="server-selector">
+      <label className="sr-only" htmlFor="server-selector">
         Select server
       </label>
       <select
         id="server-selector"
-        className="t-dashboard-select mt-2 min-h-11"
+        className="min-h-11"
         value={activeGuildId}
         onChange={(event) => {
           const selected = guilds.find((guild) => guild.id === event.target.value);
@@ -33,6 +33,9 @@ export function ServerSelector({ guilds, activeGuildId }: ServerSelectorProps): 
           </option>
         ))}
       </select>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
     </div>
   );
 }

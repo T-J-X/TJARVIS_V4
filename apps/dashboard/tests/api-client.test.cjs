@@ -9,6 +9,7 @@ const { mkdtempSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
 const { test, after } = require("node:test");
+const { sample: previewCatalogues } = require("./example-fixtures.cjs");
 
 const dashboard = resolve(__dirname, "..");
 const originalFetch = globalThis.fetch;
@@ -155,6 +156,20 @@ test("all 11 reads and seven actions preserve Axum JSON and route identity", asy
       method: op.method, body: op.body ?? undefined,
     }));
     assert.deepEqual(direct, op.response, op.path);
+  }
+});
+
+test("both preview catalogues match the public Axum classes and categories for all 35 IDs", async () => {
+  const op = read(catalog);
+  const { modules } = await send(op, json(op.response, op.status));
+  const { first, second } = previewCatalogues();
+  const expected = modules.map(({ module_id, category, launch_status, pricing_class }) =>
+    [module_id, category, launch_status, pricing_class]).sort();
+  assert.equal(new Set(modules.map(item => item.module_id)).size, 35);
+  for (const context of [first, second]) {
+    const rows = context.modules.map(({ moduleId, category, launchStatus, pricingClass }) =>
+      [moduleId, category.toLowerCase(), launchStatus.toLowerCase(), pricingClass.toLowerCase().replace(" ", "_")]);
+    assert.deepEqual(rows.sort(), expected);
   }
 });
 
