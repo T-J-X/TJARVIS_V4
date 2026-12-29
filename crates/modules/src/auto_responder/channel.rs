@@ -1,6 +1,8 @@
 //! Channel conditions for one grouped Auto-Responder literal rule.
 
+use super::cooldown::{match_with_cooldown, CooldownEvidence};
 use super::{match_literal, MatchOutcome, MessageEvent, TriggerContext, TriggerGroup, TriggerRule};
+use std::time::SystemTime;
 
 /// One current explicit rule channel and its complete effective ignore list.
 /// An empty list means the caller confirmed there are no ignored channels.
@@ -11,6 +13,27 @@ pub struct ChannelScope<'a> {
     pub trigger_id: &'a str,
     pub channel_id: &'a str,
     pub ignored_channel_ids: &'a [&'a str],
+}
+
+fn channel_matches(
+    context: TriggerContext<'_>,
+    group: TriggerGroup<'_>,
+    rule: TriggerRule<'_>,
+    source_channel_id: &str,
+    scopes: &[ChannelScope<'_>],
+) -> bool {
+    let [scope] = scopes else {
+        return false;
+    };
+    scope.guild_id == context.trusted_guild_id
+        && scope.group_id == group.id
+        && scope.trigger_id == rule.id
+        && crate::valid_key_segment(source_channel_id)
+        && scope.channel_id == source_channel_id
+        && scope
+            .ignored_channel_ids
+            .iter()
+            .all(|id| crate::valid_key_segment(id) && *id != source_channel_id)
 }
 
 /// Supply the verified event channel independently of the rule. Resolve one
@@ -29,22 +52,51 @@ pub fn match_in_channel<'body>(
     scopes: &[ChannelScope<'_>],
     read_content: impl FnOnce() -> Option<&'body str>,
 ) -> MatchOutcome {
-    let [scope] = scopes else {
-        return MatchOutcome::Ineligible;
-    };
-    if scope.guild_id != context.trusted_guild_id
-        || scope.group_id != group.id
-        || scope.trigger_id != rule.id
-        || !crate::valid_key_segment(source_channel_id)
-        || scope.channel_id != source_channel_id
-        || scope
-            .ignored_channel_ids
-            .iter()
-            .any(|id| !crate::valid_key_segment(id) || *id == source_channel_id)
-    {
+    if !channel_matches(context, group, rule, source_channel_id, scopes) {
         return MatchOutcome::Ineligible;
     }
     match_literal(context, group, rule, event, read_content)
+}
+
+/// Resolve the event channel, explicit scope and applicable fire history
+/// independently for each attempt. Pass an empty slice for an incomplete
+/// scope or history lookup. The caller determines which prior fires apply.
+#[derive(Clone, Copy)]
+pub struct ChannelCooldownInputs<'a> {
+    pub source_channel_id: &'a str,
+    pub scopes: &'a [ChannelScope<'a>],
+    pub evidence: &'a [CooldownEvidence<'a>],
+    pub now: SystemTime,
+}
+
+/// Check an explicit channel before [`match_with_cooldown`] evaluates a DM
+/// or delete rule. A match grants no authority and reserves no cooldown.
+pub fn match_in_channel_with_cooldown<'body>(
+    context: TriggerContext<'_>,
+    group: TriggerGroup<'_>,
+    rule: TriggerRule<'_>,
+    event: MessageEvent<'_>,
+    inputs: ChannelCooldownInputs<'_>,
+    read_content: impl FnOnce() -> Option<&'body str>,
+) -> MatchOutcome {
+    if !channel_matches(
+        context,
+        group,
+        rule,
+        inputs.source_channel_id,
+        inputs.scopes,
+    ) {
+        return MatchOutcome::Ineligible;
+    }
+    match_with_cooldown(
+        context,
+        group,
+        rule,
+        event,
+        inputs.evidence,
+        inputs.now,
+        read_content,
+    )
 }
 
 #[cfg(test)]
