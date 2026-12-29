@@ -25,6 +25,9 @@ use tjarvis_modules::events::rsvp_change::{
     preview_rsvp_change, Answer, ChangeAccess, ChangePreview, Member, ReadScope, RsvpChange,
     RsvpRead, SignupEligibility,
 };
+use tjarvis_modules::events::upcoming::{
+    preview_upcoming, OccurrenceView, UpcomingAccess, UpcomingPreview, UpcomingRow, UpcomingWindow,
+};
 
 pub(crate) fn current_events(
     plan: &CompiledRuntimeConfig,
@@ -41,6 +44,23 @@ pub(crate) fn current_events(
     }
     crate::compiled::active_entry(plan, "events")?;
     Some(())
+}
+
+/// Resolve a private upcoming selection against the active worker plan.
+/// Verify visibility of every selected occurrence before any detail read.
+/// Results identify positions within this request only, never an audience
+/// for delivery or a grant to read other events.
+pub fn preview_compiled_upcoming<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    window: UpcomingWindow<'_>,
+    selected: &[&str],
+    access: &[UpcomingAccess<'_>],
+    views: &[OccurrenceView<'_>],
+    lookup: impl FnMut(&str, &str) -> &'a [UpcomingRow<'a>],
+) -> Option<UpcomingPreview> {
+    current_events(plan, current_version, window.guild_id)?;
+    preview_upcoming(window, selected, access, views, lookup)
 }
 
 /// Check one configured role against fresh platform permissions. A reviewer

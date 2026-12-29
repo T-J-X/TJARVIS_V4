@@ -118,6 +118,9 @@ until the corresponding identity, permission and delivery gates pass.
    Bind the [member preview](modules/07-events.md#check-rsvp-access-against-the-worker-plan)
    to the current guild and worker version. A missing Events grant must
    stop the lookup even when other modules are active.
+   [Preview upcoming starts](modules/07-events.md#preview-upcoming-starts)
+   in reverse selection order. Check chronological output and zero
+   reads when one occurrence loses visibility.
    [Compare responses with capacity](modules/07-events.md#compare-responses-with-capacity)
    only after separate organizer and private totals checks. Revoke
    each permission and verify that neither read runs.

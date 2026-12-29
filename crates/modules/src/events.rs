@@ -10,6 +10,7 @@ pub mod references;
 pub mod reminder_retry;
 pub mod rsvp_change;
 pub mod rsvps;
+pub mod upcoming;
 pub mod waitlist;
 
 use std::{fmt, time::SystemTime};

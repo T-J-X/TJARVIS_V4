@@ -528,6 +528,27 @@ It registers no new Discord wire and assumes a trusted plan source.
 Authentication, invalidation, actual interaction handling and atomic
 writes remain open.
 
+### Preview upcoming starts
+
+Use [the worker preview](../apps/bot/src/events.rs) for a private list
+of selected occurrences. Supply a bounded list of unique IDs, a UTC
+interval starting no earlier than the observation time, and fresh
+approval for the viewer on **every** occurrence. Check the guild,
+current worker plan, paid Events access and all visibility restrictions
+before the first detail read. A missing or ambiguous row withholds the
+entire result. Repeat the checks after edits or a change of access.
+
+Include only scheduled starts at or after the lower bound and before
+both the upper bound and the rolling UTC anniversary. Use the stored
+start after any edit. Return the original selection positions and times
+in chronological order, keeping input order for ties. A valid list can
+be empty. This preview cannot discover other events or publish a digest.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_upcoming`
+  for [time bounds, status and incomplete reads](../crates/modules/tests/event_upcoming.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_upcoming_access::`
+  for [both team slots, revocation and restricted access](../apps/bot/tests/fixtures/event_upcoming_access.rs).
+
 ### Compare responses with capacity
 
 Use the [organizer check](../apps/bot/src/events.rs) on a scheduled
