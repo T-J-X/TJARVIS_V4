@@ -25,13 +25,33 @@ pub struct StaffChannelCheck<'a> {
     pub as_of: SystemTime,
 }
 
-/// Supply all results for the selected guild's settings and the exact
-/// configured channel, including denials. Pass an empty slice for an
-/// incomplete lookup or pending refresh. Both `as_of` values describe the
-/// trusted evaluation instant, independent of when settings last changed.
-///
-/// Recheck after channel, role or configuration changes. A match confers
-/// no access to history and no authority to send a notification.
+/// The original guild and channel only. Never cache a permission decision.
+pub struct StaffChannelSelection<'a> {
+    guild_id: &'a str,
+    channel_id: &'a str,
+}
+
+impl StaffChannelSelection<'_> {
+    /// Supply fresh evidence as for [`select_default_log_channel`]. Even a
+    /// healthy replacement needs its own selection. This compares two
+    /// observations and cannot establish continuous privacy between them.
+    #[must_use]
+    pub fn recheck(
+        &self,
+        trusted_guild_id: &str,
+        now: SystemTime,
+        settings: &[LogDestination<'_>],
+        checks: &[StaffChannelCheck<'_>],
+    ) -> bool {
+        self.guild_id == trusted_guild_id
+            && select_default_log_channel(trusted_guild_id, now, settings, checks)
+                .is_some_and(|current| current.channel_id == self.channel_id)
+    }
+}
+
+/// Check the current default with the complete evidence required by
+/// [`select_default_log_channel`]. To compare it with an earlier choice,
+/// use [`StaffChannelSelection::recheck`] on the original selection.
 #[must_use]
 pub fn check_default_log_channel(
     trusted_guild_id: &str,
@@ -39,10 +59,26 @@ pub fn check_default_log_channel(
     settings: &[LogDestination<'_>],
     checks: &[StaffChannelCheck<'_>],
 ) -> bool {
+    select_default_log_channel(trusted_guild_id, now, settings, checks).is_some()
+}
+
+/// Supply all results for the selected guild's settings and the exact
+/// configured channel, including denials. Pass an empty slice for an
+/// incomplete lookup or pending refresh. Both `as_of` values describe the
+/// trusted evaluation instant, independent of when settings last changed.
+///
+/// Recheck after channel, role or configuration changes. A match confers
+/// no access to history and no authority to send a notification.
+pub fn select_default_log_channel<'a>(
+    trusted_guild_id: &'a str,
+    now: SystemTime,
+    settings: &[LogDestination<'_>],
+    checks: &[StaffChannelCheck<'a>],
+) -> Option<StaffChannelSelection<'a>> {
     let ([config], [channel]) = (settings, checks) else {
-        return false;
+        return None;
     };
-    config.enabled
+    let healthy = config.enabled
         && config.as_of == now
         && channel.as_of == now
         && crate::valid_key_segment(trusted_guild_id)
@@ -51,7 +87,11 @@ pub fn check_default_log_channel(
         && crate::valid_key_segment(channel.channel_id)
         && config.default_log_channel_id == Some(channel.channel_id)
         && channel.staff_only_confirmed
-        && channel.postable_confirmed
+        && channel.postable_confirmed;
+    healthy.then_some(StaffChannelSelection {
+        guild_id: trusted_guild_id,
+        channel_id: channel.channel_id,
+    })
 }
 
 #[cfg(test)]
@@ -122,6 +162,79 @@ mod tests {
         assert!(!check(&[config], &[CHANNEL]));
         assert!(!check(&[CONFIG], &[channel]));
         assert!(check(&[config], &[channel]));
+    }
+
+    #[test]
+    fn a_healthy_new_default_or_guild_needs_its_own_selection() {
+        let original =
+            select_default_log_channel(GUILD, UNIX_EPOCH, &[CONFIG], &[CHANNEL]).unwrap();
+        let now = UNIX_EPOCH + Duration::from_secs(1);
+        for (guild, channel_id) in [(GUILD, "staff-a"), ("guild-a", CHANNEL.channel_id)] {
+            let settings = [LogDestination {
+                guild_id: guild,
+                default_log_channel_id: Some(channel_id),
+                as_of: now,
+                ..CONFIG
+            }];
+            let checks = [StaffChannelCheck {
+                guild_id: guild,
+                channel_id,
+                as_of: now,
+                ..CHANNEL
+            }];
+            assert!(check_default_log_channel(guild, now, &settings, &checks));
+            assert!(!original.recheck(guild, now, &settings, &checks));
+            let current = select_default_log_channel(guild, now, &settings, &checks).unwrap();
+            assert!(current.recheck(guild, now, &settings, &checks));
+        }
+    }
+
+    #[test]
+    fn rechecking_the_same_channel_requires_complete_current_evidence() {
+        let original =
+            select_default_log_channel(GUILD, UNIX_EPOCH, &[CONFIG], &[CHANNEL]).unwrap();
+        let tick = Duration::from_secs(1);
+        let now = UNIX_EPOCH + tick;
+        let config = LogDestination {
+            as_of: now,
+            ..CONFIG
+        };
+        let channel = StaffChannelCheck {
+            as_of: now,
+            ..CHANNEL
+        };
+        let reject = |settings: &[LogDestination<'_>], checks: &[StaffChannelCheck<'_>]| {
+            assert!(select_default_log_channel(GUILD, now, settings, checks).is_none());
+            assert!(!original.recheck(GUILD, now, settings, checks));
+        };
+        reject(&[], &[channel]);
+        reject(&[config], &[]);
+        reject(&[config, config], &[channel]);
+        reject(&[config], &[channel, channel]);
+        let mut changed = config;
+        changed.default_log_channel_id = None;
+        reject(&[changed], &[channel]);
+        changed.default_log_channel_id = Some("staff-B");
+        reject(&[changed], &[channel]);
+        let mut replacement = channel;
+        replacement.channel_id = "staff-B";
+        reject(&[config], &[replacement]);
+        for as_of in [UNIX_EPOCH, now + tick] {
+            reject(&[LogDestination { as_of, ..config }], &[channel]);
+            reject(&[config], &[StaffChannelCheck { as_of, ..channel }]);
+        }
+        let mut disabled = config;
+        disabled.enabled = false;
+        reject(&[disabled], &[channel]);
+        reject(&[config, disabled], &[channel]);
+        let mut public = channel;
+        public.staff_only_confirmed = false;
+        reject(&[config], &[public]);
+        reject(&[config], &[public, channel]);
+        let mut blocked = channel;
+        blocked.postable_confirmed = false;
+        reject(&[config], &[blocked]);
+        assert!(original.recheck(GUILD, now, &[config], &[channel]));
     }
 
     #[test]
