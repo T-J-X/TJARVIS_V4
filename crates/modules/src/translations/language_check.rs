@@ -73,6 +73,7 @@ impl<'a> LanguageInventory<'a> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Selection<'a> {
     Route(RoutePreview<'a>),
+    Detected(RoutePreview<'a>, &'a str),
     Mesh(MeshTarget<'a>, Option<DisplayMode<'a>>),
 }
 
@@ -88,6 +89,14 @@ impl fmt::Debug for LanguageCheck<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("LanguageCheck([redacted])")
     }
+}
+
+/// A caller-confirmed source for one unresolved single-route preview.
+/// Only carry the label and original check. No text or provider response.
+#[derive(Clone, Copy)]
+pub struct SourceObservation<'a> {
+    pub check: LanguageCheck<'a>,
+    pub source: &'a str,
 }
 
 #[derive(Clone, Copy)]
@@ -119,6 +128,41 @@ impl<'a> LanguageCheck<'a> {
         (context.valid() && route.route().guild_id == context.guild_id).then_some(Self {
             context,
             selection: Selection::Route(route),
+        })
+    }
+
+    /// Attach one unambiguous source observation to this exact original
+    /// and draft. Neither a missing label nor an auto marker is evidence
+    /// by itself. Supply None for partial, ambiguous or failed detection.
+    ///
+    /// The new check keeps the original route and the detected label.
+    /// It cannot substitute for an explicit route, override a configured
+    /// source or prove the reverse direction. Rebuild on every attempt.
+    pub fn with_detected_source(
+        self,
+        current: CheckContext<'_>,
+        observations: Option<&[SourceObservation<'a>]>,
+    ) -> Option<Self> {
+        let Selection::Route(original) = self.selection else {
+            return None;
+        };
+        let [report] = observations? else {
+            return None;
+        };
+        let route = original.route();
+        if current != self.context
+            || report.check != self
+            || route
+                .source_language
+                .is_some_and(|source| !source.eq_ignore_ascii_case("auto"))
+            || !explicit_label(route.target_language)
+            || !explicit_label(report.source)
+        {
+            return None;
+        }
+        Some(Self {
+            context: self.context,
+            selection: Selection::Detected(original, report.source),
         })
     }
 
@@ -199,6 +243,7 @@ impl<'a> LanguageCheck<'a> {
                 preview.route().source_language,
                 preview.route().target_language,
             ),
+            Selection::Detected(preview, source) => (Some(source), preview.route().target_language),
             Selection::Mesh(edge, _) => (Some(edge.source_language), edge.target_language),
         };
         let Some(source) = source.filter(|label| explicit_label(label)) else {

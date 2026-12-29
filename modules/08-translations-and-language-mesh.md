@@ -258,6 +258,29 @@ These checks exercise [language discovery and route pairing](../source/discord-b
 with caller-supplied observations. Live provider configuration, detection,
 customer identity, durable results and metering remain separate work.
 
+### Check a reported source language
+
+When the single-route source is absent or marked `auto`, the original
+check still reports `SourceUnconfirmed`. If an independent detection
+has already identified the source, bind its one confirmed label to
+the exact check with
+[`with_detected_source`](../crates/modules/src/translations/language_check.rs).
+Use a fresh draft for each attempt. Pass no report for an incomplete,
+uncertain or failed detection. Never pass message text.
+
+Compare the resulting check with the current language inventory. A
+detected English source and a listed English to French direction say
+nothing about German to French, even on the same route. Test results
+must match both the original selection and detected label. Rebuild
+both on any edit. A missing source, an `auto` marker and a configured
+English source remain distinct.
+
+This diagnostic cannot override an explicit language, select a mesh
+node or supply a return route. It does not call a provider, interpret
+confidence scores or decide how a stored null maps to a wire format.
+Run the [language](../crates/modules/tests/language_check.rs) and
+[mesh](../crates/modules/tests/mesh_display.rs) tests listed below.
+
 ### Compare a return route
 
 Use [`LanguageCheck::compare_return`](../crates/modules/src/translations/language_check.rs)

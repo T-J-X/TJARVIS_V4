@@ -87,6 +87,9 @@ until the corresponding identity, permission and delivery gates pass.
    against the selected direction and current draft. Compare the
    [six single routes](apps/bot/tests/translation_route_preview.rs) with
    the [two message formats](modules/08-translations-and-language-mesh.md#preview-a-single-route).
+   Check a [reported source](modules/08-translations-and-language-mesh.md#check-a-reported-source-language)
+   against its original message. Changing the detected language must
+   invalidate prior test evidence. Provider integration stays separate.
    Check [message examples](modules/08-translations-and-language-mesh.md#inspect-a-candidate-message)
    against the [mesh display check](modules/08-translations-and-language-mesh.md#check-a-mesh-display-choice).
    Keep single-route evidence separate. Check
