@@ -74,6 +74,32 @@ unknown switch at either guild or the alliance blocks both directions.
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch relay_consent`. The test checks both worker plans and the [feature flag](../implementation/19-feature-flag-contract.md) for each guild. Only the source receives the fixture event. |
 | Confidentiality | No message body, join code, admission hash or cross-guild disclosure enters this check. A positive result cannot authorise delivery. |
 
+### Recheck the global emergency stop
+
+The platform must separately confirm that the [global stop](../implementation/14-incident-response-runbook.md#emergency-disable-switches)
+`cross_server_alliance.disable_global` is clear for this attempt. A missing,
+unknown, active or out-of-date switch result withholds consent in both
+directions, even with two eligible guilds. A current clear result leaves
+every alliance and membership check in place.
+
+Callers of `relay_consent` must now pass the resolved global stop as
+the third argument, immediately after the evaluation time. Pass `None`
+when it cannot be verified. No default clearance is supplied.
+
+The compiled routing test keeps both plans active across a retry. Only
+the source gets the event. The fixture also checks the target against the
+[worker version range](../docs/compiled-gateway.md#worker-version-range)
+before considering consent. This cannot prove plan authenticity or freshness.
+
+The caller must supply current switch evidence and a trusted evaluation
+time on every attempt. The check cannot resolve the switch, detect reuse
+of a trusted timestamp or authorise a relay.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test relay_stops`.
+The [two-direction checks](../crates/modules/tests/relay_stops.rs)
+hold the global result clear and withdraw other prerequisites. Every
+local stop and each party's consent still apply independently.
+
 Actual admission and permission checks, relay provenance, audit, limits
 and idempotent delivery remain open under the [abuse controls](../implementation/module-contracts/cross-server-alliance-abuse-controls.md).
 The [schema](../implementation/high-risk-schemas/cross-server-alliance-schema.md)
