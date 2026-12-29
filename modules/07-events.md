@@ -85,9 +85,21 @@ actual sends remain outside this review.
 
 ### Explore an event
 
-In **Acme Operations → Events**, open the **Event studio example**.
-Use the arrow keys or tap a label to compare five views of the same
-synthetic workshop. The example always uses `#announcements`.
+In **Acme Operations → Events**, open **Event studio**. Pick a day on
+the calendar or enter a date and time. Changing the time zone keeps the
+local time you entered. The UTC summary and preview update together.
+Use **Reset schedule** to return to the example below.
+
+| Schedule check | Expected result |
+| --- | --- |
+| New York, 14 March 2027 at 02:30 | The clock skips this time. No preview remains. |
+| New York, 7 November 2027 at 01:30 | The clock repeats this time. Choose a different time or specify the instant in UTC. |
+| Kathmandu, 1 March 2028 at 05:50 | Start at 00:05 UTC. The example reminder falls on 29 February at 23:50 UTC. |
+| Add end time | Enter a date and time after the start. Clear the checkbox to omit the end. |
+
+Use the arrow keys or tap a label to compare five views. On a phone
+use **View preview** and **Edit schedule** to move between panels.
+The synthetic workshop always uses `#announcements`.
 
 | View | What to check |
 | --- | --- |
@@ -97,21 +109,26 @@ synthetic workshop. The example always uses `#announcements`.
 | Waitlist | The count agrees with Signups. No people, seats or queue positions appear. |
 | Reminder | The sample reminder shows 17:45 UTC. The start time stays at 18:00 UTC. |
 
-Leave **Reminder** selected and try a different destination below.
+Leave **Reminder** selected and use **Routing and targets** to try a
+different destination.
 The workshop stays put. Switch to **Creator Hub** and the entire example
 should disappear. On returning to **Acme Operations**, expect **Event card**.
 
 The [server check](../apps/dashboard/app/lib/event-studio-example.ts)
 requires a unique synthetic channel and the matching `primary-events`
-alias. Only the channel label and five fixed views reach the component.
+alias. Only the channel label and five sample views reach the component.
+The [local editor](../apps/dashboard/app/lib/event-schedule.ts) uses
+the browser's time zones. The example lead time of 15 minutes applies
+only to this workshop. Switching servers discards the draft.
 Run `pnpm --dir apps/dashboard run test` for the
 [fixture checks](../apps/dashboard/tests/event-studio-example.test.cjs)
-and [the guild suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
-for response contents, controls and server switching.
+and [69 calendar cases](../apps/dashboard/tests/event-schedule.test.cjs).
+Run [the guild suite](../implementation/28-codex-workspace-setup.md#reproduce-checks)
+separately for response contents, controls and server switching.
 
-No signup, reminder or message is created. The counts and times are
-illustrations. A real [Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
-still needs a draft and synced Discord data.
+No signup, reminder or message is created. A real
+[Discord preview](../implementation/27-dashboard-frontend-contract.md#preview-rules)
+still needs a verified server draft and synced Discord data.
 
 ### Inspect an event destination
 

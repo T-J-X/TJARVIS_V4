@@ -1,5 +1,6 @@
 import { operationsGuildId, type DashboardContext } from "./dashboard-data";
 import { eventDestinations } from "./events-example";
+import { scheduleViews, workshopDraft, workshopSchedule } from "./event-schedule";
 
 export type EventStudioExample = {
   channelName: string;
@@ -12,8 +13,7 @@ export type EventStudioExample = {
   }[];
 };
 
-// One fixed server example. The two times are independent display values.
-// No clock, scheduling rule, attendee list or saved draft is involved.
+// One synthetic workshop. The time editor never receives routing identifiers.
 const sample = {
   guildId: operationsGuildId,
   moduleId: "events",
@@ -21,9 +21,6 @@ const sample = {
   aliasName: "primary-events",
   title: "Paper plane workshop",
   description: "Fold a glider and compare flight times.",
-  date: "Sat 13 Feb 2027",
-  start: "18:00 UTC",
-  reminder: "17:45 UTC",
   responses: { going: 8, maybe: 3, declined: 1, waitlisted: 2 },
 } as const;
 
@@ -35,22 +32,24 @@ export function eventStudioExample(context: DashboardContext, moduleId: string):
   const channel = targets?.channels.find(({ name }) => name === sample.channelName);
   if (!channel?.aliases.includes(sample.aliasName)) return undefined;
 
-  const { title, description, date, start, reminder, responses } = sample;
+  const schedule = workshopSchedule(workshopDraft);
+  if (!schedule.ok) return undefined;
+  const { title, description, responses } = sample;
   const waitlisted = String(responses.waitlisted);
   return {
     channelName: channel.name,
-    views: [
+    views: scheduleViews([
       {
         value: "card",
         label: "Event card",
         title,
         detail: description,
-        fields: [["Date", date], ["Starts", start]],
+        fields: [],
       },
       {
         value: "channel",
         label: "Channel line",
-        title: `${title} · ${date} · ${start}`,
+        title,
         detail: "",
         fields: [],
       },
@@ -77,9 +76,9 @@ export function eventStudioExample(context: DashboardContext, moduleId: string):
         value: "reminder",
         label: "Reminder",
         title: "Workshop reminder",
-        detail: `${title} starts at ${start}.`,
-        fields: [["Date", date], ["Reminder", reminder]],
+        detail: "",
+        fields: [],
       },
-    ],
+    ], schedule.times),
   };
 }

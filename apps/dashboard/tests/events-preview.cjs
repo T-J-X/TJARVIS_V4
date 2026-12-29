@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { checkDestinationLabel } = require("./destination-check.cjs");
+const { checkEventSchedule } = require("./event-schedule.cjs");
 const { checkEventSample, inspectEventSample } = require("./event-studio-check.cjs");
 const { componentType, previewFlights } = require("./preview-flight.cjs");
 
@@ -10,6 +11,7 @@ const privateFields = /translations-forward|\b(?:wa|c)-\d+\b|targetChannelId|mod
 const eventsMarkers = new RegExp([
   privateFields.source, ...Object.keys(targets), ...aliases, "EventDestinationPreview",
   "Event destination example", "Target channel", "Webhook alias", "Reset selection", "No event alias",
+  "schedule-error", "workshop-schedule", "Event time zone", "Reset schedule", "workshop-day",
   "eventSample", "EventStudioPreview", "Event studio example", "Paper plane workshop", "Workshop waitlist", "Workshop reminder",
 ].join("|"), "i");
 const eventsFlights = () => previewFlights(suffix, eventsMarkers);
@@ -163,6 +165,8 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
 
       stage = "checking the fixed example after changing destinations";
       await verifyReminder();
+      stage = "checking the one-off schedule";
+      await checkEventSchedule({ page, width, fits, path });
       stage = "checking the second server's component stream";
       await open(second);
       await unavailable();
@@ -170,6 +174,7 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
       await open(first);
       await discovery();
       await checkEventSample({ page, width, interact: false });
+      assert.equal(await main.locator("[data-start]").getAttribute("data-start"), "2027-02-13T18:00:00.000Z");
       assert.ok(await unchanged.evaluate(check => check()));
     } finally {
       await unchanged.dispose();

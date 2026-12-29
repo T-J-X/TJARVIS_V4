@@ -51,6 +51,7 @@ export default function ModuleDetailPage({
   return (
     <div className="module-inspector">
       <ModuleOverview module={moduleData} guildId={guild.id} access={access} />
+      {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
       {roadmap || !objects || !configuration ? (
         <EmptyState
           title={roadmap ? "On the roadmap" : "Configuration unavailable"}
@@ -61,7 +62,7 @@ export default function ModuleDetailPage({
       ) : (
         <div className="inspector-grid">
           <section className="app-card inspector-routing" aria-labelledby="routing-title">
-            <h2 className="section-title" id="routing-title">Routing and targets</h2>
+            <h2 className="section-title" id="routing-title" tabIndex={-1}>Routing and targets</h2>
             <div className="inspector-check" data-health={configuration.health.state}>
               <h3>{configuration.health.summary}</h3>
               <p>{configuration.health.details}</p>
@@ -88,7 +89,6 @@ export default function ModuleDetailPage({
           <ModuleSettingsPreview moduleName={name} features={configuration.features} health={configuration.health} />
         </div>
       )}
-      {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
       {moduleId === "activity-and-audit-logging" && launchStatus === "Launch" && objects && moduleData.status ? (
         <AuditNotificationPreview />
       ) : null}

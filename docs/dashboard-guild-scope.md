@@ -92,8 +92,14 @@ can open Music for configuration.
 - [x] Check HTML and streamed responses with self-asserted roles. Keep
   role, channel and alias identifiers out of the controls. A role choice
   affects only the local picker. It cannot change permissions or settings.
-- [x] Tab from the scoped back link to the picker at four viewport sizes
-  and repeat the layout check with enlarged text.
+- [x] From the scoped back link, tab to **Routing and targets** on
+  Events and follow it to the picker. On the other examples, tab
+  directly to the picker when present. Repeat at four viewport sizes.
+
+For the [one-off workshop](../modules/07-events.md#explore-an-event),
+compare local inputs with the UTC preview on desktop, tablet and phone.
+Double the text size. Check focus after each jump, keep the mobile
+navigation clear and verify that an invalid time removes stale output.
 
 Run these checks from the workspace root with the locked dependencies
 available, then run the [loopback suites](#reproduce).

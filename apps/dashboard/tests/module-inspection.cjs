@@ -62,6 +62,13 @@ async function checkInspection({ page, first, second, visit, flight, fits }) {
       ["", "Admin", "Moderator", "Viewer"]);
     assert.equal(await role.inputValue(), "");
     await back.press("Tab");
+    if (id === "events") {
+      const jump = main.getByRole("button", { name: "Routing and targets", exact: true });
+      await expect(jump).toBeFocused();
+      await jump.press("Enter");
+      await expect(main.locator("#routing-title")).toBeFocused();
+      await page.keyboard.press("Tab");
+    }
     await expect(role).toBeFocused();
     const rect = await role.boundingBox();
     const nav = await page.locator(".mobile-bottom-nav").boundingBox();

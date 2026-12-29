@@ -119,6 +119,21 @@ Sticky Save Bar
   draft, test, publish, rollback
 ```
 
+### One-off schedule preview
+
+Place the editor beside its output on a wide screen. Stack the controls
+and provide a direct jump to the preview on narrow screens. Keep focus
+on the destination after a jump, and provide a way back to the editor.
+Use labelled local date and time controls with a named time zone. Never
+substitute the device zone when the chosen zone or local time is invalid.
+Withhold stale previews on missing, skipped or repeated local minutes.
+
+The Events workshop is a local draft. The five example views share one
+schedule, independent of the routing and role pickers. Keep the preview
+channel visible and preserve the selected view when times change. A reset
+or a server change discards the draft. No test, save or publish action
+follows from a successful preview.
+
 ### Mobile/iPad
 
 - no horizontal scrolling for core tasks

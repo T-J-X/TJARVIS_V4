@@ -4,7 +4,7 @@
 
 This file defines how the TJARVIS pack should be placed and used with Codex CLI, Codex UI/Web, GitHub, skills, and MCPs.
 
-## Existing private repository and cloud review
+## Existing repository and cloud review
 
 For an existing checkout start with [the V4 work queue](../TASKS.md).
 Skip the new-repository and host provisioning examples below. Review the
@@ -18,7 +18,7 @@ when a cloud export is incomplete.
   [project skills](../skills/README.md). Project configuration and
   requirements describe policy and recommended tools. They do not establish
   connected accounts or grant access.
-- On 2026-12-28 the cloud review used the GitHub connector for read-only
+- On 2026-12-29 the cloud review used the GitHub connector for read-only
   refs, trees and open reviews, the cloud filesystem for isolated source
   and fixtures, and private Library for handoffs. The task board and
   GitHub reviews are sufficient for tracking. Recheck connector access
@@ -27,6 +27,11 @@ when a cloud export is incomplete.
   Clippy, Node 24.22.3, pnpm 10.34.10, Playwright 1.62.1 and Chromium
   156.0.8078.79. Use the committed locks and check current CI separately.
   The browser suites use the local Playwright runner on loopback.
+- The cloud session offered product design audit, React best practices
+  and frontend testing guidance. The Browser plugin was unavailable.
+  Use the [dashboard checks](../skills/nextjs-dashboard/SKILL.md#dashboard-checks)
+  with the pinned project runner. No live Discord, customer, payment or
+  deployment connector is needed for these checks.
 - Docker CLI 29.9.2 was present. No project PostgreSQL or Redis connection
   was configured. Podman, `just`, `psql` and `redis-cli` were absent.
   A separate runtime-window check used temporary synthetic tables in

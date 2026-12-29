@@ -58,10 +58,11 @@ does not establish acceptance, deployment or customer availability.
 Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
 
-1. **[Events](modules/07-events.md#explore-an-event).** Validate a one-off
-   schedule in the selected time zone, including skipped and repeated
-   local times, fractional offsets and an optional end. Compare local
-   and UTC previews on desktop, tablet and phone. Recheck the target,
+1. **[Events](modules/07-events.md#explore-an-event).** The local workshop
+   now validates a one-off schedule and optional end. Keep the
+   [zone tests](apps/dashboard/tests/event-schedule.test.cjs) and
+   [editor checks](apps/dashboard/tests/event-schedule.cjs) green across
+   skipped and repeated times and fractional offsets. Recheck the target,
    due instant and cancellation before a reminder retry. Track recurrence
    and exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).

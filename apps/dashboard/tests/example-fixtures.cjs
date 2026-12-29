@@ -57,4 +57,4 @@ function sample() {
   };
 }
 
-module.exports = { sample };
+module.exports = { sample, schedule: require(join(out, "event-schedule.js")) };
