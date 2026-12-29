@@ -21,7 +21,7 @@ and [per-module checks](../TASKS.md#local-module-checks).
 
 **Inventory and access.** The [registry](../crates/modules/src/lib.rs) has
 35 entries. The [independent roster](../tests/fixtures/catalogue.rs) pins
-34 launch IDs, currently 23 Free, ten Mixed and one Pro. Music (26)
+34 launch IDs, currently 23 Free, nine Mixed and two Pro. Music (26)
 is roadmap-only. IDs do not count staff groups or completed modules.
 [Mock dispatch](../apps/bot/tests/catalogue_dispatch.rs) tests routing,
 including unsupported inputs. Audit and Bump Reminders have no supported
@@ -39,9 +39,10 @@ Discord permissions or eligibility. See [catalogue differences](../TASKS.md#cata
 ## Events Studio and mesh
 
 Events (07) is paid by owner direction. Its [brief](../modules/07-events.md)
-specifies Pro while the registry still displays Mixed. That discrepancy
-does not authorize a billing action. Translations (08) has its own Mixed
-entry. Granting Events must never grant a mesh destination.
+and [public API](../apps/api/tests/catalogue_routing.rs) agree on Pro.
+[Server access](../apps/dashboard/tests/server-access.test.cjs) shows
+different decisions for two Pro entries. Translations (08) has its own
+Mixed entry. Granting Events must never grant a mesh destination.
 
 [Apollo Free][apollo-plans] lists unlimited events, signup presets, one
 active recurring event, one reminder and two months of history.

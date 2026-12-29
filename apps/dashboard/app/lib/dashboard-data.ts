@@ -487,7 +487,7 @@ const moduleCatalogueSeed: ModuleManifest[] = [
     hasWarnings: false,
     category: "Events",
     launchStatus: "Launch",
-    pricingClass: "Mixed",
+    pricingClass: "Pro",
     requiredPermissions: ["CREATE_EVENTS", "MANAGE_EVENTS"],
     requiredIntents: ["GUILD_MESSAGES", "GUILD_SCHEDULED_EVENTS"],
     optionalIntents: ["GUILD_MEMBERS"],

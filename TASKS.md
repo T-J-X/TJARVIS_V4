@@ -172,9 +172,11 @@ These observations describe existing labels. They cannot grant access.
   categories and launch states. Check the public Axum response with
   `pnpm --dir apps/dashboard run test` and combine category, status
   and text filters in both layouts with `test:guild-scope`.
-  TJX confirmed paid Events (07). Align the current `Mixed` display
-  with the brief's `Pro`, then verify API, filters, both example servers
-  and the README captures. Keep grants and billing unchanged.
+  Events (07) now displays `Pro` as confirmed by TJX. Compare the
+  [API](apps/api/tests/catalogue_routing.rs) and [server access](apps/dashboard/tests/server-access.test.cjs).
+  The sample includes Events and locks Trust even though both show
+  `Pro`. Check both guilds and verify the README captures. Keep grants
+  and billing independent of the label.
 - The registry says `Free` where 14 briefs start their pricing description
   with `Pro` (09, 11, 16, 18, 21, 22, 23, 25, 27, 29, 30, 31, 34, 35).
   Bump Reminders (23) explicitly leaves an alternative open.

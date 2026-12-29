@@ -212,7 +212,7 @@ pub const MODULE_CATALOG: &[ModuleDefinition] = &[
         summary: "Calendar studio, recurring events, reminders, and attendee support.",
         category: ModuleCategory::Events,
         launch_status: LaunchStatus::Launch,
-        pricing_class: PricingClass::Mixed,
+        pricing_class: PricingClass::Pro,
         required_permissions: &["CREATE_EVENTS", "MANAGE_EVENTS"],
         required_intents: &["GUILD_MESSAGES", "GUILD_SCHEDULED_EVENTS"],
         optional_intents: &["GUILD_MEMBERS"],
