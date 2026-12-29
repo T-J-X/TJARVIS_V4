@@ -6,7 +6,8 @@ import { ModuleSymbol } from "@/app/components/module-symbol";
 
 interface ModuleCardProps {
   module: ModuleListing;
-  guildId?: string;
+  guildId: string;
+  locked?: boolean;
   children?: ReactNode;
 }
 
@@ -15,33 +16,43 @@ export function catalogueClassLabel({ launchStatus, pricingClass }: ModuleListin
   return pricingClass === "Pro" ? "Paid · Pro" : pricingClass;
 }
 
-export function ModuleCard({ module, guildId, children }: ModuleCardProps): JSX.Element {
-  const { status, category, name, featureCount, pricingClass } = module;
+export function ModuleIdentity({ module }: { module: ModuleListing }): JSX.Element {
+  const { status, category } = module;
+  const label = displayStatus(module);
+  const roadmap = label === "Roadmap";
+  return (
+    <header className="module-card-header">
+      <span className="module-category" data-category={category}>
+        <ModuleSymbol id={module.moduleId} />
+        {roadmap ? "Planned" : category}
+      </span>
+      {status && !roadmap ? (
+        <ModuleHealthBadge {...status} />
+      ) : (
+        <span className="module-status-badge module-status-neutral">{label}</span>
+      )}
+    </header>
+  );
+}
+
+export function ModuleCard({ module, guildId, locked, children }: ModuleCardProps): JSX.Element {
+  const { name, featureCount, pricingClass } = module;
   const label = displayStatus(module);
   const roadmap = label === "Roadmap";
   return (
     <article className="module-card" data-state={label}>
-      <header className="module-card-header">
-        <span className="module-category" data-category={category}>
-          <ModuleSymbol id={module.moduleId} />
-          {roadmap ? "Planned" : category}
-        </span>
-        {status && !roadmap ? (
-          <ModuleHealthBadge {...status} />
-        ) : (
-          <span className="module-status-badge module-status-neutral">{label}</span>
-        )}
-      </header>
+      <ModuleIdentity module={module} />
       <div className="module-intro">
         <h2>{name}</h2>
         <p className="module-summary">{module.summary}</p>
       </div>
       {children}
-      {!guildId && status && !roadmap ? (
-        <p className="module-updated">
-          Updated <time dateTime={status.lastUpdated}>{new Date(status.lastUpdated).toLocaleString("en-US", {
-            dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
-          })} UTC</time>
+      {locked && !roadmap ? (
+        <p className="module-lock">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24">
+            <path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2" />
+          </svg>
+          Locked in this preview
         </p>
       ) : null}
       <footer>
@@ -54,7 +65,7 @@ export function ModuleCard({ module, guildId, children }: ModuleCardProps): JSX.
           ) : null}
           <span>{featureCount} {featureCount === 1 ? "feature" : "features"}</span>
         </div>
-        {guildId && !roadmap ? (
+        {!roadmap ? (
           <Link href={`/server/${guildId}/modules/${module.moduleId}`} aria-label={`Inspect ${name}`} prefetch={false}>
             Inspect
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">

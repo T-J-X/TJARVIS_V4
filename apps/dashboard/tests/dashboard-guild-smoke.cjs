@@ -4,6 +4,7 @@ const { chromium } = require("playwright");
 const { checkAuditPreview } = require("./audit-preview.cjs");
 const { auditFlights, checkAuditSwitch } = require("./audit-switch.cjs");
 const { checkCatalogue } = require("./catalogue-smoke.cjs");
+const { checkInspection } = require("./module-inspection.cjs");
 const { checkTicketPreview, ticketMarkers } = require("./ticket-preview.cjs");
 const { ticketFlights, checkTicketSwitch } = require("./ticket-switch.cjs");
 const { checkVerificationPreview, verificationFlights } = require("./verification-preview.cjs");
@@ -256,6 +257,7 @@ async function checkViewport(browser, width, height) {
       }
     }
 
+    await checkInspection({ page, first, second, visit, flight, fits });
     await checkAuditPreview({ page, first, second, visit, flight, fits, width });
     await checkVerificationPreview({
       page, first, second, visit, flight, fits, width, switchServer, flights: verificationChecks,

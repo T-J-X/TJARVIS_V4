@@ -287,7 +287,6 @@
 .module-class[data-class="Pro"] { color: #f3d18b; }
 .module-class[data-class="Mixed"] { color: #c9b8ff; }
 .module-card .module-checks + footer { margin-top: 0; }
-.module-updated { font-size: .8rem; margin-bottom: .75rem; color: var(--muted); }
 .module-card footer a {
   display: inline-flex;
   min-height: 44px;

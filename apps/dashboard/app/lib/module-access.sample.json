@@ -1,0 +1,8 @@
+{
+  "guild_id": "guild-1111",
+  "compiled_modules": [
+    { "module_id": "events", "enabled": true, "locked_by_entitlement": false },
+    { "module_id": "translations-and-language-mesh", "enabled": false, "locked_by_entitlement": false },
+    { "module_id": "trust-and-watchlist-system", "enabled": false, "locked_by_entitlement": true }
+  ]
+}

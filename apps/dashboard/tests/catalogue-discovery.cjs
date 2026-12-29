@@ -33,17 +33,18 @@ async function checkDiscovery({ page, base, primary, width, fits }) {
     const large = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     try {
       await fits(path);
-      if (width < 768) {
-        const labels = await page.locator(".mobile-bottom-nav a").evaluateAll(links =>
-          links.map(link => {
-            const range = document.createRange();
-            range.selectNodeContents(link.lastChild);
-            const box = link.getBoundingClientRect();
-            return range.getClientRects().length === 1 && box.height >= 44 && box.bottom <= window.innerHeight;
-          })
-        );
-        assert.deepEqual(labels, [true, true, true, true], "Navigation must keep four intact labels");
-      }
+      // A word can split across lines even when the page has no overflow.
+      const labels = await page.locator(".server-link:visible, .brand-wordmark").evaluateAll(nodes =>
+        nodes.map(node => {
+          const range = document.createRange();
+          range.selectNodeContents(node.lastChild);
+          const box = node.getBoundingClientRect();
+          return range.getClientRects().length === 1 &&
+            (node.tagName !== "A" || box.height >= 44) &&
+            (!node.closest(".mobile-bottom-nav") || box.bottom <= window.innerHeight);
+        })
+      );
+      assert.deepEqual(labels, Array(5).fill(true), "Keep the wordmark and all four navigation labels intact");
       const clipped = await page.locator("#server-selector, .catalogue-category select, .catalogue-search input")
         .evaluateAll(controls => {
           const pen = document.createElement("canvas").getContext("2d");

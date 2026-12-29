@@ -47,6 +47,43 @@ module access before any real data or changes are enabled. See
   servers removes all choices and sample text. Neither example provides
   an action, saves a draft or uses a member record.
 
+## Inspect a module
+
+The first server has three access examples. Open **Modules**, inspect a
+card and check the status, activation and access separately.
+
+| Example | Module | Preview access | What to check |
+| --- | --- | --- | --- |
+| Events | Enabled | Included | Edit requested and effective. Only the event destination and shared aliases appear. |
+| Translations | Disabled | Included | Setup needs attention. Selecting Admin leaves the requested Publish level at an effective View. |
+| Trust and Watchlist | Disabled | Locked | The paid class and the server’s Founder label confer no access. No routing form appears. |
+
+Tickets has no access sample. Its separate panel example stays read-only.
+The second server has no module status or access sample. Neither server
+can open Music for configuration.
+
+- [x] Compare the synthetic server ID, module IDs, activation and lock
+  flags with the worker plan. The fixture contains no customer identity,
+  grant records or routing instructions.
+- [x] Check duplicate, missing, contradictory and foreign records. Keep
+  conflicting health details out of the catalogue and inspector.
+- [x] Check HTML and streamed responses with self-asserted roles. Keep
+  role, channel and alias identifiers out of the controls. A role choice
+  affects only the local picker. It cannot change permissions or settings.
+- [x] Tab from the scoped back link to the picker at four viewport sizes
+  and repeat the layout check with enlarged text.
+
+Run these checks from the workspace root with the locked dependencies
+available, then run the [loopback suites](#reproduce).
+
+```sh
+cargo test --offline --locked -p tjarvis-worker --test catalogue_routing dashboard_sample
+pnpm --dir apps/dashboard run test
+```
+
+No live permission or entitlement decision is available here. A customer
+view still needs authenticated server and module results from the API.
+
 ## Platform administration
 
 The [platform policy](../implementation/12-secrets-and-env-contract.md#founderinternal-grants)

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import "./globals.css";
 import "./catalogue.css";
+import "./inspector.css";
 
 export const metadata = {
   title: "TJARVIS",

@@ -83,6 +83,15 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
     assert.equal(await cards.first().locator("details").getAttribute("open"), null);
   }
   await checkFilters("All");
+  const lock = main.locator(".module-lock");
+  assert.equal(await lock.count(), primary ? 1 : 0);
+  if (primary) {
+    const lockedCard = cards.filter({ hasText: "Locked in this preview" });
+    assert.equal(await lockedCard.locator("h2").innerText(), "Trust and Watchlist System");
+    assert.equal(await lockedCard.locator(".module-status-badge").innerText(), "Disabled");
+    assert.equal(await lockedCard.locator("details").count(), 0);
+    assert.deepEqual(await cards.locator("details p:first-of-type").allTextContents(), ["Module disabled", "Module enabled"]);
+  }
 
   // Use the real tab order and Space at every width, including touch layouts.
   await search.press("Tab");

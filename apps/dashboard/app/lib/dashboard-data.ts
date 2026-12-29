@@ -96,7 +96,7 @@ export type ModuleListing = Pick<
   ModuleManifest,
   "moduleId" | "name" | "summary" | "category" | "featureCount" | "launchStatus" | "pricingClass"
 > & {
-  status?: Pick<ModuleManifest, "state" | "healthState" | "hasWarnings" | "lastUpdated">;
+  status?: Pick<ModuleManifest, "enabled" | "state" | "healthState" | "hasWarnings" | "lastUpdated">;
 };
 
 export interface DashboardContext {
@@ -1553,8 +1553,8 @@ const workspacePreview = {
     { title: "Avg latency", value: "120ms" },
   ],
   modules: modulesSeed.map((module) => {
-    const { state, healthState, hasWarnings, lastUpdated } = module;
-    return { ...listing(module), status: { state, healthState, hasWarnings, lastUpdated } };
+    const { enabled, state, healthState, hasWarnings, lastUpdated } = module;
+    return { ...listing(module), status: { enabled, state, healthState, hasWarnings, lastUpdated } };
   }),
   moduleHealth: moduleHealthSeed,
   moduleFeatures: moduleFeatureSeed,

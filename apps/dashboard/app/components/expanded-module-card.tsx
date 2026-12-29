@@ -12,6 +12,9 @@ export function ExpandedModuleCard({ module, health, guildId }: ExpandedModuleCa
     <ModuleCard module={module} guildId={guildId}>
       <details className="module-checks">
         <summary>{health.summary}</summary>
+        {typeof module.status?.enabled === "boolean" ? (
+          <p>Module {module.status.enabled ? "enabled" : "disabled"}</p>
+        ) : null}
         <p>{health.details}</p>
         <ul>
           {health.checks.map((check) => (

@@ -30,7 +30,7 @@ export function DestinationPreview({
   }
 
   return (
-    <div className="-mx-2 min-w-0 space-y-3 border-t border-slate-700 pt-4 text-sm text-slate-300 sm:mx-0">
+    <div className="min-w-0 space-y-3 border-t border-slate-700 pt-4 text-sm text-slate-300">
       <div>
         <h3 className="font-semibold text-slate-100">{title}</h3>
         <p className="mt-1">Try a sample channel to see which webhook aliases point to it. Nothing is saved or sent.</p>

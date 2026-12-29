@@ -57,6 +57,21 @@ Complex config belongs on the full module page.
 
 ### Module Page
 
+For the read-only inspector, use one module heading with the current
+status, description and a scoped link back to the catalogue. Show the
+catalogue class, server access, enablement and feature count separately.
+Keep the global founder label in the app header. On cards show only
+access exceptions such as a confirmed lock.
+
+Use only the selected example's server-side worker diagnostics for
+access. An absent, inconsistent or ambiguous sample leaves access
+unavailable. A lock or unavailable result cannot expose a routing
+form. An included module can still be disabled or need setup. Keep
+permission checks, warnings and requested and effective levels visible
+beside the sample configuration. Feature indicators are read-only.
+Use native, labelled controls for interactive examples and retain
+the current server context. No example enables an action on Discord.
+
 Required layout:
 
 ```txt

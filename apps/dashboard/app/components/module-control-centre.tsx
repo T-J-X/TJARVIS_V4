@@ -1,29 +1,24 @@
-import type { ModuleListing, ModuleHealth } from "@/app/lib/dashboard-data";
+import type { DashboardContext } from "@/app/lib/dashboard-data";
+import { inspectModuleExample } from "@/app/lib/module-inspection";
 import { CatalogueFilters, type ListingItem } from "@/app/components/catalogue-filters";
 import { catalogueClassLabel, ModuleCard } from "@/app/components/module-card";
 import { ExpandedModuleCard } from "@/app/components/expanded-module-card";
 import { displayStatus } from "@/app/components/module-health-badge";
 
-interface ModuleControlCentreProps {
-  guildId: string;
-  modules: ModuleListing[];
-  moduleHealth: Record<string, ModuleHealth>;
-}
-
-export function ModuleControlCentre({ guildId, modules, moduleHealth }: ModuleControlCentreProps): JSX.Element {
+export function ModuleControlCentre({ context }: { context: DashboardContext }): JSX.Element {
+  const { guild: { id: guildId }, modules } = context;
   // Keep health records and fixture imports on the server. The client receives
   // only rendered cards and the listing fields needed for local filtering.
   const items = modules.map<ListingItem>((module) => {
     const { moduleId, name, summary, category } = module;
-    const health = moduleHealth[moduleId];
-    const canInspect = module.launchStatus === "Launch" && module.status && health?.moduleId === moduleId;
+    const { access, configuration } = inspectModuleExample(context, moduleId);
     return {
       id: moduleId,
       fields: [name, summary, category, catalogueClassLabel(module)],
       status: displayStatus(module),
-      card: canInspect
-        ? <ExpandedModuleCard guildId={guildId} module={module} health={health} />
-        : <ModuleCard guildId={guildId} module={module} />,
+      card: configuration
+        ? <ExpandedModuleCard guildId={guildId} module={module} health={configuration.health} />
+        : <ModuleCard guildId={guildId} module={module} locked={access === "Locked"} />,
     };
   });
 

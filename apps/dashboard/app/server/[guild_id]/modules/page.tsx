@@ -12,7 +12,7 @@ export default function ModulesPage({ params }: { params: { guild_id: string } }
           ? "Browse free, mixed and paid modules."
           : "Setup details are unavailable for this server."}</span>
       </header>
-      <ModuleControlCentre guildId={context.guild.id} modules={context.modules} moduleHealth={context.moduleHealth} />
+      <ModuleControlCentre context={context} />
     </div>
   );
 }
