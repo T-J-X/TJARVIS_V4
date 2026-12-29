@@ -225,6 +225,32 @@ for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
 Reverse the inventory, remove a copied destination and try an echo from a
 one-way route. No status authorizes delivery or includes message content.
 
+### Check a mirrored mesh reply
+
+Use the [reply preview](../crates/modules/src/translations/replies.rs) for
+one selected mesh destination. For example, when an English reply refers
+to an English original, the French destination must refer to the exact
+French copy of that original in this mesh. A German copy or a French
+copy from a separate route cannot stand in for it.
+
+1. Confirm the reply relationship and both originals independently.
+   Check access, activation, permissions and reply mirroring for the exact
+   selection. Withhold the observation if any check is uncertain.
+2. Supply the current nodes, complete guild mappings across all routes and
+   meshes, and channel inventory from the same trusted instant. Replace
+   these inputs after any change. The caller verifies retention and copy
+   provenance. The mapping projection contains no expiry or language history.
+3. Compare the opaque result with the expected parent address. Missing,
+   conflicting or stale evidence, hidden channels, mapped echoes and
+   recorded replies produce no match. Never send an unthreaded fallback.
+   If the French copy is replaced, refresh the reply observation too.
+   Only the new address should match after the refresh.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test translation_replies --test mesh_channels`
+for the [synthetic reply cases](../crates/modules/tests/translation_replies.rs)
+and channel checks. This comparison handles no text, grants no rights and
+sends nothing. Single-route replies remain separate work.
+
 ### Check a language direction
 
 Compare one current route or mesh destination with the

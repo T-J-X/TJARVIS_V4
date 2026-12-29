@@ -3,6 +3,7 @@
 pub mod channel_preview;
 pub mod language_check;
 pub mod mapped_changes;
+pub mod replies;
 pub mod single_route;
 
 use std::collections::{BTreeMap, BTreeSet};
