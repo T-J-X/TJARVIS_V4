@@ -68,3 +68,24 @@ requires a unique transaction for every balance change. A successful check
 does not reserve the key. Recording a unique transaction and applying a
 change to the current wallet must be atomic. Durable identity, concurrent
 retries, participation limits, retention and rollback remain open.
+
+### Compare one simulated ledger change
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib economy::tests::ledger_change`.
+The [offline check](../crates/modules/src/economy.rs) compares a trusted
+proposal with wallet observations immediately before and after one isolated
+operation. Supply the original unused-key evidence and every resulting row
+for that guild and key, across all members. Preserve duplicates. Require
+one row in total, matching the guild, member, key and signed amount. Both
+balances must be present and their difference must match the entry.
+
+Confirm completeness only for authoritative, paired observations. Withhold
+confirmation if concurrent changes are possible. The comparison cannot
+detect omitted rows or prove atomicity. It grants no permission to inspect
+a wallet or retry an operation.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test economy_ledger`
+to compare two servers using the same opaque key. The compiled routing
+check above also retries after a match, an extra entry for another member
+and a missing row. Each retry sees the same consumed key. No balance,
+key reservation or record is persisted by the comparison.
