@@ -16,14 +16,14 @@ execFileSync(process.execPath, [
   "--strict", "--skipLibCheck", "--outDir", out,
   "app/lib/ticket-example.ts", "app/lib/verification-example.ts", "app/lib/responder-example.ts",
   "app/lib/translation-destinations.ts", "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
-  "app/lib/events-example.ts",
+  "app/lib/events-example.ts", "app/lib/event-studio-example.ts",
 ], { cwd: join(__dirname, ".."), stdio: "inherit" });
 
 function sample() {
   for (const name of [
     "dashboard-data", "example-targets", "ticket-example", "verification-example", "responder-example",
     "translation-destinations", "moderation-example", "welcome-example",
-    "destination-example", "events-example",
+    "destination-example", "events-example", "event-studio-example",
   ]) {
     delete require.cache[join(out, name + ".js")];
   }
@@ -35,6 +35,7 @@ function sample() {
   const { showModerationExample } = require(join(out, "moderation-example.js"));
   const { welcomeExample } = require(join(out, "welcome-example.js"));
   const { eventDestinations } = require(join(out, "events-example.js"));
+  const { eventStudioExample } = require(join(out, "event-studio-example.js"));
   const client = require(join(out, "api/client.js"));
   const first = getGuildContext("guild-1111");
   const second = getGuildContext("guild-2222");
@@ -42,7 +43,7 @@ function sample() {
   assert.ok(verificationExample(first, "verification-and-anti-raid"));
   return {
     first, second, ticketExample, verificationExample, responderExample, responderHealthSample,
-    translationDestinations, showModerationExample, welcomeExample, eventDestinations, client,
+    translationDestinations, showModerationExample, welcomeExample, eventDestinations, eventStudioExample, client,
   };
 }
 

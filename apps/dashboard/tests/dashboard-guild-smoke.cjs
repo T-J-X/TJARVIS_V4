@@ -340,7 +340,7 @@ async function checkViewport(browser, width, height) {
   }
   assert.deepEqual(blocked, [], "Unexpected external request or write");
   assert.deepEqual(errors, [], "Unexpected browser exceptions");
-  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, events, welcome, moderation, translations, responder, verification, ticket and audit preview switching");
+  console.log(width + "x" + height + " passed guild isolation, catalogue filters, HTML, RSC, event-studio, events, welcome, moderation, translations, responder, verification, ticket and audit preview switching");
 }
 
 async function main() {

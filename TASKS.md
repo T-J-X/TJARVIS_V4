@@ -45,9 +45,9 @@ does not establish acceptance, deployment or customer availability.
 - **Module work.** Follow the [locked build order](README.md#build-order-lock).
   Retest the [eight example modules](implementation/28-codex-workspace-setup.md#reproduce-checks)
   when switching servers. Include disabled Moderation, welcome and goodbye
-  messages and the Events destination picker. Next, check how one sample
-  event appears on a card, in a channel, at signup, on a waitlist and as a
-  reminder. Keep actions disabled while prerequisites are open.
+  messages and the Events destination picker. Confirm that the
+  [five workshop views](modules/07-events.md#explore-an-event) stay separate
+  from the picker. Keep actions disabled while prerequisites are open.
   Complete one [acceptance checklist](implementation/15-module-acceptance-checklist.md)
   per module. Keep unapproved wire mappings out of dispatch.
 

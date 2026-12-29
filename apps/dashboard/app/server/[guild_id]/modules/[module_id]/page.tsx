@@ -19,6 +19,8 @@ import { verificationExample } from "@/app/lib/verification-example";
 import { responderExample, responderHealthSample } from "@/app/lib/responder-example";
 import { EventDestinationPreview } from "@/app/components/event-destination-preview";
 import { eventDestinations } from "@/app/lib/events-example";
+import { EventStudioPreview } from "@/app/components/event-studio-preview";
+import { eventStudioExample } from "@/app/lib/event-studio-example";
 import { TranslationDestinationPreview } from "@/app/components/translation-destination-preview";
 import { translationDestinations } from "@/app/lib/translation-destinations";
 
@@ -41,6 +43,7 @@ export default function ModuleDetailPage({
   const verification = verificationExample(context, moduleId);
   const responder = responderExample(context, moduleId, responderHealthSample);
   const events = moduleId === "events";
+  const eventSample = eventStudioExample(context, moduleId);
   const destinations = events ? eventDestinations(context, moduleId) : translationDestinations(context, moduleId);
   const DestinationPreview = events ? EventDestinationPreview : TranslationDestinationPreview;
 
@@ -63,6 +66,7 @@ export default function ModuleDetailPage({
               ))}
             </ul>
           </section>
+          {eventSample ? <EventStudioPreview key={guild.id} eventSample={eventSample} /> : null}
           <section className="app-card space-y-3">
             <h2 className="section-title">Routing and targets</h2>
             <RoleSelect options={objects.roles} />
