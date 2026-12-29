@@ -1,11 +1,11 @@
 # V4 work queue
 
 Use `main` in `T-J-X/TJARVIS_V4` as the source of truth. On 2026-12-29
-the verified signed main was `2159ca89201430b3362663623548977e5d79f181`
-with tree `c4b97adc3c53202e994c88e4b85f9c039c9877d2`, including
-the copyright notice. The earlier
-[monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52229520032)
-passed. Recheck the head and open reviews before editing or signing.
+the verified signed main was `09df369a9b3175fc55fb8e63b990f39778fef024`
+with tree `44e49980e49fd0a09846902b35a653cb19bca766`. It includes the
+copyright notice, revised README, module catalogue and server access view.
+The [monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52431250897)
+passed on that commit. Recheck the head and open reviews before editing or signing.
 Queued changes can advance independently.
 
 ## Foundation review
@@ -79,8 +79,9 @@ until the corresponding identity, permission and delivery gates pass.
    against the selected direction and current draft. Compare the
    [six single routes](apps/bot/tests/translation_route_preview.rs) with
    the [two message formats](modules/08-translations-and-language-mesh.md#preview-a-single-route).
-   Next, verify the message format and alias for a selected mesh candidate
-   without borrowing evidence from a single route. Before durable retries or metering,
+   Next, surface the [mesh display check](modules/08-translations-and-language-mesh.md#check-a-mesh-display-choice)
+   in candidate details. Keep single-route evidence separate.
+   Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
    that lack a route ID.

@@ -219,6 +219,30 @@ These checks exercise [language discovery and route pairing](../source/discord-b
 with caller-supplied observations. Live provider configuration, detection,
 customer identity, durable results and metering remain separate work.
 
+### Check a mesh display choice
+
+For each visible candidate, pass the current language inventory and an
+explicit display choice to
+[`with_mesh_display`](../crates/modules/src/translations/language_check.rs).
+An unknown direction stops before alias lookup. A single route, a
+previous display choice or a recorded copy cannot supply the candidate.
+
+- Embedded needs no alias. Native needs one enabled alias matching the
+  exact guild, module and target through the
+  [alias manager](../crates/webhooks/src/alias.rs). Count the results of
+  the exact lookup before filtering disabled rows. An absent or ambiguous
+  result stops the preview. Never fall back to another format or channel.
+- Compare test evidence with the formatted selection. A result for a
+  different alias, a sibling destination, an unformatted node or a
+  single route cannot qualify it. Build a new selection on every edit.
+- This is a local comparison of supplied metadata. It grants no rights
+  to read messages, impersonate a member, spend quota or send a webhook.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test mesh_display`
+for the [scope and evidence cases](../crates/modules/tests/mesh_display.rs).
+The compiled `selective_dispatch sku_mesh` check above also verifies that
+the sole remaining candidate can be blocked by the manager.
+
 ### Single-direction route preview
 
 A server can route one source channel to another in more than one

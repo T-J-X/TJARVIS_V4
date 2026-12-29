@@ -3,7 +3,7 @@
 use super::{
     channel_preview::{map_preview, ChannelInventory, MeshRead, PreviewIssue},
     concrete_id,
-    single_route::RoutePreview,
+    single_route::{DisplayMode, RoutePreview},
     valid_language_label, MeshTarget, MessageCreate,
 };
 use std::{collections::BTreeSet, fmt, time::SystemTime};
@@ -73,11 +73,11 @@ impl<'a> LanguageInventory<'a> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Selection<'a> {
     Route(RoutePreview<'a>),
-    Mesh(MeshTarget<'a>),
+    Mesh(MeshTarget<'a>, Option<DisplayMode<'a>>),
 }
 
 /// Exact immutable planner output, including the original message, route
-/// or mesh, endpoints, languages and any single-route display alias.
+/// or mesh, endpoints, languages and any chosen display mode and alias.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct LanguageCheck<'a> {
     context: CheckContext<'a>,
@@ -144,10 +144,75 @@ impl<'a> LanguageCheck<'a> {
             |_, target| {
                 target.map(|target| Self {
                     context,
-                    selection: Selection::Mesh(target),
+                    selection: Selection::Mesh(target, None),
                 })
             },
         )
+    }
+
+    /// Bind a display choice to one visible, unformatted mesh candidate.
+    /// The caller has already checked access and selected a fresh draft.
+    /// Require a current language direction before consulting the alias
+    /// manager. The callback must confirm one unique, enabled alias for
+    /// this guild, module and destination. A match never grants a send.
+    pub fn with_mesh_display(
+        self,
+        current: CheckContext<'_>,
+        inventory: Option<&LanguageInventory<'_>>,
+        display: DisplayMode<'a>,
+        matches_delivery_scope: impl FnOnce(&str, &str, &str, &str) -> bool,
+    ) -> Option<Self> {
+        let Selection::Mesh(target, None) = self.selection else {
+            return None;
+        };
+        self.require_direction(current, inventory).ok()?;
+        if let DisplayMode::WebhookNative { alias_id } = display {
+            if !concrete_id(alias_id)
+                || !matches_delivery_scope(
+                    self.context.guild_id,
+                    alias_id,
+                    "translations-and-language-mesh",
+                    target.target_channel_id,
+                )
+            {
+                return None;
+            }
+        }
+        Some(Self {
+            context: self.context,
+            selection: Selection::Mesh(target, Some(display)),
+        })
+    }
+
+    // Discovery and test evidence are independent. A display preview
+    // checks the pair without making a claim about past observations.
+    fn require_direction(
+        self,
+        current: CheckContext<'_>,
+        inventory: Option<&LanguageInventory<'_>>,
+    ) -> Result<(), DirectionStatus> {
+        if self.context != current {
+            return Err(DirectionStatus::Refresh);
+        }
+        let (source, target) = match self.selection {
+            Selection::Route(preview) => (
+                preview.route().source_language,
+                preview.route().target_language,
+            ),
+            Selection::Mesh(edge, _) => (Some(edge.source_language), edge.target_language),
+        };
+        let Some(source) = source.filter(|label| explicit_label(label)) else {
+            return Err(DirectionStatus::SourceUnconfirmed);
+        };
+        let Some(index) =
+            inventory.filter(|read| read.context == current && explicit_label(target))
+        else {
+            return Err(DirectionStatus::Refresh);
+        };
+        if !index.pairs.contains(&(source, target)) {
+            return Err(DirectionStatus::NotListed);
+        }
+        Ok(())
     }
 
     /// Rebuild the selection before comparing an observation. Supply only
@@ -159,26 +224,8 @@ impl<'a> LanguageCheck<'a> {
         inventory: Option<&LanguageInventory<'_>>,
         observations: Option<&[TestObservation<'_>]>,
     ) -> DirectionStatus {
-        if self.context != current {
-            return DirectionStatus::Refresh;
-        }
-        let (source, target) = match self.selection {
-            Selection::Route(preview) => (
-                preview.route().source_language,
-                preview.route().target_language,
-            ),
-            Selection::Mesh(edge) => (Some(edge.source_language), edge.target_language),
-        };
-        let Some(source) = source.filter(|label| explicit_label(label)) else {
-            return DirectionStatus::SourceUnconfirmed;
-        };
-        let Some(index) =
-            inventory.filter(|read| read.context == current && explicit_label(target))
-        else {
-            return DirectionStatus::Refresh;
-        };
-        if !index.pairs.contains(&(source, target)) {
-            return DirectionStatus::NotListed;
+        if let Err(status) = self.require_direction(current, inventory) {
+            return status;
         }
         DirectionStatus::Listed(match observations {
             Some([]) => TestState::NotTested,

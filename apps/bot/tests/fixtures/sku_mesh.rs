@@ -17,7 +17,7 @@ use tjarvis_modules::translations::{
         CheckContext, DirectionStatus, LanguageCheck, LanguageInventory, ReportedDirection,
         TestState,
     },
-    single_route::{RouteMapping, RouteSnapshot},
+    single_route::{DisplayMode, RouteMapping, RouteSnapshot},
     MeshNode, MeshSkip, MessageCreate, MessageMapping,
 };
 
@@ -219,6 +219,31 @@ impl Dispatcher for Mesh {
                 .diagnose(check, inventory.as_ref(), Some(&[])),
             DirectionStatus::Listed(TestState::NotTested)
         );
+        let remaining = checks[2].unwrap();
+        let native = DisplayMode::WebhookNative { alias_id: "relay" };
+        let lookup = Cell::new(false);
+        let preview = remaining.with_mesh_display(
+            check,
+            inventory.as_ref(),
+            native,
+            |guild, id, module, channel| {
+                lookup.set(true);
+                assert_eq!(
+                    (guild, id, module, channel),
+                    (A, "relay", "translations-and-language-mesh", "remaining")
+                );
+                false
+            },
+        );
+        assert!(lookup.get() && preview.is_none());
+        assert!(remaining
+            .with_mesh_display(
+                check,
+                inventory.as_ref(),
+                DisplayMode::Embedded,
+                |_, _, _, _| panic!("embedded preview looked up an alias")
+            )
+            .is_some());
         self.seen.set(Observation::RemainingTarget);
         DispatchResult::Dispatched
     }
