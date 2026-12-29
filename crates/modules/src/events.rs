@@ -4,6 +4,7 @@ pub mod conflicts;
 pub mod recurrence;
 pub mod references;
 pub mod reminder_retry;
+pub mod rsvp_change;
 pub mod rsvps;
 pub mod waitlist;
 

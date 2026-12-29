@@ -87,6 +87,9 @@ until the corresponding identity, permission and delivery gates pass.
    [Compare two schedules](modules/07-events.md#compare-two-schedules-privately)
    only after both view checks pass. Distinguish missing evidence from
    no visible starts and two visible schedules with no overlap.
+   [Change an existing RSVP](modules/07-events.md#preview-a-change-to-your-rsvp)
+   using the member's own row. Require separate review access for totals.
+   Recheck the previous answer and timestamp before each retry.
    Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**

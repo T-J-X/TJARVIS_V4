@@ -383,6 +383,42 @@ this occurrence produces zeroes. Withhold a missing or partial read.
 These counts cannot establish attendance, open seats or waitlist order.
 No response is written, no member is promoted and no notification is sent.
 
+### Preview a change to your RSVP
+
+The [offline change preview](../crates/modules/src/events/rsvp_change.rs)
+compares one member's existing answer with a proposed answer for a single
+scheduled occurrence. For example, changing **Maybe** to **Going** replaces
+one response. Selecting **Going** again preserves its recorded source.
+The preview cannot create a first signup or save a change.
+
+Before lookup the platform must supply the authenticated member, guild,
+occurrence and current read instant. Check Events activation, entitlement
+and authority to change this member's own answer. Separately confirm that
+signups are open, the member is eligible and this exact change and source
+are allowed, including any capacity or queue restrictions. Never accept
+these decisions from a submitted form.
+
+- The default lookup requests only the member's row. It returns their
+  previous and proposed answers without totals.
+- A separate private review decision for the same member and snapshot
+  allows a complete, bounded roster read. The [signup counter](#private-signup-counts)
+  validates both sets. At most one response changes in memory. No roster
+  leaves the check. A mismatched read scope withholds the result.
+- Refresh change access, eligibility, any review access and the read on
+  every retry. Reject a mismatch
+  in the prior status, source or [stored update time](../implementation/flagship-schemas/events-schema.md)
+  even when the requested answer already appears. Repeating a current
+  answer leaves both counts unchanged.
+
+The caller must withhold incomplete or ambiguous reads. A preview cannot
+reserve a seat, change a waitlist, assign roles, close signups or emit a
+receipt. Any future write still needs fresh checks and an atomic guard
+against concurrent edits.
+
+Run `cargo test --locked --offline -p tjarvis-modules --lib events::rsvp_change::`
+and `cargo test --locked --offline -p tjarvis-modules --test event_rsvp_change`
+for the [synthetic access, retry and privacy cases](../crates/modules/tests/event_rsvp_change.rs).
+
 ### Compare waitlist records
 
 The [private waitlist comparison](../crates/modules/src/events/waitlist.rs)
