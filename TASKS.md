@@ -152,8 +152,9 @@ and doubled text. Keep external links, media serving and publication blocked.
 ### Identity and optional Module Studio
 
 Keep paid bot personalization separate from leaderboard access.
-Start with a fictional owner-controlled name and channel alias preview.
-Require current ownership and independent paid evidence. No account
+Run the [owner preview](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--bot-identity-preview).
+Check the same alias across two guilds, stale evidence and fresh
+paid coverage without changing the existing leaderboard decision. No account
 changes, uploaded credentials or grant changes belong in that check.
 For [Module Studio](research/02-competitor-gap-analysis.md#module-studio-acceptance-order),
 run the [budget checks](docs/adr/2026-12-29-module-studio.md#proposed-decision)
@@ -205,7 +206,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Cross-Server Alliance](modules/32-cross-server-alliance-tools.md#local-acceptance--relay-consent) | Bilateral relay consent, revocation and emergency stops |
 | [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds, duplicate transaction keys and [isolated ledger observations](modules/33-advanced-economy-and-mini-games.md#compare-one-simulated-ledger-change) |
 | [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | [Remaining interval](modules/35-dynamic-channel-names.md#inspect-the-refresh-interval), unchanged names, lost clearance, per-window duplicate keys and [four preview scenarios](modules/35-dynamic-channel-names.md#compare-four-channel-name-examples) |
-| [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment |
+| [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment and [separate identity preview](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--bot-identity-preview) |
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 | [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |
 | [Server Analytics](modules/20-server-analytics-and-insights.md#local-acceptance--message-count) | Distinct messages in one complete guild batch |
