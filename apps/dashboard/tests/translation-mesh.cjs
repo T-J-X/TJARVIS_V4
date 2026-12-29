@@ -32,7 +32,7 @@ function meshPreview(page, width) {
     if (await button(/Change$/).isVisible()) await activate(button(/Change$/));
     await select("Source channel").selectOption("1");
     await select("Example").selectOption("1");
-    await expect(panel.locator("[aria-live]")).toContainText("1 candidate");
+    await expect(panel.locator("#mesh-destinations + [aria-live]")).toContainText("1 candidate");
     const expected = ["candidate", "recorded", "missing"];
     assert.deepEqual(await states(cards), expected);
     await expect(cards.nth(0)).toContainText("#general");

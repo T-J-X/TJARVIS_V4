@@ -162,6 +162,14 @@ Use ordinary scrolling and visible buttons. No dragging or hover required.
 The source and example choices stay local to the selected server and
 independent of the role, channel and webhook alias pickers.
 
+Pair the mesh with a **Single route** tab. Preserve the local example
+when changing tabs and discard both drafts on server change. Show the
+source and destination languages in text. Label written examples clearly.
+On a phone stack the controls above the message. Report an unsupported
+direction or missing alias in place of the destination message. Keep
+language discovery separate from recorded test evidence and clear that
+evidence on the first edit, even if the user later reverses the edit.
+
 ### Mobile/iPad
 
 - no horizontal scrolling for core tasks

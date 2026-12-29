@@ -16,7 +16,7 @@ execFileSync(process.execPath, [
   "--strict", "--skipLibCheck", "--resolveJsonModule", "--esModuleInterop", "--outDir", out,
   "app/lib/module-inspection.ts", "app/lib/channel-rename-example.ts",
   "app/lib/ticket-example.ts", "app/lib/verification-example.ts", "app/lib/responder-example.ts",
-  "app/lib/translation-destinations.ts", "app/lib/translation-mesh-example.ts",
+  "app/lib/translation-destinations.ts", "app/lib/translation-mesh-example.ts", "app/lib/translation-route-example.ts",
   "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
   "app/lib/events-example.ts", "app/lib/event-studio-example.ts", "app/lib/event-series.ts",
 ], { cwd: join(__dirname, ".."), stdio: "inherit" });
@@ -24,7 +24,7 @@ execFileSync(process.execPath, [
 function sample() {
   for (const name of [
     "dashboard-data", "example-targets", "ticket-example", "verification-example", "responder-example",
-    "translation-destinations", "translation-mesh-example", "moderation-example", "welcome-example",
+    "translation-destinations", "translation-mesh-example", "translation-route-example", "moderation-example", "welcome-example",
     "destination-example", "events-example", "event-studio-example", "module-inspection", "channel-rename-example",
   ]) {
     delete require.cache[join(out, name + ".js")];
@@ -39,6 +39,10 @@ function sample() {
   const meshPath = join(out, "translation-mesh.sample.json");
   delete require.cache[meshPath];
   const meshSnapshot = require(meshPath);
+  const routePath = join(out, "translation-route.sample.json");
+  delete require.cache[routePath];
+  const routeSnapshot = require(routePath);
+  const { translationRouteExample } = require(join(out, "translation-route-example.js"));
   const { translationMeshExample } = require(join(out, "translation-mesh-example.js"));
   const { channelRenameExample } = require(join(out, "channel-rename-example.js"));
   const { inspectModuleExample, serverAccessExample } = require(join(out, "module-inspection.js"));
@@ -58,7 +62,7 @@ function sample() {
   return {
     first, second, permissionDisplayLevel, inspectionSnapshot, inspectModuleExample, serverAccessExample, channelSnapshot, channelRenameExample,
     ticketExample, verificationExample, responderExample, responderHealthSample,
-    translationDestinations, translationMeshExample, meshSnapshot,
+    translationDestinations, translationMeshExample, meshSnapshot, translationRouteExample, routeSnapshot,
     showModerationExample, welcomeExample, eventDestinations, eventStudioExample, client,
   };
 }

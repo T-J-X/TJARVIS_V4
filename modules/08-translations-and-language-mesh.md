@@ -86,6 +86,29 @@ request, grant or usage record is involved.
 **Reset example** returns to English. Changing the example leaves the
 webhook destination alone. Switching servers clears both controls.
 
+## Preview a single route
+
+Choose **Single route** under **Language mesh** on Acme Operations.
+The three handwritten sentences illustrate the message formats.
+They come from the example itself. No translation service runs.
+
+| Try this | What to check |
+| --- | --- |
+| Start with English to German | Embedded shows TJARVIS, the example author and the source channel. Only this original sample has a recorded test. |
+| Reverse direction | German to English is absent from the sample language list. No target text appears. Reversing again restores the message without restoring the test. |
+| Choose Webhook-native | Choose `translations-forward` for `#alerts` to see a message attributed to the example member. No alias is selected automatically. |
+| Change the destination to French | The Events alias cannot be used. The native preview stops. Choose Embedded explicitly to see the example. |
+| Reset route | Return to the original embedded example and its recorded test. The mesh and destination picker keep their own selections. |
+
+The [server projection](../apps/dashboard/app/lib/translation-route-example.ts)
+requires the same included, disabled example as the mesh. The
+[Rust comparison](../apps/bot/tests/translation_route_preview.rs)
+checks all six directions and each alias against the selected channel.
+Run `cargo test --locked --offline -p tjarvis-bot --test translation_route_preview`
+and `node --test tests/translation-route.test.cjs` from the repository
+root and dashboard directory respectively. Listing a direction and
+previewing a message confer no delivery or provider access.
+
 ## Inspect a webhook destination
 
 Open **Translations & Language Mesh** in the synthetic Acme Operations

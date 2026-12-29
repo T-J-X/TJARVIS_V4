@@ -76,9 +76,11 @@ until the corresponding identity, permission and delivery gates pass.
    aligned with the [Rust channel preview](modules/08-translations-and-language-mesh.md#compare-mesh-channels).
    Keep missing targets unresolved. Verify [language support and test
    results](modules/08-translations-and-language-mesh.md#check-a-language-direction)
-   against the selected direction and current draft. Next, show a synthetic
-   single route alongside the mesh, with separate embedded and native
-   examples. Before durable retries or metering,
+   against the selected direction and current draft. Compare the
+   [six single routes](apps/bot/tests/translation_route_preview.rs) with
+   the [two message formats](modules/08-translations-and-language-mesh.md#preview-a-single-route).
+   Next, verify the message format and alias for a selected mesh candidate
+   without borrowing evidence from a single route. Before durable retries or metering,
    reconcile the [retry key](implementation/04-rate-limit-idempotency-contract.md)
    with [mesh mappings](implementation/flagship-schemas/translations-schema.md)
    that lack a route ID.

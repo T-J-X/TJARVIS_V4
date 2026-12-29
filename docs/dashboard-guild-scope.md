@@ -115,6 +115,13 @@ the map toggle and sheet with touch. A blocked message clears earlier
 paths. Changing servers must clear the source and example selections,
 including on client navigation with no document reload.
 
+Under [Single route](../modules/08-translations-and-language-mesh.md#preview-a-single-route),
+reverse the direction, switch formats and change channels. Verify that
+the original test result disappears on any edit. The native preview
+requires a fresh alias choice. Check both tabs with touch, arrow keys,
+Home and End. Return from the other server and confirm the default
+mesh and route drafts are restored together.
+
 Run these checks from the workspace root with the locked dependencies
 available, then run the [loopback suites](#reproduce).
 
@@ -122,6 +129,7 @@ available, then run the [loopback suites](#reproduce).
 cargo test --offline --locked -p tjarvis-worker --test catalogue_routing dashboard_sample
 cargo test --offline --locked -p tjarvis-bot --test event_series_preview
 cargo test --offline --locked -p tjarvis-bot --test translation_mesh_preview
+cargo test --offline --locked -p tjarvis-bot --test translation_route_preview
 pnpm --dir apps/dashboard run test
 ```
 
