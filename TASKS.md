@@ -72,6 +72,12 @@ Keep calendar files, audience-scoped subscriptions and authorized
 Before any provider work, check occurrence identity, timezone exceptions,
 revocation and an explicitly approved access scope.
 
+Run `cargo test --locked --offline -p tjarvis-modules --test event_calendar_preview`
+for the [proposed iCalendar profile](docs/adr/2026-12-29-events-icalendar.md).
+Check each UTC slot against a separately approved UID and current revision.
+Keep import and export blocked pending approval. The test reads synthetic
+bytes in memory and cannot apply an update.
+
 Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
 

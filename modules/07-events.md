@@ -141,6 +141,16 @@ check every nonempty weekday set and each matching initial weekday.
 Local-zone series in Rust, other rule forms, detached edits, persistent
 instances and scheduler boundaries remain separate work.
 
+### Review a calendar example
+
+The [proposed iCalendar profile](../docs/adr/2026-12-29-events-icalendar.md)
+has a [synthetic round trip](../crates/modules/tests/event_calendar_preview.rs)
+for a single UTC occurrence. Run
+`cargo test --locked --offline -p tjarvis-modules --test event_calendar_preview`.
+Check the two reset slots, then change the UID or revision. The review
+must reject a stale file even when its date still matches. This fixture
+cannot apply a file, publish a feed or connect a calendar account.
+
 ### Move or cancel one occurrence
 
 Use the [compiled preview](../apps/bot/src/events.rs) for an attached,

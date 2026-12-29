@@ -76,7 +76,7 @@ competitor limits, independent of V4.
 | Capability and source | V4 evidence | Remaining acceptance |
 | --- | --- | --- |
 | Manual or automatic Google Calendar · [Apollo authorization and revocation][google-sync] | **Gap.** Manual connection is listed on Free and automatic sync on Premium. V4 has a [design](../implementation/flagship-schemas/events-schema.md) and a sample switch only. | Require explicit OAuth consent for a specific calendar and the [minimum provider scopes][google-scopes]. Fence retries on disconnect, lost access and deleted events. |
-| iCalendar import and export · TJX requirement, [RFC 5545][ical] | **Gap.** No file reader or writer is qualified. | Test bounded input, escaping, stable occurrence identity, time zones and exceptions. Export only authorized fields. Require review before importing. |
+| iCalendar import and export · TJX requirement, [RFC 5545][ical] | **Partial in a test fixture only.** [One UTC occurrence](../crates/modules/tests/event_calendar_preview.rs) round-trips in memory. A separate review checks exact identity, revision and allowed fields. | [Approval pending](../docs/adr/2026-12-29-events-icalendar.md). Define UID ownership, file permissions and handling of changes, time zones and exceptions. Prove client compatibility. |
 | Mobile subscriptions · TJX requirement, [Apple][apple] and [Google][android] | **Gap.** Device-local time formatting provides no feed. | Test subscription and withdrawal for one audience. Apple Calendar can subscribe via an ICS link. Google Calendar for Android requires initial subscription in a desktop browser. |
 
 File transfer, a subscribed feed and provider write access are different
