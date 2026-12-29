@@ -1,6 +1,9 @@
 //! Offline reaction-role reference checks for Server Management.
 //! Recheck after channel or role changes (sync 03, health 20 and 22).
-//! This inspects references only. It neither processes reactions nor grants roles.
+//! A resolved choice can be compared with a current reference review.
+//! This neither processes gateway reactions nor grants roles.
+
+pub mod reaction_choice;
 
 use std::collections::BTreeMap;
 

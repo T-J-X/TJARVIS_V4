@@ -255,7 +255,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member counts above the target, progress segments and threshold crossings |
 | [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | All configured roles before a choice, then final-answer identity and replay |
 | [Collaborative Story](modules/34-collaborative-story.md#local-acceptance--story-participation) | Distinct participants across the exact current set of chapter posts |
-| [Server Management and Automation](modules/01-server-management-and-automation.md#refresh-after-a-configuration-change) | Reaction role diagnostics bound to one attempt and ordered set of choices |
+| [Server Management and Automation](modules/01-server-management-and-automation.md#refresh-after-a-configuration-change) | Reaction role diagnostics bound to one attempt and ordered set of choices. [Member confirmation](modules/01-server-management-and-automation.md#check-one-member-choice) for the current post and role |
 | [Utilities](modules/06-utilities.md#share-of-selections) | Selection shares and tied poll leaders based on exact counts |
 
 ## Module assignment and review

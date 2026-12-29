@@ -80,6 +80,8 @@ mod poll_preview;
 mod private_watchlist;
 #[path = "fixtures/quiz_completion.rs"]
 mod quiz_completion;
+#[path = "fixtures/reaction_member_choice.rs"]
+mod reaction_member_choice;
 #[path = "fixtures/reaction_role_health.rs"]
 mod reaction_role_health;
 #[path = "fixtures/relay_consent.rs"]

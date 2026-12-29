@@ -4,6 +4,7 @@ pub mod counting;
 pub mod events;
 pub mod gateway;
 pub mod giveaway;
+pub mod management;
 pub mod moderation;
 pub mod onboarding;
 pub mod suggestions;
