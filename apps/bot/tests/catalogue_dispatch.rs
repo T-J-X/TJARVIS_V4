@@ -24,6 +24,8 @@ mod audit_destination;
 mod auto_responder;
 #[path = "fixtures/automod_dispatch.rs"]
 mod automod_dispatch;
+#[path = "fixtures/automod_mentions.rs"]
+mod automod_mentions;
 #[path = "fixtures/boost_transition.rs"]
 mod boost_transition;
 #[path = "fixtures/capsule_reveal.rs"]

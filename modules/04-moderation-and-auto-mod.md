@@ -149,6 +149,31 @@ A match cannot enable a rule, change settings or trigger a sanction.
 Actions still require separate authorization, hierarchy checks,
 auditing and retry protection.
 
+### Check a mention window
+
+Compare verified counts for one author and channel with a configured
+[`excessive_mentions` condition](../implementation/flagship-schemas/moderation-schema.md).
+Use a fresh worker plan, confirmed intent, and independent permission to
+preview this rule and read these counts. Check the direct author, guild,
+channel, message, module grant and exemptions before the private lookup.
+An edited or referenced message cannot substitute for the triggering create.
+
+Use [a complete count snapshot](../crates/modules/src/moderation/mentions.rs)
+at the review time. Check that it includes the triggering message once.
+Keep counts at each time boundary separate from those strictly inside.
+For example, three inside and two at review equal a threshold of five
+when both boundaries are included. Missing evidence withholds the result.
+The preview ignores message text, recipient lists and payload totals.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test moderation_mentions`
+  for [boundary counts, invalid observations and retries](../crates/modules/tests/moderation_mentions.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch automod_mentions::`
+  for [routing, revoked access and frame identity](../apps/bot/tests/fixtures/automod_mentions.rs).
+
+The caller must authenticate the requester and count source, bound the
+read and refresh all decisions. Counting policy, enforcement boundaries
+and any moderation action remain separate decisions.
+
 ### Private case links
 
 An authorized reviewer can check how many cases for one target have
