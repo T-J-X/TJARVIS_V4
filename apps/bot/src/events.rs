@@ -1,13 +1,43 @@
-//! Offline channel diagnostics for routed Discord scheduled event changes.
+//! Offline checks for scheduled event channels and member RSVP changes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
-use tjarvis_core::is_valid_runtime_guild_id;
+use tjarvis_core::{is_valid_runtime_guild_id, CompiledRuntimeConfig};
 use tjarvis_discord::gateway::{
     DispatchContext, ModuleHealthState, NormalizedGatewayEvent, NormalizedGatewayEventType as Kind,
     SyncState,
 };
 use tjarvis_modules::events::references::ScheduledEventLink;
+use tjarvis_modules::events::rsvp_change::{
+    preview_rsvp_change, ChangeAccess, ChangePreview, Member, ReadScope, RsvpChange, RsvpRead,
+    SignupEligibility,
+};
+
+/// Check an existing answer against the current compiled Events plan.
+/// Resolve the member and current version independently of the plan and
+/// any submitted form. Re-read both on every attempt. A scheduled-event
+/// subscription cannot authorize an RSVP. This path neither needs nor
+/// creates a Discord subscription and never requests another member's row.
+pub fn preview_compiled_rsvp_change<'a, 'b>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    trusted: Member<'_>,
+    change: RsvpChange<'a>,
+    access: Option<ChangeAccess<'_>>,
+    eligibility: Option<SignupEligibility<'_>>,
+    lookup: impl FnOnce(Member<'_>, ReadScope) -> Option<RsvpRead<'b>>,
+) -> Option<ChangePreview<'a>> {
+    if plan.guild_id != trusted.snapshot.guild_id
+        || !is_valid_runtime_guild_id(&plan.guild_id)
+        || current_version == 0
+        || i64::try_from(current_version).is_err()
+        || plan.version != current_version
+    {
+        return None;
+    }
+    crate::compiled::active_entry(plan, "events")?;
+    preview_rsvp_change(trusted, change, access, eligibility, None, lookup)
+}
 
 /// Read the link and optional channel together from the same occurrence.
 /// Use None only for a confirmed null value in the current configuration.

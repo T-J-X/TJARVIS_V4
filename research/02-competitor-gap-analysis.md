@@ -55,7 +55,7 @@ competitor limits, independent of V4.
 
 | Capability and public reference | V4 evidence | Remaining acceptance |
 | --- | --- | --- |
-| One-click Discord RSVP · [Apollo][apollo] | **Partial.** An [existing response](../crates/modules/tests/event_rsvp_change.rs) can be checked against its button source, member, prior answer and timestamp. | Authenticate the component and first signup. Commit once against the current occurrence. |
+| One-click Discord RSVP · [Apollo][apollo] | **Partial.** The [compiled member preview](../apps/bot/tests/fixtures/event_rsvp_access.rs) checks the current worker plan before [validating the change](../crates/modules/tests/event_rsvp_change.rs) against its member, prior answer, source and timestamp. | Authenticate the component and first signup. Commit once against the current occurrence. |
 | Custom choices, role restrictions and early close · [Apollo][eligibility] | **Partial.** The [change check](../crates/modules/src/events/rsvp_change.rs) consumes supplied eligibility and open status for fixed responses. | Resolve roles, option limits, deadlines and exceptions at click time. |
 | Per-option capacity and waitlist promotion · [Apollo][apollo] and [Sesh][sesh] | **Partial.** [Queue comparison](../crates/modules/tests/event_waitlist.rs) detects a recorded promotion or unmatched entry. | Decide seat allocation and prove concurrent requests cannot take the same place. |
 | Scheduled posting · [Apollo Premium][scheduled] | **Partial.** The [channel check](../apps/bot/tests/fixtures/event_channel_dispatch.rs) and [scheduled link refresh](../apps/bot/tests/fixtures/event_reference_sync.rs) verify references. | Distinguish draft, publication time and event start. Reserve one post and reject stale retries. |

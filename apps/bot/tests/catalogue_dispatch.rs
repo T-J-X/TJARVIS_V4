@@ -44,6 +44,8 @@ mod event_channel_dispatch;
 mod event_reference_sync;
 #[path = "fixtures/event_reminder_retry.rs"]
 mod event_reminder_retry;
+#[path = "fixtures/event_rsvp_access.rs"]
+mod event_rsvp_access;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
 #[path = "fixtures/giveaway_entry.rs"]

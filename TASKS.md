@@ -100,6 +100,9 @@ until the corresponding identity, permission and delivery gates pass.
    [Change an existing RSVP](modules/07-events.md#preview-a-change-to-your-rsvp)
    using the member's own row. Require separate review access for totals.
    Recheck the previous answer and timestamp before each retry.
+   Bind the [member preview](modules/07-events.md#check-rsvp-access-against-the-worker-plan)
+   to the current guild and worker version. A missing Events grant must
+   stop the lookup even when other modules are active.
    Check [weekly and daily dates](apps/dashboard/tests/event-series.cjs)
    in the event zone. Withhold every preview when a selected start is
    skipped or repeated. Keep Rust expansion UTC-only. Track worker zone

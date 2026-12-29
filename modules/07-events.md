@@ -434,6 +434,25 @@ Run `cargo test --locked --offline -p tjarvis-modules --lib events::rsvp_change:
 and `cargo test --locked --offline -p tjarvis-modules --test event_rsvp_change`
 for the [synthetic access, retry and privacy cases](../crates/modules/tests/event_rsvp_change.rs).
 
+### Check RSVP access against the worker plan
+
+The [bot entry point](../apps/bot/src/events.rs) previews an existing
+member's own answer only. Supply a freshly compiled plan and the
+independently verified current version for the trusted guild. Check that
+the single unlocked Events entry agrees with all activation lists. A
+newer version, a different guild or a contradictory list stops the read
+before the callback. A positive plan cannot override a negative member
+decision or supply missing eligibility.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_rsvp_access::`.
+An active or trial fixture may request one member's row with **no** route
+settings. Removing just its Events grant leaves other modules enabled
+and still blocks the lookup. The compiled check shares the gateway's
+[activation checks](../docs/compiled-gateway.md#routing-checks).
+It registers no new Discord wire and assumes a trusted plan source.
+Authentication, invalidation, actual interaction handling and atomic
+writes remain open.
+
 ### Compare waitlist records
 
 The [private waitlist comparison](../crates/modules/src/events/waitlist.rs)
