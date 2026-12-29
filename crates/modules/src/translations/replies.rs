@@ -80,6 +80,7 @@ pub struct ReplyObservation<'a> {
 /// An opaque comparison result. Keep the private addressing metadata local.
 #[derive(Clone, Copy)]
 pub struct ReplyPreview<'a> {
+    as_of: SystemTime,
     selected: MeshTarget<'a>,
     parent_id: &'a str,
     copy_id: &'a str,
@@ -92,6 +93,10 @@ impl fmt::Debug for ReplyPreview<'_> {
 }
 
 impl ReplyPreview<'_> {
+    pub(super) fn bound_to(&self, as_of: SystemTime, selected: MeshTarget<'_>) -> bool {
+        self.as_of == as_of && self.selected == selected
+    }
+
     /// Compare an independently supplied address without exposing any IDs.
     #[must_use]
     pub fn matches(&self, selected: MeshTarget<'_>, parent_copy: MessageMapping<'_>) -> bool {
@@ -160,6 +165,7 @@ pub fn preview_mesh_reply<'a>(
         .parents
         .get(&(parent.message_id, selected.target_channel_id))?;
     (channel == parent.channel_id).then_some(ReplyPreview {
+        as_of: now,
         selected,
         parent_id: parent.message_id,
         copy_id,

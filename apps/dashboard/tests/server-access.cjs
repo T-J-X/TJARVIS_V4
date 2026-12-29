@@ -15,7 +15,7 @@ async function checkServerAccess({ page, first, second, visit, flight, fits, wid
   const list = main.getByRole("region", { name: "Module access", exact: true });
   const details = list.getByRole("link", { name: /^Inspect / });
   const decisions = [
-    ["events", "Events", "Mixed", "Enabled", "Included"],
+    ["events", "Events", "Paid · Pro", "Enabled", "Included"],
     ["translations-and-language-mesh", "Translations & Language Mesh", "Mixed", "Disabled", "Included"],
     ["trust-and-watchlist-system", "Trust and Watchlist System", "Paid · Pro", "Disabled", "Locked"],
   ];

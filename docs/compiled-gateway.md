@@ -22,6 +22,13 @@ The bot checks one handler per call using the plan already in memory.
 4. Check all declared handler capabilities through the shared
    [gateway check](gateway-dispatch-scope.md), then invoke the handler once.
 
+The [activation check](../apps/bot/src/compiled.rs) is also used by the
+[Events member preview](../modules/07-events.md#check-rsvp-access-against-the-worker-plan).
+That read requires the independently current worker version, member
+permission and exact response eligibility. It cannot subscribe to a wire.
+Dispatch still requires both route lists, both feature flags, the
+declared wire and all handler capabilities.
+
 The 15 supported wire names are listed in
 [the router](../apps/bot/src/gateway/routing.rs). Four current manifest
 labels have no direct mapping here. `timer_tick` is internal.

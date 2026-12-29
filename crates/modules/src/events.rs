@@ -1,11 +1,16 @@
 //! Offline series, reminder, scheduled event link and private signup checks.
 
+pub mod attendee_role;
+pub mod capacity;
 pub mod conflicts;
+pub mod first_signup;
+pub mod occurrence_edit;
 pub mod recurrence;
 pub mod references;
 pub mod reminder_retry;
 pub mod rsvp_change;
 pub mod rsvps;
+pub mod upcoming;
 pub mod waitlist;
 
 use std::{fmt, time::SystemTime};

@@ -9,10 +9,10 @@ test("server access counts only distinct launch decisions and matches the inspec
   const before = structuredClone(first);
   const result = serverAccessExample(first);
   assert.deepEqual(first, before);
-  assert.deepEqual(result.rows.map(row => [row.moduleId, row.access, row.enabled]), [
-    ["events", "Included", true],
-    ["translations-and-language-mesh", "Included", false],
-    ["trust-and-watchlist-system", "Locked", false],
+  assert.deepEqual(result.rows.map(row => [row.moduleId, row.pricingClass, row.access, row.enabled]), [
+    ["events", "Pro", "Included", true],
+    ["translations-and-language-mesh", "Mixed", "Included", false],
+    ["trust-and-watchlist-system", "Pro", "Locked", false],
   ]);
   for (const row of result.rows) {
     assert.deepEqual(Object.keys(row).sort(), ["access", "category", "enabled", "launchStatus", "moduleId", "name", "pricingClass"]);

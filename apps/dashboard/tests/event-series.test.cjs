@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { sample, schedule: { workshopDraft, workshopSchedule }, series } = require("./example-fixtures.cjs");
+const { sample, schedule: { calendarLabel, workshopDraft, workshopSchedule }, series } = require("./example-fixtures.cjs");
 const cases = require("./fixtures/workshop-series.json");
 const { anchorDay, occurrenceViews, once, workshopPlan } = series;
 const daily = { ...once, mode: "daily" };
@@ -59,7 +59,8 @@ test("no slot survives an invalid schedule, interval, count, weekday or unsuppor
   invalid({ ...workshopDraft, end: workshopDraft.start }, weekly, "end");
   invalid({ ...workshopDraft, start: "9999-12-31T18:00" }, daily, "count");
   invalid({ start: "9999-12-30T23:00", end: "9999-12-31T01:00", zone: "UTC" }, { ...daily, count: "2" }, "count");
-  invalid({ ...workshopDraft, zone: "Australia/Lord_Howe" }, weekly, "zone");
+  invalid({ ...workshopDraft, zone: "Unknown/Region" }, weekly, "zone");
+  invalid({ start: "9999-12-31T00:15", zone: "Asia/Tokyo" }, daily, "count");
   invalid(workshopDraft, { ...daily, mode: "monthly" }, "mode");
   invalid(workshopDraft, { ...daily, extraDays: [1] }, "mode");
   for (const extraDays of [undefined, null, [0, 0], [2.3], [-1], [7], new Array(1), ["1"]]) {
@@ -101,9 +102,76 @@ test("only an explicit ongoing series omits the count and stops at the preview h
   }
   assert.equal(workshopPlan(draft, { ...weekly, ongoing: "false" }).ok, false);
   assert.equal(workshopPlan(draft, { ...ongoing, interval: "" }).ok, false);
-  assert.equal(workshopPlan({ ...draft, zone: "Europe/London" }, ongoing).ok, false);
+  assert.equal(workshopPlan({ ...draft, zone: "local" }, ongoing).ok, false);
   assert.equal(workshopPlan({ ...draft, start: "9999-12-31T18:00" }, ongoing).field, "start");
   assert.deepEqual(workshopPlan(draft, { ...ongoing, mode: "once" }), workshopPlan(draft, once));
+});
+
+test("daily starts follow the local clock while ends and notices keep their elapsed offsets", () => {
+  // Synthetic instants checked independently with Python zoneinfo.
+  for (const [zone, date, time, end, expected] of [
+    ["Europe/London", "2027-03-27", "00:05", "02:05", ["2027-03-27T00:05Z", "2027-03-28T00:05Z", "2027-03-28T23:05Z"]],
+    ["Europe/London", "2027-10-30", "00:05", "02:05", ["2027-10-29T23:05Z", "2027-10-30T23:05Z", "2027-11-01T00:05Z"]],
+    ["Australia/Lord_Howe", "2027-04-03", "09:00", "11:00", ["2027-04-02T22:00Z", "2027-04-03T22:30Z", "2027-04-04T22:30Z"]],
+  ]) {
+    const draft = { zone, start: date + "T" + time, end: date + "T" + end };
+    for (const lead of [0, 15, 60, 1440]) {
+      const plan = workshopPlan(draft, { ...daily, count: "3" }, lead);
+      assert.deepEqual(plan.dates, expected.map(utc => {
+        const start = Date.parse(utc);
+        return { start, end: start + 120 * 60_000, reminder: start - lead * 60_000 };
+      }));
+    }
+  }
+  const across = workshopPlan({ start: "2027-03-28T00:05", end: "2027-03-28T02:05", zone: "Europe/London" }, daily);
+  assert.ok(across.dates.every(slot => slot.end - slot.start === 60 * 60_000));
+});
+
+test("weekly intervals count Monday weeks in the event zone across a UTC date and leap day", () => {
+  const zone = "Asia/Tokyo";
+  const plan = workshopPlan({ start: "2028-02-16T00:15", zone }, { ...weekly, interval: "2", extraDays: [4, 0] });
+  assert.equal(plan.rule, "FREQ=WEEKLY;INTERVAL=2;COUNT=6;BYDAY=MO,WE,FR");
+  assert.deepEqual(plan.dates.map(slot => slot.start),
+    ["02-15", "02-17", "02-27", "02-29", "03-02", "03-12"].map(date => Date.parse("2028-" + date + "T15:15Z")));
+  assert.equal(calendarLabel(plan.dates[2].start, zone), "Mon 28 Feb 2028");
+  assert.equal(calendarLabel(plan.dates[2].start), "Sun 27 Feb 2028");
+});
+
+test("a missing or repeated selected start clears the whole series and names its local date", () => {
+  const { eventStudioExample, first } = sample();
+  const { views } = eventStudioExample(first, "events");
+  for (const [zone, prior, invalid, time, message] of [
+    ["Europe/London", "2027-03-27", "2027-03-28", "01:30", /does not exist/],
+    ["Europe/London", "2027-10-30", "2027-10-31", "01:30", /occurs twice/],
+    ["Australia/Lord_Howe", "2027-10-02", "2027-10-03", "02:15", /does not exist/],
+  ]) {
+    const draft = { start: prior + "T" + time, zone };
+    for (const plan of [
+      workshopPlan({ ...draft, start: invalid + "T" + time }, daily),
+      workshopPlan(draft, daily),
+      workshopPlan(draft, { ...weekly, extraDays: [6], ongoing: true }),
+    ]) {
+      assert.deepEqual([plan.ok, plan.field, plan.dates, plan.rule], [false, "start", undefined, undefined]);
+      assert.ok(plan.message.includes(invalid));
+      assert.match(plan.message, message);
+      assert.deepEqual(occurrenceViews(views, plan, 0), []);
+    }
+    assert.equal(workshopPlan(draft, { ...daily, count: "1" }).dates.length, 1);
+    assert.equal(workshopPlan(draft, { ...daily, interval: "2" }).dates.length, 6);
+    assert.equal(workshopPlan(draft, weekly).dates.length, 6);
+  }
+});
+
+test("an ongoing local series is bounded even when the local and UTC anniversaries differ", () => {
+  const ongoing = { ...daily, ongoing: true };
+  const start = "2027-03-01T00:05";
+  const london = workshopPlan({ start, zone: "Europe/London" }, ongoing);
+  assert.equal(london.total, null);
+  assert.equal(london.dates.length, 366);
+  assert.equal(london.dates.at(-1).start, Date.parse("2028-02-29T00:05Z"));
+  const tokyo = workshopPlan({ start, zone: "Asia/Tokyo" }, ongoing);
+  assert.equal(tokyo.dates.length, 365);
+  assert.equal(tokyo.dates.at(-1).start, Date.parse("2028-02-27T15:05Z"));
 });
 
 test("the selected occurrence drives all five views without duplicating the original signups", () => {

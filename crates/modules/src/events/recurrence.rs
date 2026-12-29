@@ -187,7 +187,7 @@ fn weekdays(value: &str) -> Option<u8> {
 
 // Zero-based Gregorian day since Monday, 0001-01-01. Use integer floor
 // division for times before 1970, including fractions just before midnight.
-fn ordinal(instant: SystemTime) -> Option<u64> {
+pub(super) fn ordinal(instant: SystemTime) -> Option<u64> {
     let seconds = match instant.duration_since(UNIX_EPOCH) {
         Ok(elapsed) => i64::try_from(elapsed.as_secs()).ok()?,
         Err(error) => {
@@ -204,7 +204,7 @@ fn january(year: u64) -> u64 {
     365 * prior + prior / 4 - prior / 100 + prior / 400
 }
 
-fn anniversary(now: SystemTime) -> Option<SystemTime> {
+pub(super) fn anniversary(now: SystemTime) -> Option<SystemTime> {
     let day = ordinal(now)?;
     let (mut year, mut upper) = (1, 10_000);
     while upper - year > 1 {

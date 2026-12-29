@@ -1,5 +1,7 @@
 const assert = require("node:assert/strict");
+const { expect } = require("playwright/test");
 const { checkDestinationLabel } = require("./destination-check.cjs");
+const { checkEventCopy } = require("./event-copy.cjs");
 const { checkEventSchedule } = require("./event-schedule.cjs");
 const { eventSeries } = require("./event-series.cjs");
 const { checkEventSample, inspectEventSample } = require("./event-studio-check.cjs");
@@ -12,6 +14,7 @@ const privateFields = /translations-forward|\b(?:wa|c)-\d+\b|targetChannelId|mod
 const eventsMarkers = new RegExp([
   privateFields.source, ...Object.keys(targets), ...aliases, "EventDestinationPreview",
   "Event destination example", "Target channel", "Webhook alias", "Reset selection", "No event alias",
+  "Duplicate schedule", "Editing schedule", "Discard copy", "schedule-duplicate", "schedule-choice",
   "schedule-error", "workshop-schedule", "Event time zone", "Reset schedule", "workshop-day",
   "workshop-repeat", "workshop-occurrence", "Previous occurrence", "Next occurrence", "repeat-range",
   "eventSample", "EventStudioPreview", "Event studio example", "Paper plane workshop", "Workshop waitlist", "Workshop reminder",
@@ -152,6 +155,8 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
       return () => before === snapshot();
     });
     try {
+      stage = "copying dates without a destination or roster";
+      await checkEventCopy({ page, width, fits, path });
       stage = "switching between the five event examples";
       const verifyReminder = await checkEventSample({ page, width, interact: true });
       await choose("#general");
@@ -172,6 +177,12 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
       stage = "previewing single dates within a recurring series";
       const series = eventSeries(page, width);
       await series.exercise();
+      const duplicate = main.getByRole("button", { name: "Duplicate schedule", exact: true });
+      const picker = main.getByRole("combobox", { name: "Editing schedule", exact: true });
+      if (width < 1024) await duplicate.tap();
+      else await duplicate.press("Enter");
+      await expect(picker).toHaveValue("copy");
+      await expect(picker).toBeFocused();
       await fits(path);
       stage = "checking the second server's component stream";
       await open(second);
@@ -181,6 +192,8 @@ async function checkEventsPreview({ page, first, second, response, visit, flight
       await discovery();
       await checkEventSample({ page, width, interact: false });
       await series.fresh();
+      assert.equal(await picker.count(), 0);
+      assert.ok(await duplicate.isEnabled());
       assert.equal(await main.locator("[data-start]").getAttribute("data-start"), "2027-02-13T18:00:00.000Z");
       assert.ok(await unchanged.evaluate(check => check()));
     } finally {

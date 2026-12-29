@@ -1,6 +1,7 @@
-//! Offline ticket checks for panel intake, selected forms and staff claims.
+//! Offline ticket checks for panel intake, selected forms and staff actions.
 
 pub mod claim;
+pub mod close;
 pub mod forms;
 
 use std::fmt;

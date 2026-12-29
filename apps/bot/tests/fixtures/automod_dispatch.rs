@@ -1,4 +1,4 @@
-//! Offline readiness only. The fixture supplies current read authority, intent
+//! Offline readiness and literal matching. The fixture supplies current read authority, intent
 //! and completeness independently of the synthetic frame. No enforcement.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -6,7 +6,11 @@ use super::{
     dispatch_compiled, frame, json, plan, rows, Capability, Cell, CompiledRuntimeConfig,
     DispatchContext, DispatchResult, Dispatcher, Event,
 };
-use tjarvis_bot::moderation::{check_event_content, ContentEvidence};
+use tjarvis_bot::moderation::{
+    check_event_content,
+    literal::{preview_literal, LiteralAccess, LiteralPreview, LiteralRule},
+    ContentEvidence,
+};
 use tjarvis_modules::moderation::{
     content_check::{ContentContext, ContentReadiness, ContentRule},
     preflight_ban, BanCapability, BanCase, BanCheck, TargetRole,
@@ -393,4 +397,91 @@ fn missing_intent_leaves_manual_ban_preflight_independent() {
         assert!(preflight_ban(GUILD, case, Some(decision)).is_ok());
         assert!(preflight_ban(GUILD, case, None).is_err());
     }
+}
+
+#[test]
+fn only_a_routed_non_exempt_message_can_reach_the_literal_preview() {
+    struct Filter {
+        exempt: Option<bool>,
+        outcome: Cell<Option<LiteralPreview>>,
+        reads: Cell<usize>,
+    }
+    impl Dispatcher for Filter {
+        fn module_id(&self) -> &'static str {
+            MODULE
+        }
+        fn required_capabilities(&self) -> &[Capability] {
+            &[]
+        }
+        fn dispatch(&self, event: &Event, context: &DispatchContext) -> DispatchResult {
+            let rule = LiteralRule {
+                rule: ContentRule {
+                    guild_id: GUILD,
+                    rule_id: GRANT.rule_id,
+                    enabled: true,
+                },
+                as_of: GRANT.as_of,
+                literal: "synthetic",
+            };
+            let access = LiteralAccess {
+                guild_id: GUILD,
+                module_id: MODULE,
+                rule_id: GRANT.rule_id,
+                literal: rule.literal,
+                channel_id: GRANT.channel_id,
+                message_id: GRANT.message_id,
+                as_of: GRANT.as_of,
+                entitled: true,
+                preview_authorized: true,
+                exempt: self.exempt,
+            };
+            let check = preview_literal(
+                ContentContext {
+                    trusted_guild_id: context.guild_id.as_deref().unwrap(),
+                    trusted_rule_id: GRANT.rule_id,
+                    module_enabled: true,
+                    message_content_intent: Some(true),
+                },
+                event,
+                UNIX_EPOCH,
+                &[rule],
+                &[access],
+                &[GRANT],
+                || self.reads.set(self.reads.get() + 1),
+            );
+            assert!(self.outcome.replace(Some(check)).is_none());
+            // This handler is diagnostic. A match never executes an action.
+            DispatchResult::Ignored
+        }
+    }
+    let event = sample(CREATE, GUILD);
+    let context = DispatchContext {
+        guild_id: Some(GUILD.into()),
+        shard_id: event.source_shard,
+        event_sequence: event.sequence,
+        capabilities: vec![],
+    };
+    let run = |config: &CompiledRuntimeConfig, exempt, expected, reads| {
+        let filter = Filter {
+            exempt,
+            outcome: Cell::new(None),
+            reads: Cell::new(0),
+        };
+        assert!(matches!(
+            dispatch_compiled(config, &filter, &event, &context),
+            DispatchResult::Ignored
+        ));
+        assert_eq!(filter.outcome.get(), expected);
+        assert_eq!(filter.reads.get(), reads);
+    };
+    let mut input = rows(GUILD, 5, "live", &["active"]);
+    let config = plan(input.clone());
+    run(&config, Some(false), Some(LiteralPreview::Matched), 1);
+    run(&config, Some(true), Some(LiteralPreview::Denied), 0);
+    run(&config, None, Some(LiteralPreview::Denied), 0);
+    input.current_runtime_config_version = Some(6);
+    input.entitlements.retain(|grant| grant.module_id != MODULE);
+    let revoked = plan(input);
+    assert!(revoked.version > config.version && !revoked.event_routes[CREATE].is_empty());
+    run(&revoked, Some(false), None, 0);
 }

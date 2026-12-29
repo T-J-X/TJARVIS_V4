@@ -23,10 +23,11 @@ async function checkInspection({ page, first, second, visit, flight, fits }) {
   const role = main.getByRole("combobox", { name: "Required role", exact: true });
 
   for (const [base, id, activation, access, category, count, badge] of [
-    [first, "events", "Enabled", "Included", "Mixed", "7", "Active"],
+    [first, "events", "Enabled", "Included", "Paid · Pro", "7", "Active"],
     [first, mesh, "Disabled", "Included", "Mixed", "4", "Attention"],
     [first, trust, "Disabled", "Locked", "Paid · Pro", "6", "Disabled"],
     [first, "tickets-and-transcripts", "Disabled", "Unavailable", "Mixed", "8", "Disabled"],
+    [second, "events", "No status", "Unavailable", "Paid · Pro", "7", "No status"],
     [second, mesh, "No status", "Unavailable", "Mixed", "4", "No status"],
     [second, trust, "No status", "Unavailable", "Paid · Pro", "6", "No status"],
   ]) {

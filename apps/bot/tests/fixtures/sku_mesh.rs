@@ -4,7 +4,8 @@
 use super::{
     at, dispatch_compiled, json, projected, receipt, Cell, CompiledRuntimeConfig, DispatchContext,
     DispatchResult, GuildReceipt, NormalizedGatewayEvent, PlanOnly, RawGatewayEvent, ReceiptState,
-    Recorder, Resolved, RuntimeConfigCompilerService, A, B, TRANSLATIONS, WIRE,
+    Recorder, Resolved, RuntimeConfigCompilerService, RuntimeConfigInputs, A, B, TRANSLATIONS,
+    WIRE,
 };
 use tjarvis_auth::{
     evaluate_permission, AuthoritySource, PermissionDecisionContext, PermissionDecisionRequest,
@@ -17,13 +18,18 @@ use tjarvis_modules::translations::{
         CheckContext, DirectionStatus, LanguageCheck, LanguageInventory, ReportedDirection,
         TestState,
     },
+    replies::{preview_mesh_reply, MeshReplyRead, ReplyObservation},
     single_route::{DisplayMode, RouteMapping, RouteSnapshot},
-    MeshNode, MeshSkip, MessageCreate, MessageMapping,
+    MeshNode, MeshSkip, MeshTarget, MessageCreate, MessageMapping,
 };
+use tjarvis_webhooks::{WebhookAlias, WebhookAliasId, WebhookAliasScope};
 
 fn compile(guild: &str, snapshot: &[GuildReceipt<'_>], now: u64) -> CompiledRuntimeConfig {
-    let inputs = projected(guild, snapshot, at(now));
-    let plan = RuntimeConfigCompilerService::new(Resolved(&inputs), PlanOnly)
+    compile_inputs(guild, &projected(guild, snapshot, at(now)))
+}
+
+fn compile_inputs(guild: &str, inputs: &RuntimeConfigInputs) -> CompiledRuntimeConfig {
+    let plan = RuntimeConfigCompilerService::new(Resolved(inputs), PlanOnly)
         .plan(guild)
         .unwrap();
     serde_json::from_str(&plan.compiled_config).unwrap()
@@ -69,16 +75,41 @@ enum Observation {
     MissingIntent,
     Skipped(MeshSkip),
     RemainingTarget,
+    UnlistedDirection,
+    AliasDenied,
+    ReplyWithheld,
+    CopyChanged,
+    ReplyMatched,
 }
 
-struct Mesh {
+// Independent fixture evidence. The grant, viewer and gateway frame supply
+// neither the parent relationship nor authorization for a particular copy.
+#[derive(Clone, Copy)]
+struct Reply<'a> {
+    proof: ReplyObservation<'static>,
+    aliases: &'a [WebhookAlias],
+    recorded: RouteMapping<'static>,
+    reported_target: &'static str,
+}
+
+const PARENT_COPY: MessageMapping<'static> = MessageMapping {
+    guild_id: A,
+    mesh_id: Some("mesh"),
+    source_channel_id: "original",
+    source_message_id: "parent",
+    target_channel_id: "remaining",
+    target_message_id: "parent-de",
+};
+
+struct Mesh<'a> {
     verified_origin: bool,
     intent: bool,
     recorded_route: Option<&'static str>,
+    reply: Option<Reply<'a>>,
     seen: Cell<Observation>,
 }
 
-impl Dispatcher for Mesh {
+impl Dispatcher for Mesh<'_> {
     fn module_id(&self) -> &'static str {
         TRANSLATIONS
     }
@@ -121,6 +152,18 @@ impl Dispatcher for Mesh {
             },
         };
         let mut records = vec![copied];
+        if let Some(reply) = self.reply {
+            // A recorded sibling must never stand in for the selected copy.
+            records.push(RouteMapping {
+                route_id: None,
+                mapping: MessageMapping {
+                    target_channel_id: "copied",
+                    target_message_id: "parent-fr",
+                    ..PARENT_COPY
+                },
+            });
+            records.push(reply.recorded);
+        }
         if let Some(route_id) = self.recorded_route {
             records.push(RouteMapping {
                 route_id: Some(route_id),
@@ -205,37 +248,100 @@ impl Dispatcher for Mesh {
         .unwrap();
         assert_eq!(checks.len(), 3);
         assert!(checks[0].is_none() && checks[1].is_none());
+        let reported_target = self.reply.map_or("de", |reply| reply.reported_target);
         let inventory = LanguageInventory::from_complete(
             check,
             &[ReportedDirection {
                 context: check,
                 source: "en",
-                target: "de",
+                target: reported_target,
             }],
         );
         assert_eq!(
             checks[2]
                 .unwrap()
                 .diagnose(check, inventory.as_ref(), Some(&[])),
-            DirectionStatus::Listed(TestState::NotTested)
+            if reported_target == target.target_language {
+                DirectionStatus::Listed(TestState::NotTested)
+            } else {
+                DirectionStatus::NotListed
+            }
         );
         let remaining = checks[2].unwrap();
         let native = DisplayMode::WebhookNative { alias_id: "relay" };
         let lookup = Cell::new(false);
-        let preview = remaining.with_mesh_display(
-            check,
-            inventory.as_ref(),
-            native,
-            |guild, id, module, channel| {
-                lookup.set(true);
+        let verify_alias =
+            |aliases: &[WebhookAlias], guild: &str, id: &str, module: &str, channel: &str| {
+                assert!(!lookup.replace(true));
                 assert_eq!(
                     (guild, id, module, channel),
-                    (A, "relay", "translations-and-language-mesh", "remaining")
+                    (
+                        target.guild_id,
+                        "relay",
+                        TRANSLATIONS,
+                        target.target_channel_id
+                    )
                 );
-                false
-            },
+                let [alias] = aliases else { return false };
+                alias.matches_delivery_scope(guild, id, module, channel)
+            };
+        if let Some(reply) = self.reply {
+            // Reject stale or unconfirmed references before alias lookup.
+            // Keep the result opaque until native display is also eligible.
+            let read = MeshReplyRead::new(A, "mesh", check.as_of, &nodes, &records).unwrap();
+            let Some(address) = preview_mesh_reply(
+                check.guild_id,
+                check.as_of,
+                *target,
+                self.intent,
+                Some(&[reply.proof]),
+                Some(&read),
+                Some(ChannelInventory {
+                    guild_id: A,
+                    as_of: check.as_of,
+                    channels: &sync,
+                }),
+            ) else {
+                assert!(!lookup.get());
+                self.seen.set(Observation::ReplyWithheld);
+                return DispatchResult::Ignored;
+            };
+            let Some(matched) = remaining.compare_mesh_reply(
+                check,
+                inventory.as_ref(),
+                native,
+                &address,
+                PARENT_COPY,
+                |guild, id, module, channel| {
+                    verify_alias(reply.aliases, guild, id, module, channel)
+                },
+            ) else {
+                self.seen.set(if lookup.get() {
+                    Observation::AliasDenied
+                } else {
+                    Observation::UnlistedDirection
+                });
+                return DispatchResult::Ignored;
+            };
+            assert!(lookup.get());
+            if !matched {
+                self.seen.set(Observation::CopyChanged);
+                return DispatchResult::Ignored;
+            }
+            self.seen.set(Observation::ReplyMatched);
+            return DispatchResult::Dispatched;
+        }
+        assert!(
+            remaining
+                .with_mesh_display(
+                    check,
+                    inventory.as_ref(),
+                    native,
+                    |guild, id, module, channel| verify_alias(&[], guild, id, module, channel)
+                )
+                .is_none()
+                && lookup.get()
         );
-        assert!(lookup.get() && preview.is_none());
         assert!(remaining
             .with_mesh_display(
                 check,
@@ -255,15 +361,16 @@ fn observe(
     verified_origin: bool,
     intent: bool,
 ) -> Observation {
-    observe_with_route(plan, guild, verified_origin, intent, None)
+    observe_mesh(plan, guild, verified_origin, intent, None, None)
 }
 
-fn observe_with_route(
+fn observe_mesh(
     plan: &CompiledRuntimeConfig,
     guild: &str,
     verified_origin: bool,
     intent: bool,
     recorded_route: Option<&'static str>,
+    reply: Option<Reply<'_>>,
 ) -> Observation {
     let frame = json!({"op":0,"s":1,"t":WIRE,"d":{"guild_id":guild,"channel_id":"original","id":"message"}});
     let raw = RawGatewayEvent::from_json_str(&frame.to_string()).unwrap();
@@ -278,6 +385,7 @@ fn observe_with_route(
         verified_origin,
         intent,
         recorded_route,
+        reply,
         seen: Cell::new(Observation::NotRouted),
     };
     let result = dispatch_compiled(plan, &probe, &event, &context);
@@ -288,14 +396,20 @@ fn observe_with_route(
     }
     assert!(matches!(
         (probe.seen.get(), result),
-        (Observation::RemainingTarget, DispatchResult::Dispatched)
-            | (
-                Observation::NotRouted
-                    | Observation::MissingIntent
-                    | Observation::UnknownOrigin
-                    | Observation::Skipped(_),
-                DispatchResult::Ignored
-            )
+        (
+            Observation::RemainingTarget | Observation::ReplyMatched,
+            DispatchResult::Dispatched
+        ) | (
+            Observation::NotRouted
+                | Observation::MissingIntent
+                | Observation::UnknownOrigin
+                | Observation::UnlistedDirection
+                | Observation::AliasDenied
+                | Observation::ReplyWithheld
+                | Observation::CopyChanged
+                | Observation::Skipped(_),
+            DispatchResult::Ignored
+        )
     ));
     for (module, enabled) in [("utilities", true), ("auto-responder-and-triggers", false)] {
         let recorder = Recorder(module, Cell::new(0));
@@ -346,10 +460,180 @@ fn a_recorded_route_overlapping_the_pending_mesh_target_blocks_planning() {
     let active = receipt("synthetic-current", 10, 40);
     let plan = compile(A, &[active], 20);
     // Only the recorded route ID changes. Both copies share the same original.
-    let check = |route_id| observe_with_route(&plan, A, true, true, Some(route_id));
+    let check = |route_id| observe_mesh(&plan, A, true, true, Some(route_id), None);
     assert_eq!(
         check("mesh"),
         Observation::Skipped(MeshSkip::AmbiguousMapping)
     );
     assert_eq!(check("other-route"), Observation::RemainingTarget);
+}
+
+#[test]
+fn native_mesh_reply_requires_a_routed_grant_exact_alias_and_current_parent() {
+    let active = receipt("synthetic-current", 10, 40);
+    let revoked = GuildReceipt {
+        state: ReceiptState::Deleted,
+        ..active
+    };
+    let plan = compile(A, &[active], 20);
+    let alias = WebhookAlias {
+        id: WebhookAliasId::new("relay"),
+        target_channel_id: "remaining".into(),
+        scope: WebhookAliasScope::with_module_and_channel(TRANSLATIONS, "remaining"),
+        ..super::receipt_route::relay(A, true)
+    };
+    // As in the module's reply fixture, the caller has independently
+    // confirmed the originals, relationship and permissions for this edge.
+    let proof = ReplyObservation {
+        as_of: at(20),
+        candidate: MeshTarget {
+            guild_id: A,
+            mesh_id: "mesh",
+            source_channel_id: "original",
+            source_message_id: "message",
+            source_language: "en",
+            target_channel_id: "remaining",
+            target_language: "de",
+        },
+        parent: MessageCreate {
+            guild_id: A,
+            channel_id: "original",
+            message_id: "parent",
+        },
+        origins_confirmed: true,
+        authorized: true,
+    };
+    let reply = Reply {
+        proof,
+        aliases: std::slice::from_ref(&alias),
+        recorded: RouteMapping {
+            route_id: None,
+            mapping: PARENT_COPY,
+        },
+        reported_target: "de",
+    };
+    let inspect = |plan: &CompiledRuntimeConfig, guild: &str, sample: Reply<'_>| {
+        observe_mesh(plan, guild, true, true, None, Some(sample))
+    };
+    assert_eq!(inspect(&plan, A, reply), Observation::ReplyMatched);
+    assert_eq!(inspect(&plan, B, reply), Observation::NotRouted);
+    assert_eq!(
+        inspect(&compile(B, &[active], 20), B, reply),
+        Observation::NotRouted
+    );
+
+    // Recompile at the same instant. A disabled module and a missing
+    // subscription must both stop before the handler despite a valid grant.
+    let mut disabled = projected(A, &[active], at(20));
+    disabled
+        .guild_modules
+        .iter_mut()
+        .find(|m| m.module_id == TRANSLATIONS)
+        .unwrap()
+        .state = "disabled".into();
+    let mut unsubscribed = projected(A, &[active], at(20));
+    unsubscribed
+        .module_settings
+        .retain(|row| row.module_id != TRANSLATIONS || row.setting_key != "route:MESSAGE_CREATE");
+    for denied in [
+        compile(A, &[], 20),
+        compile(A, &[revoked], 20),
+        compile_inputs(A, &disabled),
+        compile_inputs(A, &unsubscribed),
+    ] {
+        assert_eq!(inspect(&denied, A, reply), Observation::NotRouted);
+    }
+
+    let check = |sample: Reply<'_>| inspect(&plan, A, sample);
+    assert_eq!(
+        check(Reply {
+            reported_target: "fr",
+            ..reply
+        }),
+        Observation::UnlistedDirection
+    );
+    let disabled_alias = WebhookAlias {
+        enabled: false,
+        ..alias.clone()
+    };
+    let foreign = WebhookAlias {
+        guild_id: B.into(),
+        ..alias.clone()
+    };
+    let sibling = WebhookAlias {
+        target_channel_id: "copied".into(),
+        ..alias.clone()
+    };
+    let other_module = WebhookAlias {
+        scope: WebhookAliasScope::with_module_and_channel("utilities", "remaining"),
+        ..alias.clone()
+    };
+    for aliases in [
+        &[][..],
+        std::slice::from_ref(&disabled_alias),
+        std::slice::from_ref(&foreign),
+        std::slice::from_ref(&sibling),
+        std::slice::from_ref(&other_module),
+        &[alias.clone(), disabled_alias.clone()],
+    ] {
+        assert_eq!(check(Reply { aliases, ..reply }), Observation::AliasDenied);
+    }
+    for proof in [
+        ReplyObservation {
+            as_of: at(19),
+            ..proof
+        },
+        ReplyObservation {
+            authorized: false,
+            ..proof
+        },
+        ReplyObservation {
+            origins_confirmed: false,
+            ..proof
+        },
+        ReplyObservation {
+            parent: MessageCreate {
+                guild_id: B,
+                ..proof.parent
+            },
+            ..proof
+        },
+        ReplyObservation {
+            candidate: MeshTarget {
+                target_channel_id: "copied",
+                ..proof.candidate
+            },
+            ..proof
+        },
+    ] {
+        assert_eq!(check(Reply { proof, ..reply }), Observation::ReplyWithheld);
+    }
+    // Neither a one-way route on the same channel nor a replacement ID
+    // can satisfy the original mesh copy comparison.
+    let one_way = RouteMapping {
+        route_id: Some("other-route"),
+        mapping: MessageMapping {
+            mesh_id: None,
+            ..PARENT_COPY
+        },
+    };
+    let replacement = RouteMapping {
+        route_id: None,
+        mapping: MessageMapping {
+            target_message_id: "replacement",
+            ..PARENT_COPY
+        },
+    };
+    let compare = |recorded| check(Reply { recorded, ..reply });
+    assert_eq!(compare(one_way), Observation::ReplyWithheld);
+    // Alias denial must give the same result even when the copy changed.
+    assert_eq!(
+        check(Reply {
+            recorded: replacement,
+            aliases: &[],
+            ..reply
+        }),
+        Observation::AliasDenied
+    );
+    assert_eq!(compare(replacement), Observation::CopyChanged);
 }

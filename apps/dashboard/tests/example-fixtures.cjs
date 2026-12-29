@@ -19,7 +19,7 @@ execFileSync(process.execPath, [
   "app/lib/translation-destinations.ts", "app/lib/translation-mesh-example.ts", "app/lib/translation-route-example.ts",
   "app/lib/translation-mesh-display.ts",
   "app/lib/moderation-example.ts", "app/lib/welcome-example.ts",
-  "app/lib/events-example.ts", "app/lib/event-studio-example.ts", "app/lib/event-series.ts",
+  "app/lib/events-example.ts", "app/lib/event-studio-example.ts", "app/lib/event-series.ts", "app/lib/event-copy.ts",
 ], { cwd: join(__dirname, ".."), stdio: "inherit" });
 
 function sample() {
@@ -71,6 +71,7 @@ function sample() {
 module.exports = {
   sample,
   schedule: require(join(out, "event-schedule.js")),
+  eventCopy: require(join(out, "event-copy.js")),
   series: require(join(out, "event-series.js")),
   meshDisplay: require(join(out, "translation-mesh-display.js")).meshDisplay,
 };

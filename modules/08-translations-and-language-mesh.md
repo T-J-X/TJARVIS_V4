@@ -225,6 +225,48 @@ for [the comparison cases](../crates/modules/tests/mesh_channels.rs).
 Reverse the inventory, remove a copied destination and try an echo from a
 one-way route. No status authorizes delivery or includes message content.
 
+### Check mesh opt-outs
+
+Before reading text for an automatic destination, confirm the author and
+the original message independently. Use [one current selection](../crates/modules/src/translations/exclusions.rs)
+for the guild, source message, mesh, channel pair and languages. The
+caller must resolve opt-outs and supply a complete set of current roles.
+
+- Check the user, every role, the source channel and the destination.
+  A clear result for one direction or destination cannot clear another.
+- A single applicable opt-out stops the read. A missing role list, an
+  unresolved decision or a duplicate observation withholds the result,
+  including the reason. An empty role list needs independent confirmation.
+- Refresh on each attempt. Withhold the check when message content access,
+  source identity, channel visibility or the current copy index is uncertain.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test translation_exclusions`
+for [deferred read counts](../crates/modules/tests/translation_exclusions.rs).
+These checks consume resolved decisions. Storage, inheritance, provider
+calls and live delivery remain separate.
+
+### Preserve event and reminder times
+
+Use the [compiled comparison](../apps/bot/src/translations.rs) on the
+[two reset slots](07-events.md#check-two-teams-around-reset). The current
+worker plan must enable both modules. Resolve audience, origin, message
+content and translation rights independently for the current destination.
+Only after [opt-outs](#check-mesh-opt-outs) clear can the lookup supply
+either preview. Keep participant data out of both.
+
+The [comparison](../crates/modules/src/translations/timestamps.rs) checks
+one full Discord date in each plain field. A translated label may change,
+but the event instant and the separate stored reminder must match their
+originals exactly. Extra, escaped, swapped or malformed tokens fail.
+Refresh both fields on an edit and withhold cancelled events upstream.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test translation_timestamps`
+and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry::reset_slots`.
+Replace Team B's 01:00 start with 01:30 UTC. Its old reminder must fail
+while A still shows 23:00 and 22:45 UTC. The check covers a pre-event
+reminder only. Verify that an excluded author, role or channel prevents
+both text reads. Markdown, mentions and actual delivery remain open.
+
 ### Check a mirrored mesh reply
 
 Use the [reply preview](../crates/modules/src/translations/replies.rs) for
@@ -240,16 +282,28 @@ copy from a separate route cannot stand in for it.
    meshes, and channel inventory from the same trusted instant. Replace
    these inputs after any change. The caller verifies retention and copy
    provenance. The mapping projection contains no expiry or language history.
-3. Compare the opaque result with the expected parent address. Missing,
-   conflicting or stale evidence, hidden channels, mapped echoes and
-   recorded replies produce no match. Never send an unthreaded fallback.
-   If the French copy is replaced, refresh the reply observation too.
-   Only the new address should match after the refresh.
+3. Use [`compare_mesh_reply`](../crates/modules/src/translations/language_check.rs)
+   on the unformatted candidate from the same read. A different reply,
+   destination or instant stops before alias lookup. Check the provider
+   direction on the current draft and, for native display, one enabled
+   alias scoped to the exact destination. Embedded display skips aliases.
+4. Compare the expected address only after those checks pass. A changed
+   copy returns `Some(false)`. Missing authority or display evidence
+   withholds the comparison entirely. If the French copy is replaced,
+   refresh the reply observation too. Never send an unthreaded fallback.
 
 Run `cargo test --locked --offline -p tjarvis-modules --test translation_replies --test mesh_channels`
 for the [synthetic reply cases](../crates/modules/tests/translation_replies.rs)
 and channel checks. This comparison handles no text, grants no rights and
 sends nothing. Single-route replies remain separate work.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test selective_dispatch sku_mesh`
+with the [compiled fixture](../apps/bot/tests/fixtures/sku_mesh.rs).
+Remove the grant or subscription on a fresh plan and check that the
+callback stays idle. With routing restored, try an alias from a sibling
+channel and a parent recorded only on a direct route. Both must withhold
+the comparison. Authenticating the observations and invalidating cached
+plans remain separate work.
 
 ### Check a language direction
 

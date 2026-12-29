@@ -21,7 +21,7 @@ pub struct Answer<'a> {
 }
 
 impl Answer<'_> {
-    fn known(self) -> bool {
+    pub(super) fn known(self) -> bool {
         matches!(self.status, "going" | "maybe" | "declined" | "waitlisted")
             && matches!(
                 self.source,
@@ -107,7 +107,7 @@ impl fmt::Debug for ChangePreview<'_> {
     }
 }
 
-fn concrete(id: &str) -> bool {
+pub(super) fn concrete(id: &str) -> bool {
     crate::valid_key_segment(id) && !id.contains(['*', '@', '<', '>', ','])
 }
 

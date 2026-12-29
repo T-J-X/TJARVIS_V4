@@ -1,13 +1,152 @@
-//! Offline channel diagnostics for routed Discord scheduled event changes.
+//! Offline checks for event channels, signups, attendee roles and schedule changes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
-use tjarvis_core::is_valid_runtime_guild_id;
+use tjarvis_core::{is_valid_runtime_guild_id, CompiledRuntimeConfig};
 use tjarvis_discord::gateway::{
-    DispatchContext, ModuleHealthState, NormalizedGatewayEvent, NormalizedGatewayEventType as Kind,
-    SyncState,
+    Capability, DispatchContext, ModuleHealthState, NormalizedGatewayEvent,
+    NormalizedGatewayEventType as Kind, SyncState,
+};
+use tjarvis_modules::events::attendee_role::{
+    check_attendee_role, AttendeeRole, RoleAccess, RoleRead,
+};
+use tjarvis_modules::events::capacity::{
+    preview_capacity, CapacityAccess, CapacityPreview, CapacityRead,
+};
+use tjarvis_modules::events::first_signup::{
+    preview_first_signup, FirstSignupAccess, FirstSignupEligibility, FirstSignupPreview,
+    FirstSignupRead,
+};
+use tjarvis_modules::events::occurrence_edit::{
+    preview_occurrence_edit, EditAccess, EditPreview, Editor, OccurrenceEdit, ScheduledOccurrence,
 };
 use tjarvis_modules::events::references::ScheduledEventLink;
+use tjarvis_modules::events::rsvp_change::{
+    preview_rsvp_change, Answer, ChangeAccess, ChangePreview, Member, ReadScope, RsvpChange,
+    RsvpRead, SignupEligibility,
+};
+use tjarvis_modules::events::upcoming::{
+    preview_upcoming, OccurrenceView, UpcomingAccess, UpcomingPreview, UpcomingRow, UpcomingWindow,
+};
+
+pub(crate) fn current_events(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    guild_id: &str,
+) -> Option<()> {
+    if plan.guild_id != guild_id
+        || !is_valid_runtime_guild_id(guild_id)
+        || current_version == 0
+        || i64::try_from(current_version).is_err()
+        || plan.version != current_version
+    {
+        return None;
+    }
+    crate::compiled::active_entry(plan, "events")?;
+    Some(())
+}
+
+/// Resolve a private upcoming selection against the active worker plan.
+/// Verify visibility of every selected occurrence before any detail read.
+/// Results identify positions within this request only, never an audience
+/// for delivery or a grant to read other events.
+pub fn preview_compiled_upcoming<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    window: UpcomingWindow<'_>,
+    selected: &[&str],
+    access: &[UpcomingAccess<'_>],
+    views: &[OccurrenceView<'_>],
+    lookup: impl FnMut(&str, &str) -> &'a [UpcomingRow<'a>],
+) -> Option<UpcomingPreview> {
+    current_events(plan, current_version, window.guild_id)?;
+    preview_upcoming(window, selected, access, views, lookup)
+}
+
+/// Check one configured role against fresh platform permissions. A reviewer
+/// must have private access even if the bot can manage roles in this guild.
+/// Supply current capability, attendance and hierarchy observations on every
+/// attempt. This check never authorizes an assignment or changes a role.
+pub fn check_compiled_attendee_role<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    context: &DispatchContext,
+    reviewer: &str,
+    target: AttendeeRole<'_>,
+    decisions: &[RoleAccess<'_>],
+    lookup: impl FnOnce(AttendeeRole<'_>) -> Option<RoleRead<'a>>,
+) -> bool {
+    let guild = target.attendee.snapshot.guild_id;
+    current_events(plan, current_version, guild).is_some()
+        && context.guild_id.as_deref() == Some(guild)
+        && context
+            .capabilities
+            .contains(&Capability::DiscordRolesManage)
+        && check_attendee_role(reviewer, target, decisions, lookup)
+}
+
+/// Compare recorded Going responses with one confirmed occurrence limit.
+/// Resolve the current version and organizer outside the plan, and refresh
+/// the access checks and complete read on each attempt. This grants no seat.
+pub fn preview_compiled_capacity<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    editor: Member<'_>,
+    decisions: &[CapacityAccess<'_>],
+    lookup: impl FnOnce(Member<'_>) -> Option<CapacityRead<'a>>,
+) -> Option<CapacityPreview> {
+    current_events(plan, current_version, editor.snapshot.guild_id)?;
+    preview_capacity(editor, decisions, lookup)
+}
+
+/// Preview a move or cancellation in a current Events plan. Resolve
+/// the editor and version independently. Refresh the exact action
+/// decisions, series and attached instance on every attempt.
+pub fn preview_compiled_occurrence_edit<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    editor: Editor<'_>,
+    edit: OccurrenceEdit<'_>,
+    decisions: &[EditAccess<'_>],
+    lookup: impl FnOnce(&str, &str, &str) -> &'a [ScheduledOccurrence<'a>],
+) -> Option<EditPreview> {
+    current_events(plan, current_version, editor.guild_id)?;
+    preview_occurrence_edit(editor, edit, decisions, lookup)
+}
+
+/// Preview the member's first answer only after the platform has verified
+/// the actor and source. Repeat all checks on retry. A prior answer blocks
+/// the preview even if unchanged. Never fall through to editing a response.
+pub fn preview_compiled_first_signup<'a, 'b>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    trusted: Member<'_>,
+    selected: Answer<'a>,
+    access: &[FirstSignupAccess<'_>],
+    eligibility: &[FirstSignupEligibility<'_>],
+    lookup: impl FnOnce(Member<'_>, ReadScope) -> &'b [FirstSignupRead<'b>],
+) -> Option<FirstSignupPreview<'a>> {
+    current_events(plan, current_version, trusted.snapshot.guild_id)?;
+    preview_first_signup(trusted, selected, access, eligibility, lookup)
+}
+
+/// Check an existing answer against the current compiled Events plan.
+/// Resolve the member and current version independently of the plan and
+/// any submitted form. Re-read both on every attempt. A scheduled-event
+/// subscription cannot authorize an RSVP. This path neither needs nor
+/// creates a Discord subscription and never requests another member's row.
+pub fn preview_compiled_rsvp_change<'a, 'b>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    trusted: Member<'_>,
+    change: RsvpChange<'a>,
+    access: Option<ChangeAccess<'_>>,
+    eligibility: Option<SignupEligibility<'_>>,
+    lookup: impl FnOnce(Member<'_>, ReadScope) -> Option<RsvpRead<'b>>,
+) -> Option<ChangePreview<'a>> {
+    current_events(plan, current_version, trusted.snapshot.guild_id)?;
+    preview_rsvp_change(trusted, change, access, eligibility, None, lookup)
+}
 
 /// Read the link and optional channel together from the same occurrence.
 /// Use None only for a confirmed null value in the current configuration.

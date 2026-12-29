@@ -136,9 +136,14 @@ follows from a successful preview.
 
 ### Series preview
 
-Keep **Once** available for local time zones. Explain why the daily and
-weekly examples require UTC. Show the first day in the weekly choices
-and identify it in writing. Keep a selectable list of every visible
+Keep the zone editable for **Once**, **Daily** and **Weekly**. Show
+dates and weekdays in the event zone alongside the local start time.
+Use UTC on the event card. Preserve elapsed duration and reminder lead
+across clock changes. When a selected start is skipped or repeated,
+identify the date and withhold the entire preview.
+
+Show the first day in the weekly choices and identify it in writing.
+Keep a selectable list of every visible
 occurrence and previous and next controls. Add direct date buttons where
 space allows. A longer series must show how many dates fit. For an ongoing
 series show the event number and **Ongoing**. Require an explicit choice

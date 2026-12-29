@@ -239,6 +239,7 @@ async fn catalogue_exposes_exactly_the_public_registry_without_guild_authority()
     // Pin both modules independently of the registry and its API projection.
     let by_id = |id: &str| items.iter().find(|item| item["module_id"] == id).unwrap();
     let events = by_id("events");
+    assert_eq!(events["pricing_class"], "pro");
     assert_eq!(
         events["required_permissions"],
         json!(["CREATE_EVENTS", "MANAGE_EVENTS"])

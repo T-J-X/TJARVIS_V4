@@ -123,7 +123,7 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
   await select("All");
   await results(35);
 
-  for (const [query, label, count] of [[" Free ", "Free", 23], ["mixed", "Mixed", 10], ["PAID", "Pro", 1]]) {
+  for (const [query, label, count] of [[" Free ", "Free", 23], ["mixed", "Mixed", 9], ["PAID", "Pro", 2]]) {
     await search.fill(query);
     await results(count);
     assert.equal(await cards.locator(`.module-class[data-class="${label}"]`).count(), count);
@@ -160,11 +160,10 @@ async function checkCatalogue({ page, base, primary, width, fits }) {
   assert.equal(await clear.isVisible(), false);
   assert.deepEqual(await cards.locator(".module-status-badge").allInnerTexts(), order);
   assert.equal(await cards.locator('.module-class[data-class="Free"]').count(), 23);
-  assert.equal(await cards.locator('.module-class[data-class="Mixed"]').count(), 10);
+  assert.equal(await cards.locator('.module-class[data-class="Mixed"]').count(), 9);
   const pro = cards.filter({ has: page.locator('.module-class[data-class="Pro"]') });
-  assert.equal(await pro.count(), 1);
-  assert.match(await pro.locator(".module-class").innerText(), /Paid · Pro/);
-  assert.match(await pro.locator("h2").innerText(), /Trust/);
+  assert.deepEqual((await pro.locator("h2").allInnerTexts()).sort(), ["Events", "Trust and Watchlist System"]);
+  await expect(pro.locator(".module-class")).toHaveText([/Paid · Pro/, /Paid · Pro/]);
   assert.equal(await cards.locator(".module-class").count(), 34);
   await checkDiscovery({ page, base, primary, width, fits });
 }

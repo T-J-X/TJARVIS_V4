@@ -84,3 +84,19 @@ URL syntax, visibility, consent, aliases, credential isolation and HTTP
 routing remain open. The specification and catalogue disagree on aliases
 and pricing. This slice stores nothing, performs no lookup and publishes
 no page.
+
+## Local acceptance · Bot Identity preview
+
+Run `cargo test --locked --offline -p tjarvis-bot --test bot_identity_preview`.
+In this private simulation the guild owner previews **Acorn Scout** or
+**Pebble Post**. Each sample displays **Bot · Preview**. The exercise
+accepts only the two fixed fictional names and an exact synthetic alias
+and channel match. A switch, stale read or conflicting decision clears
+the old result before any replacement appears.
+
+Confirm that the compiled module can be enabled while the separate paid
+check withholds personalization. Verify that an owner loses the sample
+after a hard denial. Keep the vanity lookup independent. No new customer
+grant, delivery route, configuration, media or stored account is created.
+See the [identity proposal](../docs/adr/2026-12-29-bot-identity.md) for
+the decisions required before runtime work.

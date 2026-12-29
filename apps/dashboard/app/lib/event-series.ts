@@ -52,13 +52,21 @@ function anniversary(start: number) {
 
 // This editor simulates the clock at the first start, never at a client-
 // supplied delivery time. Only its bounded, forward-looking dates are
-// displayed. The shared test vectors compare this subset with Rust.
+// displayed. The shared test vectors compare the UTC subset with Rust.
 export function workshopPlan(draft: OneOffDraft, repeat: RepeatDraft, notice?: WorkshopNotice): WorkshopPlan {
-  const first = workshopSchedule(draft, notice);
+  function resolve(row: OneOffDraft): ReturnType<typeof workshopSchedule> {
+    const result = workshopSchedule(row, notice);
+    if (!result.ok && repeat.mode !== "once" && result.field === "start" &&
+        (result.issue === "gap" || result.issue === "fold")) {
+      return { ...result, message: row.start.slice(0, 10) + " · " + result.message };
+    }
+    return result;
+  }
+
+  const first = resolve(draft);
   if (!first.ok) return first;
   const { times } = first;
   if (repeat.mode === "once") return { ok: true, dates: [times], total: 1 };
-  if (draft.zone !== "UTC") return { ok: false, field: "zone", message: "Use UTC to preview a series." };
   const weekly = repeat.mode === "weekly";
   if ((!weekly && repeat.mode !== "daily") ||
       (repeat.ongoing !== undefined && typeof repeat.ongoing !== "boolean") ||
@@ -76,31 +84,43 @@ export function workshopPlan(draft: OneOffDraft, repeat: RepeatDraft, notice?: W
   if (!interval) return { ok: false, field: "interval", message: "Enter a whole interval from 1 to 2,147,483,647." };
   if (total === undefined) return { ok: false, field: "count", message: "Enter a total from 1 to 2,147,483,647 events." };
 
-  // Monday starts the week. The anchor is always included even if the
-  // selected weekdays would otherwise begin later in the week.
-  const anchor = weekday(times.start);
+  // Advance the validated local calendar on a neutral axis. Its Monday
+  // can still be Sunday in UTC. Only resolve dates selected by the rule.
+  const wallStart = Date.parse(draft.start + ":00.000Z");
+  const anchor = weekday(wallStart);
   const days = new Set([...repeat.extraDays, anchor]);
   const byDay = weekNames.filter((_, i) => days.has(i)).map(name => name.slice(0, 2).toUpperCase());
   const rule = `FREQ=${repeat.mode.toUpperCase()};INTERVAL=${interval}` +
     (total === null ? "" : ";COUNT=" + total) +
     (weekly ? ";BYDAY=" + byDay.join(",") : "");
   const dates: WorkshopTimes[] = [];
+  // A UTC date rollover near leap day can put the planner's cutoff
+  // before the local anniversary. Respect both limits.
   const upper = anniversary(times.start);
+  const wallUpper = anniversary(wallStart);
+  const overflow: Invalid = total === null
+    ? { ok: false, field: "start", message: "The preview goes beyond year 9999. Choose an earlier start or set a total." }
+    : { ok: false, field: "count", message: "This series goes beyond year 9999. Use fewer events or an earlier date." };
   for (let i = 0; i < 366 && (total === null || dates.length < total); i++) {
-    const shift = i * day;
-    const start = times.start + shift;
-    if (start >= upper) break;
+    const wall = wallStart + i * day;
+    if (wall >= wallUpper) break;
     const week = Math.floor((i + anchor) / 7);
-    if (weekly ? week % interval !== 0 || !days.has(weekday(start)) : i % interval !== 0) continue;
+    if (weekly ? week % interval !== 0 || !days.has(weekday(wall)) : i % interval !== 0) continue;
+    if (new Date(wall).getUTCFullYear() > 9999) return overflow;
 
+    let start = i === 0 ? times.start : wall;
+    if (i > 0 && draft.zone !== "UTC") {
+      const next = resolve({ start: new Date(wall).toISOString().slice(0, 16), zone: draft.zone });
+      if (!next.ok) return next;
+      start = next.times.start;
+    }
+    if (start >= upper) break;
+
+    // Preserve elapsed duration and notice even on 23- or 25-hour days.
+    const shift = start - times.start;
     const slot: WorkshopTimes = { start, reminder: times.reminder + shift };
     if (times.end !== undefined) slot.end = times.end + shift;
-    if (new Date(slot.end ?? start).getUTCFullYear() > 9999) {
-      if (total === null) {
-        return { ok: false, field: "start", message: "The preview goes beyond year 9999. Choose an earlier start or set a total." };
-      }
-      return { ok: false, field: "count", message: "This series goes beyond year 9999. Use fewer events or an earlier date." };
-    }
+    if (new Date(slot.end ?? start).getUTCFullYear() > 9999) return overflow;
     dates.push(slot);
   }
   return { ok: true, dates, total, rule };

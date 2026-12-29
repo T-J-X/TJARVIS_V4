@@ -28,6 +28,81 @@ function eventSeries(page, width) {
     await expect(zone).toHaveValue("UTC");
   }
 
+  async function noRoster(day, clock) {
+    for (const [label, subject] of [["Signups", "signup"], ["Waitlist", "waitlist"]]) {
+      await view(label).check();
+      await expect(preview).toContainText(`No ${subject} data is available for this occurrence.`);
+      await expect(preview.locator("dt")).toHaveText(["Date", "Starts"]);
+      await expect(fields).toHaveText([day, clock]);
+    }
+  }
+
+  async function localSeries() {
+    const day = field("Start date");
+    const clock = field("Start time");
+    const alert = editor.getByRole("alert");
+    const jump = editor.locator("button").filter({ hasText: "View preview" });
+    const mondays = ["Mon 22 Mar 2027", "Mon 29 Mar 2027"];
+    await zone.selectOption("Europe/London");
+    await expect(mode("Daily")).toBeEnabled();
+    await expect(mode("Weekly")).toBeEnabled();
+    await day.fill("2027-03-22");
+    await clock.fill("00:05");
+    await mode("Weekly").check();
+    await field("Total events").fill("2");
+    await expect(dates.locator("option")).toHaveText(mondays);
+    await expect(editor.locator("[data-start]")).toHaveAttribute("data-start", "2027-03-22T00:05:00.000Z");
+    await expect(editor.locator("[data-reminder]")).toHaveAttribute("data-reminder", "2027-03-21T23:50:00.000Z");
+    await view("Reminder").check();
+    await expect(fields).toHaveText(["Sun 21 Mar 2027", "23:50 UTC"]);
+    // The local Monday stays fixed while the UTC start moves back to Sunday.
+    await activate(button("Next occurrence"));
+    await expect(dates).toHaveValue("1");
+    if (width >= 768) await expect(button("Preview Mon 29 Mar 2027")).toHaveAttribute("aria-pressed", "true");
+    await expect(fields).toHaveText(["Sun 28 Mar 2027", "22:50 UTC"]);
+    await expect(studio.locator("time")).toHaveAttribute("datetime", "2027-03-28T22:50:00.000Z");
+    await view("Event card").check();
+    await expect(fields).toHaveText(["Sun 28 Mar 2027", "23:05 UTC"]);
+    await noRoster("Sun 28 Mar 2027", "23:05 UTC");
+
+    await zone.selectOption("Asia/Tokyo");
+    await expect(dates).toHaveValue("0");
+    await expect(dates.locator("option")).toHaveText(mondays);
+    await expect(field("Monday")).toBeChecked();
+    await expect(field("Monday")).toBeDisabled();
+    await expect(field("Sunday")).not.toBeChecked();
+    await expect(fields).toHaveText(["Sun 21 Mar 2027", "15:05 UTC"]);
+    await zone.selectOption("Europe/London");
+    await view("Reminder").check();
+
+    // Only the second Sunday is ambiguous or missing. Withhold the entire
+    // preview until the user chooses a valid time, then check its reminder.
+    for (const [start, invalid, issue, reminder] of [
+      ["2027-03-21", "2027-03-28", /does not exist/, "2027-03-28T00:50:00.000Z"],
+      ["2027-10-24", "2027-10-31", /occurs twice/, "2027-10-31T01:50:00.000Z"],
+    ]) {
+      await day.fill(start);
+      await clock.fill("01:30");
+      await expect(alert).toContainText(invalid);
+      await expect(alert).toContainText(issue);
+      await expect(clock).toHaveAttribute("aria-invalid", "true");
+      await expect(clock).toHaveAttribute("aria-describedby", "schedule-error");
+      await expect(jump).toBeDisabled();
+      await expect(dates).toHaveCount(0);
+      await expect(editor.locator("[data-start], [data-reminder], [data-end]")).toHaveCount(0);
+      await expect(preview.locator("dd, h3")).toHaveCount(0);
+      await expect(studio.locator("time, code")).toHaveCount(0);
+      await clock.fill("02:05");
+      await expect(alert).toHaveCount(0);
+      await expect(jump).toBeEnabled();
+      await expect(dates).toHaveValue("0");
+      await activate(button("Next occurrence"));
+      await expect(mode("15 minutes before")).toBeChecked();
+      await expect(studio.locator("time")).toHaveAttribute("datetime", reminder);
+      await expect(studio.locator("code")).toHaveText(`<t:${Date.parse(reminder) / 1000}:F>`);
+    }
+  }
+
   async function exercise() {
     const before = page.url();
     const requests = [];
@@ -38,10 +113,9 @@ function eventSeries(page, width) {
     try {
       await activate(button("Reset schedule"));
       await fresh();
-      await zone.selectOption("Europe/Berlin");
-      await expect(mode("Weekly")).toBeDisabled();
-      await expect(mode("Daily")).toBeDisabled();
-      await zone.selectOption("UTC");
+      await localSeries();
+      await activate(button("Reset schedule"));
+      await fresh();
       await field("Start date").fill("2028-02-16");
       if (width < 1024) await mode("Weekly").tap();
       else {
@@ -49,7 +123,7 @@ function eventSeries(page, width) {
         await mode("Daily").press("ArrowRight");
       }
       await expect(mode("Weekly")).toBeChecked();
-      await expect(zone).toBeDisabled();
+      await expect(zone).toBeEnabled();
       await expect(field("Wednesday")).toBeDisabled();
       await expect(field("Wednesday")).toBeChecked();
       await field("Every (weeks)").fill("2");
@@ -115,11 +189,7 @@ function eventSeries(page, width) {
         await expect(studio.locator("time")).toHaveAttribute("datetime", instant);
         await expect(studio.locator("code")).toHaveText(`<t:${Date.parse(instant) / 1000}:F>`);
       }
-      for (const label of ["Signups", "Waitlist"]) {
-        await view(label).check();
-        await expect(preview).toContainText(/No (signup|waitlist) data is available/);
-        await expect(fields).toHaveText(["Wed 1 Mar 2028", "00:05 UTC"]);
-      }
+      await noRoster("Wed 1 Mar 2028", "00:05 UTC");
       for (const [name, bad] of [["Total events", "0"], ["Every (weeks)", "1.5"]]) {
         await field(name).fill(bad);
         await expect(editor.getByRole("alert")).toBeVisible();

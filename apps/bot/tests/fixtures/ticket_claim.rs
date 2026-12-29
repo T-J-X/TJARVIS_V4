@@ -1,5 +1,5 @@
-//! Synthetic claim preview only. Authentication and verification of the
-//! signed, versioned claim component and its source are external fixtures.
+//! Synthetic staff action previews. Authentication and verification of the
+//! signed, versioned staff component and its source are external fixtures.
 //! No signature parser, reservation, assignment, audit write or response.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -10,6 +10,14 @@ use super::{
 use tjarvis_modules::tickets::claim::{
     preview_staff_claim, ClaimAccess, ClaimInteraction, ClaimTarget, InteractionCheck, TicketState,
 };
+
+use tjarvis_modules::tickets::close::{preview_staff_close, CloseAccess, CloseRequest};
+
+#[derive(Clone, Copy)]
+enum VerifiedAction {
+    Claim(ClaimInteraction<'static>),
+    Close(CloseRequest<'static>),
+}
 
 const MODULE: &str = "tickets-and-transcripts";
 const REQUEST: ClaimInteraction<'static> = ClaimInteraction {
@@ -43,7 +51,8 @@ enum Observation {
 use Observation::*;
 
 struct Probe {
-    verified_component: Option<(ClaimInteraction<'static>, &'static str)>,
+    verified_component: Option<(VerifiedAction, &'static str)>,
+    close_access: Option<CloseAccess<'static>>,
     authenticated_staff: &'static str,
     now: SystemTime,
     access: ClaimAccess<'static>,
@@ -64,8 +73,12 @@ impl Dispatcher for Probe {
 
     fn dispatch(&self, event: &Event, context: &DispatchContext) -> DispatchResult {
         assert_eq!(self.seen.replace(UnverifiedSource), Unrouted);
-        let Some((request, source)) = self.verified_component else {
+        let Some((action, source)) = self.verified_component else {
             return DispatchResult::Ignored;
+        };
+        let request = match action {
+            VerifiedAction::Claim(subject) => subject,
+            VerifiedAction::Close(close) => close.subject,
         };
         let data = &event.payload;
         if event.event_type.as_str() != "INTERACTION_CREATE"
@@ -77,6 +90,29 @@ impl Dispatcher for Probe {
             return DispatchResult::Ignored;
         }
         self.seen.set(NoLookup);
+        if let VerifiedAction::Close(close) = action {
+            let preview = preview_staff_close(
+                context.guild_id.as_deref().unwrap(),
+                self.authenticated_staff,
+                self.now,
+                &[close],
+                self.close_access.as_slice(),
+                &[self.replay],
+                |target| {
+                    assert!(target == close.subject.target);
+                    assert_eq!(self.seen.replace(ReadWithoutPreview), NoLookup);
+                    std::slice::from_ref(&self.state)
+                },
+            );
+            if let Some(proposal) = preview {
+                assert_eq!(self.seen.replace(Previewed), ReadWithoutPreview);
+                assert!(proposal.matches(close));
+                assert!(proposal.interaction_key() == self.replay.interaction_key);
+                assert_eq!(proposal.next_status(), "closed");
+                assert_eq!(proposal.audit_event_name(), "ticket.closed");
+            }
+            return DispatchResult::Dispatched;
+        }
         let preview = preview_staff_claim(
             context.guild_id.as_deref().unwrap(),
             self.authenticated_staff,
@@ -105,7 +141,8 @@ impl Dispatcher for Probe {
 impl Probe {
     fn current(request: ClaimInteraction<'static>, as_of: SystemTime) -> Self {
         Self {
-            verified_component: Some((request, "source")),
+            verified_component: Some((VerifiedAction::Claim(request), "source")),
+            close_access: None,
             authenticated_staff: request.staff_user_id,
             now: as_of,
             access: ClaimAccess {
@@ -211,7 +248,7 @@ fn routing_and_lookalike_payloads_do_not_authorize_private_state() {
     probe.check(&a, &interaction(swapped, 18), UnverifiedSource);
     probe.verified_component = None;
     probe.check(&a, &event, UnverifiedSource);
-    probe.verified_component = Some((REQUEST, "source"));
+    probe.verified_component = Some((VerifiedAction::Claim(REQUEST), "source"));
     probe.authenticated_staff = swapped.staff_user_id;
     probe.check(&a, &event, NoLookup);
     probe.authenticated_staff = REQUEST.staff_user_id;
@@ -309,4 +346,62 @@ fn ambiguous_message_sources_stop_before_the_compiled_claim_lookup() {
         assert!(collapsed == control);
         assert!(deliver(fields).is_err());
     }
+}
+
+#[test]
+fn a_signed_close_needs_current_close_access_even_for_staff_who_can_claim() {
+    let mut input = rows("a", 1, "live", &["active"]);
+    let active = plan(input.clone());
+    let event = interaction(REQUEST, 17);
+    let mut probe = Probe::current(REQUEST, UNIX_EPOCH);
+    let request = CloseRequest {
+        subject: REQUEST,
+        as_of: UNIX_EPOCH,
+        reason_present: true,
+    };
+    let grant = CloseAccess {
+        subject: REQUEST,
+        as_of: UNIX_EPOCH,
+        staff_close_authorized: true,
+    };
+
+    // Even a positive claim decision cannot stand in for a close decision.
+    probe.verified_component = Some((VerifiedAction::Close(request), "source"));
+    probe.check(&active, &event, NoLookup);
+    probe.close_access = Some(grant);
+    probe.access.staff_claim_authorized = false;
+    probe.check(&active, &event, Previewed);
+    assert!(matches!(
+        probe.run(&active, &event, false),
+        (DispatchResult::BlockedByCapability, Unrouted)
+    ));
+    let mut other = event.clone();
+    other.payload["message"]["id"] = json!("another-post");
+    probe.check(&active, &other, UnverifiedSource);
+    probe.check(
+        &active,
+        &interaction(
+            ClaimInteraction {
+                staff_user_id: "other",
+                ..REQUEST
+            },
+            18,
+        ),
+        UnverifiedSource,
+    );
+    probe.state.status = "closed";
+    probe.check(&active, &event, ReadWithoutPreview);
+    probe.state.status = "open";
+    probe.replay.unclaimed = false;
+    probe.check(&active, &event, NoLookup);
+    probe.replay.unclaimed = true;
+    probe.verified_component = Some((VerifiedAction::Claim(REQUEST), "source"));
+    probe.check(&active, &event, NoLookup);
+
+    probe.verified_component = Some((VerifiedAction::Close(request), "source"));
+    input.current_runtime_config_version = Some(2);
+    input.entitlements.retain(|row| row.module_id != MODULE);
+    let locked = plan(input);
+    assert!(locked.version > active.version);
+    probe.check(&locked, &event, Unrouted);
 }

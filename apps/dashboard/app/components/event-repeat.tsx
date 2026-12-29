@@ -10,15 +10,15 @@ type Repeats = {
   change: (next: RepeatDraft) => void;
 };
 
-export function Frequency({ repeat, change, utc }: Repeats & { utc: boolean }) {
+export function Frequency({ repeat, change }: Repeats) {
   return (
-    <fieldset className={styles.frequency} aria-describedby={utc ? undefined : "zone-hint"}>
+    <fieldset className={styles.frequency} aria-describedby="zone-hint">
       <legend className="sr-only">Repeat schedule</legend>
       <div>
         {(["once", "daily", "weekly"] as const).map(mode => (
           <label key={mode}>
             <input type="radio" name="workshop-repeat" value={mode}
-              checked={repeat.mode === mode} disabled={!utc && mode !== "once"}
+              checked={repeat.mode === mode}
               onChange={() => change({ ...repeat, mode, ongoing: mode !== "once" && repeat.ongoing, extraDays: [] })} />
             {mode === "once" ? "Once" : mode === "daily" ? "Daily" : "Weekly"}
           </label>
@@ -82,15 +82,18 @@ export function RepeatSettings({ repeat, change, start, plan }: Repeats & {
   );
 }
 
-export function OccurrencePicker({ dates, total, index, choose }: {
+export function OccurrencePicker({ dates, total, zone, localTime, index, choose }: {
   dates: WorkshopTimes[];
   total: number | null;
+  zone: string;
+  localTime: string;
   index: number;
   choose: (next: number) => void;
 }) {
-  const labels = useMemo(() => dates.map(row => calendarLabel(row.start)), [dates]);
+  const labels = useMemo(() => dates.map(row => calendarLabel(row.start, zone)), [dates, zone]);
   const first = Math.max(0, Math.min(dates.length - 6, Math.floor(index / 6) * 6));
   const showRange = total === null || total > dates.length;
+  const hints = [zone !== "UTC" && "occurrence-zone", showRange && "repeat-range"].filter(Boolean).join(" ");
   return (
     <div className={styles.occurrences}>
       <div className={styles.caption}>
@@ -104,13 +107,16 @@ export function OccurrencePicker({ dates, total, index, choose }: {
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
         </button>
         <select id="workshop-occurrence" value={index} onChange={e => choose(Number(e.target.value))}
-          aria-describedby={showRange ? "repeat-range" : undefined}>
+          aria-describedby={hints || undefined}>
           {labels.map((label, i) => <option key={dates[i].start} value={i}>{label}</option>)}
         </select>
         <button type="button" aria-label="Next occurrence" onClick={() => choose(index + 1)} disabled={index === dates.length - 1}>
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
         </button>
       </div>
+      {zone !== "UTC" && (
+        <p id="occurrence-zone">Starts at {localTime} in <bdi>{zone.replaceAll("_", " ")}</bdi>.</p>
+      )}
       {dates.length > 1 && (
         <div className={styles.nearby} role="group" aria-label="Nearby dates">
           {labels.slice(first, first + 6).map((label, offset) => {

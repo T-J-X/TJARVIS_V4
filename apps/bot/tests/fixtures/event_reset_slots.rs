@@ -4,12 +4,19 @@ use super::{
     EventReminder, ReminderRow, SystemTime, GUILD, SEND, UNIX_EPOCH,
 };
 use serde_json::Value;
+use tjarvis_bot::translations::{check_compiled_event_times, EventMeshAccess, EventMeshRead};
 use tjarvis_modules::{
     events::{
         recurrence::{preview_series, SeriesDraft},
         rsvps::{preview_rsvps, RsvpRow, RsvpSnapshot},
     },
-    translations::{single_route::RouteSnapshot, MeshNode, MeshSkip, MessageCreate},
+    translations::{
+        channel_preview::{ChannelInventory, ChannelRead, MeshRead},
+        exclusions::{AuthorRoles, Authorization, MeshCheck, OptOut, Scope, Subject},
+        single_route::RouteSnapshot,
+        timestamps::ResetPreview,
+        MeshNode, MeshSkip, MessageCreate,
+    },
 };
 
 const NOTICE: Duration = Duration::from_secs(15 * 60);
@@ -81,23 +88,25 @@ fn roster<'a>(team: &'a Value, now: SystemTime) -> Vec<RsvpRow<'a>> {
 // The mesh planner does not receive a body, timestamps or private signups.
 fn mesh_example(
     config: &CompiledRuntimeConfig,
+    current_version: u64,
     team: &Value,
     other: &Value,
     start: SystemTime,
+    stored: ReminderRow<'_>,
+    translated: Option<&Value>,
 ) -> Option<(String, String, String)> {
-    if config.guild_id != GUILD {
+    if stored.instance.guild_id != GUILD
+        || stored.instance.id != text(team, "instance")
+        || stored.instance.status != "scheduled"
+        || stored.reminder.event_instance_id != stored.instance.id
+        || stored.reminder_id != text(team, "reminder")
+        || stored.target_channel_id != Some(text(team, "channel"))
+        || stored.reminder.status != "scheduled"
+        || stored.reminder.sent_at.is_some()
+    {
         return None;
     }
-    for id in ["events", "translations-and-language-mesh"] {
-        let mut matches = config
-            .compiled_modules
-            .iter()
-            .filter(|row| row.module_id == id);
-        let row = matches.next()?;
-        if matches.next().is_some() || !row.enabled || row.locked_by_entitlement {
-            return None;
-        }
-    }
+    let now = stored.as_of;
     let mesh_id = text(team, "mesh");
     let source = MessageCreate {
         guild_id: GUILD,
@@ -130,11 +139,164 @@ fn mesh_example(
             && target.source_channel_id == source.channel_id
     );
     assert_ne!(target.target_channel_id, text(other, "destination"));
-    Some((
-        target.target_channel_id.into(),
-        timestamp(start),
-        timestamp(start - NOTICE),
-    ))
+    let visible = nodes.map(|node| ChannelRead {
+        guild_id: node.guild_id,
+        channel_id: node.channel_id,
+        visible: Some(true),
+        as_of: now,
+    });
+    let when = timestamp(start);
+    let due = timestamp(stored.reminder.scheduled_at);
+    #[derive(Clone, Copy)]
+    enum Fields {
+        Current,
+        Missing,
+        WrongChannel,
+        Stale,
+    }
+    // The synthetic audience and origin checks are independent of plan activation.
+    let scope = Scope {
+        as_of: now,
+        target: *target,
+        author_id: "example-author",
+    };
+    let permissions = [Authorization {
+        scope,
+        authorized: true,
+        message_content_confirmed: true,
+    }];
+    let roles = [AuthorRoles {
+        scope,
+        role_ids: &["example-role"],
+    }];
+    let clear = [
+        Subject::Channel(source.channel_id),
+        Subject::Channel(target.target_channel_id),
+        Subject::User(scope.author_id),
+        Subject::Role("example-role"),
+    ]
+    .map(|subject| OptOut {
+        scope,
+        subject,
+        opted_out: false,
+    });
+    let approved = EventMeshAccess {
+        author_id: scope.author_id,
+        as_of: now,
+        target: *target,
+        event_visible: true,
+        translation_authorized: true,
+        message_content_confirmed: true,
+    };
+    let probe = |decisions: &[EventMeshAccess<'_>], observations: &[OptOut<'_>], fields: Fields| {
+        let labels = std::cell::OnceCell::new();
+        let mut reads = 0;
+        let matched = check_compiled_event_times(
+            config,
+            GUILD,
+            current_version,
+            now,
+            decisions,
+            EventMeshRead {
+                check: MeshCheck {
+                    source,
+                    author_id: scope.author_id,
+                    target: *target,
+                    authorizations: Some(&permissions),
+                    roles: Some(&roles),
+                    observations: Some(observations),
+                },
+                mesh: Some(MeshRead {
+                    mesh_id,
+                    as_of: now,
+                    nodes: &nodes,
+                    mappings: &index,
+                }),
+                channels: Some(ChannelInventory {
+                    guild_id: GUILD,
+                    as_of: now,
+                    channels: &visible,
+                }),
+            },
+            |edge| {
+                assert_eq!(edge, *target);
+                reads += 1;
+                let sample = translated.expect("a stale plan or missing grant must not reach text");
+                if matches!(fields, Fields::Missing) {
+                    return None;
+                }
+                let (card, reminder) = labels.get_or_init(|| {
+                    (
+                        format!("Début {}", text(sample, "start_discord")),
+                        format!("Rappel {}", text(sample, "reminder_discord")),
+                    )
+                });
+                let mut original = ResetPreview {
+                    as_of: now,
+                    target: *target,
+                    event_card: &when,
+                    reminder: &due,
+                };
+                let mut copy = ResetPreview {
+                    event_card: card,
+                    reminder,
+                    ..original
+                };
+                match fields {
+                    Fields::WrongChannel => {
+                        copy.target.target_channel_id = text(other, "destination")
+                    }
+                    Fields::Stale => original.as_of -= Duration::from_secs(1),
+                    _ => {}
+                }
+                Some((original, copy))
+            },
+        );
+        (matched, reads)
+    };
+    let fields = Fields::Current;
+    let denied = |decisions: &[EventMeshAccess<'_>]| {
+        assert_eq!(probe(decisions, &clear, fields), (false, 0));
+    };
+    for i in 0..clear.len() {
+        let mut blocked = clear;
+        blocked[i].opted_out = true;
+        assert_eq!(probe(&[approved], &blocked, fields), (false, 0));
+    }
+    assert_eq!(probe(&[approved], &clear[..3], fields), (false, 0));
+    let mut sibling = clear;
+    sibling[1].subject = Subject::Channel(text(other, "destination"));
+    assert_eq!(probe(&[approved], &sibling, fields), (false, 0));
+    denied(&[]);
+    denied(&[EventMeshAccess {
+        author_id: "other-author",
+        ..approved
+    }]);
+    denied(&[approved, approved]);
+    denied(&[EventMeshAccess {
+        event_visible: false,
+        ..approved
+    }]);
+    denied(&[EventMeshAccess {
+        translation_authorized: false,
+        ..approved
+    }]);
+    denied(&[EventMeshAccess {
+        message_content_confirmed: false,
+        ..approved
+    }]);
+    denied(&[EventMeshAccess {
+        as_of: now - Duration::from_secs(1),
+        ..approved
+    }]);
+    let (valid, reads) = probe(&[approved], &clear, fields);
+    assert_eq!(reads, usize::from(translated.is_some()));
+    if valid {
+        for test in [Fields::Missing, Fields::WrongChannel, Fields::Stale] {
+            assert_eq!(probe(&[approved], &clear, test), (false, 1));
+        }
+    }
+    valid.then(|| (target.target_channel_id.into(), when, due))
 }
 
 #[test]
@@ -184,14 +346,24 @@ fn one_reset_two_rosters_and_an_independent_edit_then_cancellation() {
                 start + Duration::from_secs(week as u64 * 7 * 86_400)
             );
         }
-        let (destination, when, due) =
-            mesh_example(&active, team, other, series[0].start_at).unwrap();
-        assert_eq!(team["destination"], destination);
-        assert_eq!(team["start_discord"], when);
-        assert_eq!(team["reminder_discord"], due);
         let early = start - NOTICE - Duration::from_secs(1);
         let key = format!("event:reminder:{}:15", text(team, "instance"));
         let before = [row(team, &key, start, early)];
+        let (destination, when, due) = mesh_example(
+            &active,
+            2,
+            team,
+            other,
+            series[0].start_at,
+            before[0],
+            Some(team),
+        )
+        .unwrap();
+        assert_eq!(team["destination"], destination);
+        assert_eq!(team["start_discord"], when);
+        assert_eq!(team["reminder_discord"], due);
+        assert!(mesh_example(&active, 2, team, other, start, before[0], Some(other)).is_none());
+        assert!(mesh_example(&active, 3, team, other, start, before[0], None).is_none());
         let target = channel_for(&active, text(team, "channel"), early, SEND);
         assert!(
             check_reminder(GUILD, text(team, "reminder"), early, target, |_, _| &before).is_none()
@@ -242,7 +414,8 @@ fn one_reset_two_rosters_and_an_independent_edit_then_cancellation() {
         assert!(a_job.eligible_for_retry(GUILD, now, for_a(now), lookup(table)));
         assert!(!a_job.eligible_for_retry(GUILD, now, for_b(now), |_, _| unreachable!()));
         assert_eq!(count(table[1].instance, &a_roster).unwrap().going, 2);
-        let (destination, when, due) = mesh_example(&active, a, b, first).unwrap();
+        let (destination, when, due) =
+            mesh_example(&active, 2, a, b, first, table[1], Some(a)).unwrap();
         assert_eq!(a["destination"], destination);
         assert_eq!(a["start_discord"], when);
         assert_eq!(a["reminder_discord"], due);
@@ -261,7 +434,16 @@ fn one_reset_two_rosters_and_an_independent_edit_then_cancellation() {
     .unwrap();
     assert!(new_b.idempotency_key() == b_job.idempotency_key());
     assert_eq!(count(changed[0].instance, &b_roster).unwrap().going, 1);
-    let (destination, when, due) = mesh_example(&active, b, a, edited).unwrap();
+    let (destination, when, due) = mesh_example(
+        &active,
+        2,
+        b,
+        a,
+        edited,
+        changed[0],
+        Some(&fixture["edit_b"]),
+    )
+    .unwrap();
     assert_eq!(b["destination"], destination);
     assert_eq!(fixture["edit_b"]["start_discord"], when);
     assert_eq!(fixture["edit_b"]["reminder_discord"], due);
@@ -271,6 +453,8 @@ fn one_reset_two_rosters_and_an_independent_edit_then_cancellation() {
     cancelled[0].instance.status = "cancelled";
     assert!(!new_b.eligible_for_retry(GUILD, now, for_b(now), lookup(&cancelled)));
     again(&cancelled);
+    assert!(mesh_example(&active, 2, b, a, edited, changed[0], Some(b)).is_none());
+    assert!(mesh_example(&active, 2, b, a, edited, cancelled[0], None).is_none());
 
     let without = |module| {
         let mut reduced = rows(GUILD, 2, "live", &["active"]);
@@ -284,9 +468,9 @@ fn one_reset_two_rosters_and_an_independent_edit_then_cancellation() {
     ] {
         assert!(!a_job.eligible_for_retry(GUILD, now, target, |_, _| unreachable!()));
     }
-    assert!(mesh_example(&denied, a, b, first).is_none());
+    assert!(mesh_example(&denied, 3, a, b, first, changed[1], None).is_none());
     let no_mesh = without("translations-and-language-mesh");
-    assert!(mesh_example(&no_mesh, a, b, first).is_none());
+    assert!(mesh_example(&no_mesh, 3, a, b, first, changed[1], None).is_none());
     assert!(a_job.eligible_for_retry(
         GUILD,
         now,

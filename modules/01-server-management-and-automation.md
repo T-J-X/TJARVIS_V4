@@ -93,3 +93,24 @@ The caller must verify access, freshness and the active version before
 using a result. Run the two commands above to check changed references,
 overlapping requests, role hierarchy and matching version numbers in
 different guilds.
+
+### Check one member choice
+
+Compare a confirmed selection with the current panel, message, opaque
+emoji key and role. The platform resolves the authenticated member,
+permission to select, module entitlement and active version independently.
+The member cannot name a different role. Refresh the whole ordered
+reference check, including channel access and role hierarchy.
+
+1. Run `cargo test --locked --offline -p tjarvis-modules --test reaction_choice`
+   for [matching choices](../crates/modules/tests/reaction_choice.rs).
+   Change the post, user, role or review attempt. Missing or conflicting
+   confirmations must also fail.
+2. Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch reaction_member_choice::`
+   for the [compiled check](../apps/bot/tests/fixtures/reaction_member_choice.rs).
+   Remove the grant, use a stale review or substitute an untyped role
+   permission. Each must withhold the match.
+
+This private comparison consumes supplied evidence. It cannot receive
+reactions, choose a mode, prevent replay or authorize a role change.
+The gateway subscriptions stay unchanged.

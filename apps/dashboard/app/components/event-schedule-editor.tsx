@@ -94,7 +94,7 @@ export function EventScheduleEditor({ draft, repeat, notice, plan, setDraft, set
         <h3 id="workshop-schedule" tabIndex={-1}>Schedule</h3>
         <button type="button" onClick={reset}>Reset schedule</button>
       </header>
-      <Frequency repeat={repeat} change={setRepeat} utc={draft.zone === "UTC"} />
+      <Frequency repeat={repeat} change={setRepeat} />
       {repeat.mode !== "weekly" && <WeekStrip start={draft.start} change={start} />}
       <Slot field="start" value={draft.start} invalid={issue === "start"} change={start} />
       <label className={styles.optional}>
@@ -108,7 +108,7 @@ export function EventScheduleEditor({ draft, repeat, notice, plan, setDraft, set
       )}
       <label className={styles.zone}>
         Event time zone
-        <select value={draft.zone} disabled={recurring} onChange={e => setDraft({ ...draft, zone: e.target.value })}
+        <select value={draft.zone} onChange={e => setDraft({ ...draft, zone: e.target.value })}
           aria-invalid={issue === "zone"} aria-describedby={issue === "zone" ? "schedule-error" : "zone-hint"}>
           <option value="UTC">UTC</option>
           {zones.map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
@@ -116,9 +116,8 @@ export function EventScheduleEditor({ draft, repeat, notice, plan, setDraft, set
       </label>
       <p id="zone-hint" className={styles.hint}>
         {draft.zone !== "UTC" && <bdi>{draft.zone.replaceAll("_", " ")}</bdi>}
-        {recurring ? "Series use UTC. Choose Once to change the time zone." :
-          draft.zone === "UTC" ? "Changing the zone keeps the local time you entered." :
-          "Changing the zone keeps the local time you entered. Choose UTC to repeat."}
+        {recurring ? "Preview up to 12 months at the same local start time. Duration and reminder lead use elapsed time." :
+          "Changing the zone keeps the local time you entered."}
       </p>
       <RepeatSettings start={draft.start} repeat={repeat} change={setRepeat} plan={plan} />
       <fieldset className={`${choices.frequency} ${choices.notice}`}

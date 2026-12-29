@@ -119,6 +119,27 @@ trusted evaluation time. A healthy channel grants no delivery rights.
 Message drafts, webhook resolution, rate limiting and audit remain open.
 The diagnostic never queues a message, stores a member or assigns a role.
 
+### Recheck a goodbye after a departure
+
+After routing and independent access checks, [verify the departure](../apps/bot/src/onboarding/departure.rs)
+against the original guild, member, membership interval and exact
+removal frame. The trusted stream identifier must change whenever
+gateway continuity is lost. A removal event alone cannot establish
+when the member joined or whether they have returned.
+
+Check for a ready goodbye channel before looking up membership. Refresh
+the latest departure for this member in this guild. A rejoin, later
+departure, uncertain history or competing observation withholds the
+report. The caller must independently establish continuous absence.
+
+- Run `cargo test --locked --offline -p tjarvis-bot --lib onboarding::departure::`
+  for frame identity, membership refresh and unavailable channels.
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch goodbye_departure::`
+  for [raw removal through the compiled dispatcher](../apps/bot/tests/fixtures/goodbye_departure.rs).
+
+The result describes channel health only. The check cannot store a
+member, reserve a retry or send a goodbye.
+
 ### Check a member join
 
 After routing a [decoded member event](../docs/gateway-normalization.md#nested-user-and-author-ids),

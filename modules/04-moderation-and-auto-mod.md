@@ -126,10 +126,53 @@ the deferred read. The caller still verifies origin and completeness.
 | Manual controls | Ban preflight still requires its own current capability and hierarchy decision. The optional intent supplies no action permissions. |
 
 The [test dispatcher](../apps/bot/tests/fixtures/automod_dispatch.rs) counts
-deferred module reads after gateway parsing. Production still needs verified
-access and intent evidence, rule evaluation, decision auditing, retry
-protection and enforcement. This check does no matching, logging,
-persistence or delivery.
+deferred module reads after gateway parsing. It exercises a separate
+literal preview with no enforcement.
+
+### Preview a literal filter
+
+The [private comparison](../apps/bot/src/moderation/literal.rs) uses one
+current, enabled condition and one independently authorized decision.
+The condition must match the one approved for this message. Resolve
+exemptions before inspection. An exempt message, unknown exemption,
+missing grant or conflicting decision prevents a deferred content lookup.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test moderation_literal`
+and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch automod_dispatch::`.
+Check that `Blue kite` matches within `A Blue kite flies` and misses
+`A blue kite flies`. Spaces and punctuation are literal. Empty or
+unavailable content yields `Denied`. The preview returns no text.
+
+The caller authenticates the current plan, permission to inspect this
+message, the rule configuration and any member or channel exemptions.
+A match cannot enable a rule, change settings or trigger a sanction.
+Actions still require separate authorization, hierarchy checks,
+auditing and retry protection.
+
+### Check a mention window
+
+Compare verified counts for one author and channel with a configured
+[`excessive_mentions` condition](../implementation/flagship-schemas/moderation-schema.md).
+Use a fresh worker plan, confirmed intent, and independent permission to
+preview this rule and read these counts. Check the direct author, guild,
+channel, message, module grant and exemptions before the private lookup.
+An edited or referenced message cannot substitute for the triggering create.
+
+Use [a complete count snapshot](../crates/modules/src/moderation/mentions.rs)
+at the review time. Check that it includes the triggering message once.
+Keep counts at each time boundary separate from those strictly inside.
+For example, three inside and two at review equal a threshold of five
+when both boundaries are included. Missing evidence withholds the result.
+The preview ignores message text, recipient lists and payload totals.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test moderation_mentions`
+  for [boundary counts, invalid observations and retries](../crates/modules/tests/moderation_mentions.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch automod_mentions::`
+  for [routing, revoked access and frame identity](../apps/bot/tests/fixtures/automod_mentions.rs).
+
+The caller must authenticate the requester and count source, bound the
+read and refresh all decisions. Counting policy, enforcement boundaries
+and any moderation action remain separate decisions.
 
 ### Private case links
 
@@ -173,3 +216,38 @@ authorizes another attempt.
 The comparison reads no reason or message content. It cannot confirm
 delivery or reserve a case number. Atomic duplicate protection,
 authorization, current case status, audit and execution remain separate.
+
+### Review infractions in a time window
+
+The [offline review](../crates/modules/src/moderation/infraction_window.rs)
+counts records and sums recorded points for one member in one guild.
+Supply the current [window in minutes](../implementation/flagship-schemas/moderation-schema.md)
+and a trusted review time. Before reading private history, require one
+current grant for enabled Moderation and separate permission for this
+reviewer, member and window. Refresh both decisions on every attempt.
+
+Use a single complete read covering both ends of the window. Include
+one row per infraction and one identity per referenced case. Two
+infractions can share a case. Only a confirmed null leaves a case
+unlinked. Omit reasons, staff details and message content.
+
+| Observation | How to read it |
+| --- | --- |
+| All records | A complete empty read reports zero. Missing evidence returns no summary. Signed points are added with checked arithmetic. |
+| Expiry | Counts and point sums distinguish expiry before, exactly at and after review. A confirmed null expiry has its own total. |
+| Creation time | Records created exactly at the start or review time also appear in separate subtotals. Adding those subtotals again would double count them. |
+
+Nonpositive or unrepresentable windows, missing points, duplicate IDs,
+unresolved links, mixed scopes, stale observations and creation times
+outside the window withhold all totals. An expiry before creation also
+withholds the read.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test infraction_window`
+for synthetic access, timing, privacy and refresh checks. Run
+`cargo test --locked --offline -p tjarvis-modules --lib moderation::infraction_window::`
+for signed overflow checks.
+
+Keep the counts and point sums private. The caller must authenticate
+the reviewer, verify the evidence and bound the read. The schema leaves
+escalation at exact boundaries open. This review applies no thresholds,
+changes no records and initiates no action.

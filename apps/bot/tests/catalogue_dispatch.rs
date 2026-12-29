@@ -24,6 +24,8 @@ mod audit_destination;
 mod auto_responder;
 #[path = "fixtures/automod_dispatch.rs"]
 mod automod_dispatch;
+#[path = "fixtures/automod_mentions.rs"]
+mod automod_mentions;
 #[path = "fixtures/boost_transition.rs"]
 mod boost_transition;
 #[path = "fixtures/capsule_reveal.rs"]
@@ -38,18 +40,32 @@ mod counting_turns;
 mod currency_check;
 #[path = "fixtures/digest_preview.rs"]
 mod digest_preview;
+#[path = "fixtures/event_attendee_access.rs"]
+mod event_attendee_access;
+#[path = "fixtures/event_capacity_access.rs"]
+mod event_capacity_access;
 #[path = "fixtures/event_channel_dispatch.rs"]
 mod event_channel_dispatch;
+#[path = "fixtures/event_edit_access.rs"]
+mod event_edit_access;
+#[path = "fixtures/event_first_access.rs"]
+mod event_first_access;
 #[path = "fixtures/event_reference_sync.rs"]
 mod event_reference_sync;
 #[path = "fixtures/event_reminder_retry.rs"]
 mod event_reminder_retry;
+#[path = "fixtures/event_rsvp_access.rs"]
+mod event_rsvp_access;
+#[path = "fixtures/event_upcoming_access.rs"]
+mod event_upcoming_access;
 #[path = "fixtures/catalogue_subscriptions.rs"]
 mod fixtures;
 #[path = "fixtures/giveaway_entry.rs"]
 mod giveaway_entry;
 #[path = "fixtures/goal_progress.rs"]
 mod goal_progress;
+#[path = "fixtures/goodbye_departure.rs"]
+mod goodbye_departure;
 #[path = "fixtures/inbox_review.rs"]
 mod inbox_review;
 #[path = "fixtures/invite_delta.rs"]
@@ -72,6 +88,8 @@ mod poll_preview;
 mod private_watchlist;
 #[path = "fixtures/quiz_completion.rs"]
 mod quiz_completion;
+#[path = "fixtures/reaction_member_choice.rs"]
+mod reaction_member_choice;
 #[path = "fixtures/reaction_role_health.rs"]
 mod reaction_role_health;
 #[path = "fixtures/relay_consent.rs"]

@@ -3,8 +3,9 @@
 use super::{
     channel_preview::{map_preview, ChannelInventory, MeshRead, PreviewIssue},
     concrete_id,
+    replies::ReplyPreview,
     single_route::{DisplayMode, RoutePreview},
-    valid_language_label, MeshTarget, MessageCreate,
+    valid_language_label, MeshTarget, MessageCreate, MessageMapping,
 };
 use std::{collections::BTreeSet, fmt, time::SystemTime};
 
@@ -226,6 +227,31 @@ impl<'a> LanguageCheck<'a> {
             context: self.context,
             selection: Selection::Mesh(target, Some(display)),
         })
+    }
+
+    /// Compare a mirrored parent only after verifying the same reply,
+    /// destination, observation instant and display choice. Supply fresh
+    /// independent reply authority and mapping evidence on every attempt.
+    /// None withholds the comparison. Some(false) means the approved
+    /// display is valid but the supplied parent address does not match.
+    /// Neither result authorizes posting or an unthreaded fallback.
+    pub fn compare_mesh_reply(
+        self,
+        current: CheckContext<'_>,
+        inventory: Option<&LanguageInventory<'_>>,
+        display: DisplayMode<'a>,
+        reply: &ReplyPreview<'_>,
+        parent_copy: MessageMapping<'_>,
+        matches_delivery_scope: impl FnOnce(&str, &str, &str, &str) -> bool,
+    ) -> Option<bool> {
+        let Selection::Mesh(target, None) = self.selection else {
+            return None;
+        };
+        if !reply.bound_to(current.as_of, target) {
+            return None;
+        }
+        self.with_mesh_display(current, inventory, display, matches_delivery_scope)?;
+        Some(reply.matches(target, parent_copy))
     }
 
     // Discovery and test evidence are independent. A display preview

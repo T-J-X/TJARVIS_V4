@@ -1,9 +1,9 @@
+use crate::compiled::{active_entry, contains_once};
 use tjarvis_core::CompiledRuntimeConfig;
 use tjarvis_discord::gateway::{
     dispatch::dispatch_if_subscribed, DispatchContext, DispatchResult, Dispatcher,
     NormalizedGatewayEvent,
 };
-use tjarvis_modules::{module_definition, LaunchStatus};
 
 // Exact Discord dispatch names represented in the current module manifests.
 // Internal timers and names without a confirmed wire mapping stay out.
@@ -28,10 +28,6 @@ fn supported_wire_event(name: &str) -> bool {
     )
 }
 
-fn contains_once(values: &[String], key: &str) -> bool {
-    values.iter().filter(|value| *value == key).take(2).count() == 1
-}
-
 fn subscribed(config: &CompiledRuntimeConfig, id: &str, wire: &str) -> bool {
     let Some(receivers) = config.event_routes.get(wire) else {
         return false;
@@ -39,34 +35,20 @@ fn subscribed(config: &CompiledRuntimeConfig, id: &str, wire: &str) -> bool {
     if !contains_once(receivers, id) {
         return false;
     }
-    let Some(module) = module_definition(id) else {
+    let Some((module, entry)) = active_entry(config, id) else {
         return false;
     };
     // Only the registry uses lowercase labels. Never case-fold a wire name,
     // runtime subscription or module ID into a different routing key.
-    if module.launch_status != LaunchStatus::Launch
-        || !module
-            .events_consumed
-            .iter()
-            .any(|name| name.eq_ignore_ascii_case(wire))
+    if !module
+        .events_consumed
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(wire))
     {
         return false;
     }
 
-    // A deserialized plan carries both per-module and aggregate views. All
-    // authorization signals for this subscription must agree.
-    let mut entries = config.compiled_modules.iter().filter(|m| m.module_id == id);
-    let Some(entry) = entries.next() else {
-        return false;
-    };
-    if entries.next().is_some()
-        || !entry.enabled
-        || entry.locked_by_entitlement
-        || !contains_once(&config.enabled_modules, id)
-        || config.disabled_modules.iter().any(|m| m == id)
-        || config.entitlement_locked_modules.iter().any(|m| m == id)
-        || !contains_once(&entry.event_routes, wire)
-    {
+    if !contains_once(&entry.event_routes, wire) {
         return false;
     }
     let key = format!("{id}.route:{wire}");

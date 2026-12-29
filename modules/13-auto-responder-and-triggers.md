@@ -120,10 +120,10 @@ exists, the entire positive configured duration must have elapsed.
 | Public entry points | Run `cargo test --locked --offline -p tjarvis-modules --test responder_paths`. A plain retry cannot read the same edit for a DM or deletion, even after the interval expires. A permitted tag still uses the plain matcher. |
 | Compiled routing | Run `cargo test --locked -p tjarvis-bot --test catalogue_dispatch trigger_check`. Check guild and grant isolation, intent, one eligible body read and an incomplete edit. A delete response does not subscribe to message deletions. |
 
-Only `match_with_cooldown` can match a DM or delete rule.
+Every DM or delete check must pass through `match_with_cooldown`.
 The caller determines which prior fires apply and must enforce current
 authorization, conditions, atomic cooldown reservation, rate limits and
-deduplication before delivery. Neither check sends or deletes a message.
+deduplication before delivery. These checks never send or delete a message.
 
 ### Restrict a literal rule to one channel
 
@@ -136,13 +136,23 @@ stops the check. An ignored channel cannot match even when it is
 the configured target.
 
 An eligible create or update still needs confirmed Message Content
-Intent, a supported response and the existing literal checks. This path
-rejects DM and delete rules. Direct calls to the plain and cooldown
-matchers still require independent checks of all channel conditions.
+Intent, a supported response and the existing literal checks.
+`match_in_channel` rejects DM and delete rules. For those actions,
+use `match_in_channel_with_cooldown`. It checks the source channel first,
+then passes the same rule and event to `match_with_cooldown`. Resolve
+both the scope and applicable fire history again on each retry. Supply
+an empty slice for either incomplete lookup. A missing or duplicate
+result stops the check before any content is read.
+
+The channel condition alone cannot determine whether the cooldown
+applies per user or per channel. The caller must resolve that history.
+Direct calls to `match_literal` and `match_with_cooldown` still require
+independent checks of all channel conditions.
 
 | Check | Command |
 | --- | --- |
 | Exact scope and ignored channels | `cargo test --locked --offline -p tjarvis-modules --lib auto_responder::channel::` |
+| Channel exclusions, exact cooldown expiry and stale retries for both actions | `cargo test --locked --offline -p tjarvis-modules --test responder_channel_cooldown` |
 | Grant removal, reused IDs and deferred content access | `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch responder_channel::` |
 
 The caller verifies the rule, current channel configuration, member

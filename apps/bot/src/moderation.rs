@@ -1,10 +1,16 @@
-//! Offline Auto-Mod readiness after compiled routing. No matching or enforcement.
+//! Offline Auto-Mod content, literal and count checks after routing. No enforcement.
+
+pub mod literal;
 
 use std::time::SystemTime;
 
 use tjarvis_discord::gateway::NormalizedGatewayEvent;
 use tjarvis_modules::moderation::content_check::{
     check_content, ContentContext, ContentEvent, ContentReadiness, ContentRule,
+};
+use tjarvis_modules::moderation::mentions::{
+    compare_mentions, valid_observation_id, MentionAccess, MentionComparison, MentionRule,
+    MentionSnapshot, MentionWindow,
 };
 
 /// Independently verified read and completeness decisions for this exact
@@ -29,19 +35,14 @@ fn concrete(id: &str) -> bool {
             .any(|c| c == ':' || c.is_control() || c.is_whitespace())
 }
 
-/// Pass all candidate decisions, including duplicates, and a trusted evaluation
-/// instant on every attempt. The caller verifies their provenance and freshness.
-/// The deferred reader must use only the supplied event's direct content field.
-pub fn check_event_content<'a>(
+fn bound_evidence<'a>(
     context: ContentContext<'_>,
-    rule: ContentRule<'_>,
-    event: &'a NormalizedGatewayEvent,
+    event: &NormalizedGatewayEvent,
     as_of: SystemTime,
-    evidence: &[ContentEvidence<'_>],
-    read_body: impl FnOnce(&'a NormalizedGatewayEvent) -> Option<&'a str>,
-) -> ContentReadiness {
+    evidence: &[ContentEvidence<'a>],
+) -> Option<ContentEvidence<'a>> {
     let ([check], Some(guild_id)) = (evidence, event.guild_id.as_deref()) else {
-        return ContentReadiness::Ineligible;
+        return None;
     };
     let field = |name: &str| event.payload.get(name).and_then(|value| value.as_str());
     if event.source_op != 0
@@ -55,14 +56,75 @@ pub fn check_event_content<'a>(
         || field("channel_id") != Some(check.channel_id)
         || field("id") != Some(check.message_id)
     {
-        return ContentReadiness::Ineligible;
+        return None;
     }
 
+    Some(*check)
+}
+
+/// Compare verified counts only after a current worker route and an
+/// independent decision on this exact create frame. The caller authenticates
+/// the actor, requester, read source and intent. No payload count or body is
+/// used. A complete window for this frame must include the observed message.
+pub fn preview_mention_window<'a>(
+    context: ContentContext<'_>,
+    event: &NormalizedGatewayEvent,
+    window: MentionWindow<'_>,
+    rules: &[MentionRule<'_>],
+    access: &[MentionAccess<'_>],
+    evidence: &[ContentEvidence<'_>],
+    lookup: impl FnOnce(MentionWindow<'_>) -> &'a [MentionSnapshot<'a>],
+) -> Option<MentionComparison> {
+    let check = bound_evidence(context, event, window.as_of, evidence)?;
+    if !context.module_enabled
+        || context.message_content_intent != Some(true)
+        || event.event_type.as_str() != "MESSAGE_CREATE"
+        || !check.read_authorized
+        || !check.content_complete
+        || !valid_observation_id(check.message_id)
+        || window.guild_id != check.guild_id
+        || window.channel_id != check.channel_id
+        || window.rule_id != check.rule_id
+        || event.payload.get("author")?.get("id")?.as_str()? != window.actor_user_id
+    {
+        return None;
+    }
+
+    compare_mentions(window, rules, access, |scope| {
+        let snapshots = lookup(scope);
+        match snapshots {
+            [snapshot]
+                if snapshot
+                    .rows
+                    .iter()
+                    .any(|row| row.message_id == check.message_id) =>
+            {
+                snapshots
+            }
+            _ => &[],
+        }
+    })
+}
+
+/// Pass all candidate decisions, including duplicates, and a trusted evaluation
+/// instant on every attempt. The caller verifies their provenance and freshness.
+/// The deferred reader must use only the supplied event's direct content field.
+pub fn check_event_content<'a>(
+    context: ContentContext<'_>,
+    rule: ContentRule<'_>,
+    event: &'a NormalizedGatewayEvent,
+    as_of: SystemTime,
+    evidence: &[ContentEvidence<'_>],
+    read_body: impl FnOnce(&'a NormalizedGatewayEvent) -> Option<&'a str>,
+) -> ContentReadiness {
+    let Some(check) = bound_evidence(context, event, as_of, evidence) else {
+        return ContentReadiness::Ineligible;
+    };
     check_content(
         context,
         rule,
         ContentEvent {
-            guild_id,
+            guild_id: check.guild_id,
             event_type: event.event_type.as_str(),
             read_authorized: check.read_authorized,
             content_complete: check.content_complete,

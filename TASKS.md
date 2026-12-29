@@ -1,11 +1,13 @@
 # V4 work queue
 
 Use `main` in `T-J-X/TJARVIS_V4` as the source of truth. On 2026-12-29
-the verified signed main was `09df369a9b3175fc55fb8e63b990f39778fef024`
-with tree `44e49980e49fd0a09846902b35a653cb19bca766`. It includes the
-copyright notice, revised README, module catalogue and server access view.
-The [monorepo check](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52431250897)
-passed on that commit. Recheck the head and open reviews before editing or signing.
+the verified signed main was `37389044d293600225000c14fdb4f10c7dd77772`
+with tree `66637b06cb77a728e03f18ba5651a2e265d34627`. It includes the
+copyright notice, revised README, [mesh provenance](docs/translation-mesh-provenance.md),
+reset fixture, two-way route checks and [the reviewed steps through 133](https://github.com/T-J-X/TJARVIS_V4/pull/21).
+The [Rust and dashboard checks](https://github.com/T-J-X/TJARVIS_V4/actions/runs/52448803460)
+passed on that commit. Its migration check is a placeholder. Recheck the
+head and open reviews before editing or signing.
 Queued changes can advance independently.
 
 ## Foundation review
@@ -65,12 +67,22 @@ does not establish acceptance, deployment or customer availability.
 Use the [capability comparison](research/02-competitor-gap-analysis.md)
 to check each gap against official references and local evidence.
 Update its linked tests and remaining work as a workflow advances.
+Keep calendar files, audience-scoped subscriptions and authorized
+[Google sync](research/02-competitor-gap-analysis.md#calendars) separate.
+Before any provider work, check occurrence identity, timezone exceptions,
+revocation and an explicitly approved access scope.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test event_calendar_preview`
+for the [proposed iCalendar profile](docs/adr/2026-12-29-events-icalendar.md).
+Check each UTC slot against a separately approved UID and current revision.
+Keep import and export blocked pending approval. The test reads synthetic
+bytes in memory and cannot apply an update.
 
 Use separate branches for each check. Keep test and publish unavailable
 until the corresponding identity, permission and delivery gates pass.
 
 1. **[Events](modules/07-events.md#explore-an-event).** The local workshop
-   handles one-off schedules and [UTC series](modules/07-events.md#try-a-series-in-the-workshop).
+   handles one-off schedules and [local or UTC series](modules/07-events.md#try-a-series-in-the-workshop).
    Keep the
    [zone tests](apps/dashboard/tests/event-schedule.test.cjs) and
    [editor checks](apps/dashboard/tests/event-schedule.cjs) green across
@@ -88,13 +100,37 @@ until the corresponding identity, permission and delivery gates pass.
    Replay [both reset slots](modules/07-events.md#check-two-teams-around-reset)
    through the London clock changes. Recheck A’s roster and reminder
    after editing and cancelling B in the worker fixture.
+   [Copy the schedule](modules/07-events.md#copy-a-schedule) in the
+   browser. Verify separate dates, no inherited signups or channel
+   and a fresh workshop after changing servers.
+   [Move or cancel one occurrence](modules/07-events.md#move-or-cancel-one-occurrence)
+   with a current worker plan and independent editor approval. Preserve
+   the rule count and every other start. Recheck after grant removal.
    [Compare two schedules](modules/07-events.md#compare-two-schedules-privately)
    only after both view checks pass. Distinguish missing evidence from
    no visible starts and two visible schedules with no overlap.
+   [Preview a first RSVP](modules/07-events.md#preview-your-first-rsvp)
+   only with a verified absence for this member. Repeat the request
+   after a response appears and reject the second attempt.
    [Change an existing RSVP](modules/07-events.md#preview-a-change-to-your-rsvp)
    using the member's own row. Require separate review access for totals.
    Recheck the previous answer and timestamp before each retry.
-   Track local-zone series, exceptions, signup eligibility, waitlists and publishing separately
+   Bind the [member preview](modules/07-events.md#check-rsvp-access-against-the-worker-plan)
+   to the current guild and worker version. A missing Events grant must
+   stop the lookup even when other modules are active.
+   [Preview upcoming starts](modules/07-events.md#preview-upcoming-starts)
+   in reverse selection order. Check chronological output and zero
+   reads when one occurrence loses visibility.
+   [Compare responses with capacity](modules/07-events.md#compare-responses-with-capacity)
+   only after separate organizer and private totals checks. Revoke
+   each permission and verify that neither read runs.
+   [Check an attendee role](modules/07-events.md#check-an-attendee-role)
+   with verified attendance and private approval. Test a missing role
+   capability, changed hierarchy and withdrawn eligibility separately.
+   Check [weekly and daily dates](apps/dashboard/tests/event-series.cjs)
+   in the event zone. Withhold every preview when a selected start is
+   skipped or repeated. Keep Rust expansion UTC-only. Track worker zone
+   support, exceptions, signup eligibility, waitlists and publishing separately
    against the [Events schema](implementation/flagship-schemas/events-schema.md).
 2. **[Translation mesh](modules/08-translations-and-language-mesh.md#follow-a-message-through-the-mesh).**
    Keep the [twelve routing cases](apps/bot/tests/translation_mesh_preview.rs)
@@ -112,6 +148,16 @@ until the corresponding identity, permission and delivery gates pass.
    Keep single-route evidence separate. Check
    [both directions](modules/08-translations-and-language-mesh.md#compare-a-return-route)
    against their own language support, destination alias and test results.
+   [Compare a mirrored reply](modules/08-translations-and-language-mesh.md#check-a-mirrored-mesh-reply)
+   using a fresh worker plan. Drop the grant, change the parent copy
+   and remove the alias separately. An unavailable display must withhold
+   the comparison even if the parent has changed.
+   Check [both event timestamps](modules/08-translations-and-language-mesh.md#preserve-event-and-reminder-times)
+   again after a slot moves. Remove each module grant in turn and
+   confirm that an Events-only reminder can still run its own checks.
+   Recheck [user, role and channel opt-outs](modules/08-translations-and-language-mesh.md#check-mesh-opt-outs)
+   before either event text is read. A clear destination must never
+   stand in for a blocked sibling.
    Exercise [Compare return route](apps/dashboard/tests/translation-route.cjs)
    on touch and keyboard. Change an endpoint and switch servers with
    the comparison open. Neither alias should follow the draft.
@@ -128,6 +174,32 @@ return separately from planner correctness. Verify both normal and doubled
 text. The [tablet drawer and mobile steps](implementation/27-dashboard-frontend-contract.md#events)
 remain open for the full Events builder.
 
+### Planned paid guild pages
+
+Keep this [independent proposal](docs/adr/2026-12-29-public-guild-pages.md)
+outside the 35-entry catalogue pending approval. Preserve all 34 launch
+IDs and the separate Music roadmap entry. Run
+`cargo test --locked --offline -p tjarvis-bot --test guild_landing_registration --test guild_landing_preview`.
+Check that the real compiler and permission evaluator reject the unknown
+fixture label. Exercise the separate test-only page with two guilds,
+explicit confirmation, withdrawn approval and no fallback to draft content.
+Check keyboard navigation and 320, 390, 820 and 1440 px widths at default
+and doubled text. Keep external links, media serving and publication blocked.
+
+### Identity and optional Module Studio
+
+Keep paid bot personalization separate from leaderboard access.
+Run the [owner preview](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--bot-identity-preview).
+Check the same alias across two guilds, stale evidence and fresh
+paid coverage without changing the existing leaderboard decision. No account
+changes, uploaded credentials or grant changes belong in that check.
+For [Module Studio](research/02-competitor-gap-analysis.md#module-studio-acceptance-order),
+run the [budget checks](docs/adr/2026-12-29-module-studio.md#proposed-decision)
+with mock Luna and Terra inputs. Check duplicate evidence, stale scopes
+and exhaustion even if a different guild has spare capacity.
+Keep the gallery, simulation, approval and any later publication separate.
+Neither proposal adds a launch ID or changes another module's entitlements.
+
 ### Catalogue differences to resolve
 
 Compare the [registry](crates/modules/src/lib.rs), [dashboard examples](apps/dashboard/app/lib/dashboard-data.ts)
@@ -138,8 +210,11 @@ These observations describe existing labels. They cannot grant access.
   categories and launch states. Check the public Axum response with
   `pnpm --dir apps/dashboard run test` and combine category, status
   and text filters in both layouts with `test:guild-scope`.
-  Events (07) displays `Mixed`. Its brief proposes `Pro`. Confirm the
-  commercial terms separately before offering access.
+  Events (07) now displays `Pro` as confirmed by TJX. Compare the
+  [API](apps/api/tests/catalogue_routing.rs) and [server access](apps/dashboard/tests/server-access.test.cjs).
+  The sample includes Events and locks Trust even though both show
+  `Pro`. Check both guilds and verify the README captures. Keep grants
+  and billing independent of the label.
 - The registry says `Free` where 14 briefs start their pricing description
   with `Pro` (09, 11, 16, 18, 21, 22, 23, 25, 27, 29, 30, 31, 34, 35).
   Bump Reminders (23) explicitly leaves an alternative open.
@@ -155,20 +230,20 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | Module | What the slice checks |
 | --- | --- |
 | [Activity and Audit Logging](modules/05-activity-and-audit-logging.md#local-acceptance--staff-notification-examples) | Notification examples, anonymous history isolation, [recheck the original staff channel](modules/05-activity-and-audit-logging.md#recheck-the-staff-channel) and [severity counts](modules/05-activity-and-audit-logging.md#count-alias-activity-by-severity) |
-| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | [Posted button identity](modules/02-tickets-and-transcripts.md#reject-clicks-on-a-replaced-panel), duplicate interactions, [required fields](modules/02-tickets-and-transcripts.md#required-fields-on-a-selected-form), [staff claims](modules/02-tickets-and-transcripts.md#staff-claim-preview) and [destination checks](modules/02-tickets-and-transcripts.md#recheck-ticket-destinations) |
-| [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Ban checks, [private case links](modules/04-moderation-and-auto-mod.md#private-case-links), [message-specific read permission](modules/04-moderation-and-auto-mod.md#custom-auto-mod-content-readiness) and [retry checks](modules/04-moderation-and-auto-mod.md#compare-a-recorded-ban-on-retry) |
-| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | [Welcome channels](modules/03-onboarding-welcome-and-goodbye.md#welcome-and-goodbye-channels), intent, hierarchy, [initial and delayed role checks](modules/03-onboarding-welcome-and-goodbye.md#delayed-welcome-roles) and [member joins](modules/03-onboarding-welcome-and-goodbye.md#check-a-member-join) |
+| [Tickets](modules/02-tickets-and-transcripts.md#local-acceptance--panel-intake) | [Posted button identity](modules/02-tickets-and-transcripts.md#reject-clicks-on-a-replaced-panel), duplicate interactions, [required fields](modules/02-tickets-and-transcripts.md#required-fields-on-a-selected-form), separate [claim](modules/02-tickets-and-transcripts.md#staff-claim-preview) and [close](modules/02-tickets-and-transcripts.md#staff-close-preview) decisions and [destination checks](modules/02-tickets-and-transcripts.md#recheck-ticket-destinations) |
+| [Moderation](modules/04-moderation-and-auto-mod.md#local-acceptance--ban-case-checks) | Ban checks, [private case links](modules/04-moderation-and-auto-mod.md#private-case-links), [infraction windows](modules/04-moderation-and-auto-mod.md#review-infractions-in-a-time-window), [message-specific read permission](modules/04-moderation-and-auto-mod.md#custom-auto-mod-content-readiness), [literal filter and exemptions](modules/04-moderation-and-auto-mod.md#preview-a-literal-filter), [verified mention counts](modules/04-moderation-and-auto-mod.md#check-a-mention-window) and [retry checks](modules/04-moderation-and-auto-mod.md#compare-a-recorded-ban-on-retry) |
+| [Onboarding](modules/03-onboarding-welcome-and-goodbye.md#local-acceptance--welcome-role-health) | [Welcome channels](modules/03-onboarding-welcome-and-goodbye.md#welcome-and-goodbye-channels), intent, hierarchy, [role checks](modules/03-onboarding-welcome-and-goodbye.md#delayed-welcome-roles), [member joins](modules/03-onboarding-welcome-and-goodbye.md#check-a-member-join) and [departure checks after rejoin](modules/03-onboarding-welcome-and-goodbye.md#recheck-a-goodbye-after-a-departure) |
 | [Events](modules/07-events.md#local-acceptance--reminder-selection) | Reminder timing, [occurrence channels](modules/07-events.md#channels-for-scheduled-occurrences), [private signup counts](modules/07-events.md#private-signup-counts) and [waitlist records](modules/07-events.md#compare-waitlist-records) |
 | [Translations](modules/08-translations-and-language-mesh.md#local-acceptance--automatic-mesh-destinations) | Mesh destinations, [mirrored replies](modules/08-translations-and-language-mesh.md#check-a-mirrored-mesh-reply), echo suppression, [route overlap](modules/08-translations-and-language-mesh.md#single-direction-route-preview), [recorded copies](modules/08-translations-and-language-mesh.md#recorded-copy-selection) and [one-way copies](modules/08-translations-and-language-mesh.md#find-a-recorded-one-way-copy) |
 | [Verification](modules/12-verification-and-anti-raid.md#local-acceptance--join-rate) | Exact join window, guild threshold, member intent, [verified role preflight](modules/12-verification-and-anti-raid.md#verified-role-preflight) and [welcome channels](modules/12-verification-and-anti-raid.md#check-the-welcome-channel-before-verification) |
-| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Literal rules, mandatory [DM and delete cooldown evidence](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) before content access and [single-channel rules](modules/13-auto-responder-and-triggers.md#restrict-a-literal-rule-to-one-channel) |
+| [Auto-Responder](modules/13-auto-responder-and-triggers.md#local-acceptance--grouped-literal-triggers) | Check [channel exclusions](modules/13-auto-responder-and-triggers.md#restrict-a-literal-rule-to-one-channel) together with [DM and delete cooldowns](modules/13-auto-responder-and-triggers.md#dm-and-delete-cooldowns) on [create and update](apps/bot/tests/fixtures/responder_channel.rs). Count zero content reads on either denial. |
 | [Applications](modules/15-applications-and-staff-recruitment.md#local-acceptance--private-review) | Private review destination, matching applicant and separate checks for repeated interactions and submissions |
 | [Invite Tracking](modules/22-invite-tracking-and-rewards.md#local-acceptance--invite-usage) | One join between two guild snapshots and a single usage increase |
 | [Trust and Watchlist](modules/28-trust-and-watchlist-system.md#local-acceptance--restricted-watchlist-check) | Current reviewer authority before a private member lookup |
 | [Cross-Server Alliance](modules/32-cross-server-alliance-tools.md#local-acceptance--relay-consent) | Bilateral relay consent, revocation and emergency stops |
 | [Advanced Economy](modules/33-advanced-economy-and-mini-games.md#local-acceptance--simulated-server-currency) | Wallet scope, balance bounds, duplicate transaction keys and [isolated ledger observations](modules/33-advanced-economy-and-mini-games.md#compare-one-simulated-ledger-change) |
 | [Dynamic Channel Names](modules/35-dynamic-channel-names.md#local-acceptance--rename-cadence) | [Remaining interval](modules/35-dynamic-channel-names.md#inspect-the-refresh-interval), unchanged names, lost clearance, per-window duplicate keys and [four preview scenarios](modules/35-dynamic-channel-names.md#compare-four-channel-name-examples) |
-| [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment |
+| [Bot Personalizer](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--leaderboard-link) | Exact leaderboard link after a rename or reassignment and [separate identity preview](modules/11-bot-personalizer-and-leaderboard.md#local-acceptance--bot-identity-preview) |
 | [Sticky Messages](modules/17-sticky-messages.md#local-acceptance--repost-window) | Due reposts, pause state, duplicate windows and bot echoes |
 | [Booster Perks](modules/16-booster-perks.md#local-acceptance--boost-transitions) | Direct member observations, intent and state changes |
 | [Server Analytics](modules/20-server-analytics-and-insights.md#local-acceptance--message-count) | Distinct messages in one complete guild batch |
@@ -186,7 +261,7 @@ These offline slices use synthetic inputs and leave live operations disabled.
 | [Community Goals and Milestones](modules/27-community-goals-and-milestones.md#local-acceptance--member-progress) | Member counts above the target, progress segments and threshold crossings |
 | [Role Quiz and Onboarding Questionnaire](modules/31-role-quiz-and-onboarding-questionnaire.md#local-acceptance--quiz-completion) | All configured roles before a choice, then final-answer identity and replay |
 | [Collaborative Story](modules/34-collaborative-story.md#local-acceptance--story-participation) | Distinct participants across the exact current set of chapter posts |
-| [Server Management and Automation](modules/01-server-management-and-automation.md#refresh-after-a-configuration-change) | Reaction role diagnostics bound to one attempt and ordered set of choices |
+| [Server Management and Automation](modules/01-server-management-and-automation.md#refresh-after-a-configuration-change) | Reaction role diagnostics bound to one attempt and ordered set of choices. [Member confirmation](modules/01-server-management-and-automation.md#check-one-member-choice) for the current post and role |
 | [Utilities](modules/06-utilities.md#share-of-selections) | Selection shares and tied poll leaders based on exact counts |
 
 ## Module assignment and review

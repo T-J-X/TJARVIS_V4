@@ -130,15 +130,49 @@ Changing the visible window never restarts the count.
   the same UTC time 12 months ahead. February 29 clips to February 28.
   A supplied end moves by the same amount as its start.
 - An invalid or unsupported rule, non-UTC series or mismatched guild
-  gives no preview. A valid series outside the window yields an empty
-  list. The one-off editor handles local zones separately.
+  gives no Rust preview. A valid series outside the window yields an
+  empty list. The [browser workshop](#try-a-series-in-the-workshop)
+  can illustrate local zones independently.
 
 Run `cargo test --locked --offline -p tjarvis-modules --lib recurrence`
 and `cargo test --locked --offline -p tjarvis-modules --test event_recurrence`.
 The [integration cases](../crates/modules/tests/event_recurrence.rs)
 check every nonempty weekday set and each matching initial weekday.
-Local-zone series, other rule forms, detached edits, persistent instances
-and scheduler boundaries remain separate work.
+Local-zone series in Rust, other rule forms, detached edits, persistent
+instances and scheduler boundaries remain separate work.
+
+### Review a calendar example
+
+The [proposed iCalendar profile](../docs/adr/2026-12-29-events-icalendar.md)
+has a [synthetic round trip](../crates/modules/tests/event_calendar_preview.rs)
+for a single UTC occurrence. Run
+`cargo test --locked --offline -p tjarvis-modules --test event_calendar_preview`.
+Check the two reset slots, then change the UID or revision. The review
+must reject a stale file even when its date still matches. This fixture
+cannot apply a file, publish a feed or connect a calendar account.
+
+### Move or cancel one occurrence
+
+Use the [compiled preview](../apps/bot/src/events.rs) for an attached,
+scheduled instance of an active UTC series. Supply an authenticated
+editor, the current worker version and one fresh decision for the exact
+action. A move approval cannot authorize cancellation. A missing grant,
+duplicate decision or wrong guild stops before the schedule lookup.
+
+The [occurrence check](../crates/modules/src/events/occurrence_edit.rs)
+requires one complete series and instance pair. Confirm the original
+start and end, series link and both observation times. Withhold a partial
+read or an expansion that omits earlier exceptions.
+
+- Move the second date beyond the third. It keeps its original index
+  in the preview. A move onto another start is ambiguous. An ordinary
+  overlap needs a [separate check](#compare-two-schedules-privately).
+- Cancel the second date. The third keeps its time and no extra date
+  appears. Cancelling the last visible date yields an empty list.
+
+Run `cargo test --locked --offline -p tjarvis-modules --test event_occurrence_edit`
+and `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_edit_access::`.
+Neither check changes a roster, writes an exception or cancels a job.
 
 ### Compare two schedules privately
 
@@ -256,21 +290,36 @@ clock change. This local calculation never updates a stored reminder.
 5. Try **Daily**. The preview starts its 12-month window at the first
    event and reports how many dates fit. Invalid inputs clear the dates.
    Editing the schedule returns to the first date. **Reset schedule**
-   restores the one-off example and its time zone control.
+   restores **Once** and UTC.
+
+For a local example, choose **Europe/London** and start on Monday
+22 March 2027 at 00:05. Choose **Weekly** and select 29 March. The
+picker still shows Monday at 00:05. The **Event card** shows Sunday
+28 March at 23:05 UTC because the clocks changed. Weeks begin on Monday
+in the event's time zone. Each occurrence keeps the first event's
+elapsed duration and the selected reminder lead.
+
+Try Sunday 21 March at 01:30 with two weekly events. The browser
+identifies 28 March as a missing start and clears the whole preview.
+Repeated start times also need a new choice. The workshop checks only
+dates selected by the rule, using the browser's time zone data. It stops
+before the first local anniversary or the UTC planner's 12-month cutoff,
+whichever comes first. It never schedules these dates.
 
 Run `cargo test --locked --offline -p tjarvis-bot --test event_series_preview`
 and `pnpm --dir apps/dashboard run test`. The [shared cases](../apps/dashboard/tests/fixtures/workshop-series.json)
-compare 12 finite and 3 ongoing drafts with the Rust planner, including
+compare 12 finite and 3 ongoing UTC drafts with the Rust planner, including
 overnight ends and a leap day. The [browser checks](../apps/dashboard/tests/event-series.cjs)
 also cover editing, wrong-server isolation and stale dates. All changes
 remain local to the synthetic workshop.
 
 ### Check two teams around reset
 
-Use **Weekly** in UTC with 44 dates. Try each start separately. **Event
+Use **Weekly** in UTC with 44 dates. [Copy the schedule](#copy-a-schedule)
+to compare both starts in the same workshop. **Event
 card** shows the start and **Reminder** shows the time 15 minutes earlier.
 Both include the time on this device and the Discord timestamp for that
-instant. The workshop keeps its sample title and channel.
+instant. Only the original keeps the sample title and channel.
 
 | Relative to 3 January 2027 at 00:00 UTC | Start in UTC | Reminder in UTC | Start in Discord |
 | --- | --- | --- | --- |
@@ -288,9 +337,28 @@ and [worker example](../apps/bot/tests/fixtures/event_reset_slots.rs).
 Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_reminder_retry::reset_slots`.
 The worker example keeps rosters and reminder identities separate. It
 moves B to 01:30 UTC, rejects the old retry, then cancels B and rechecks
-A. It checks each mesh destination with the original timestamp held
-alongside the selected route. The route planner never sees signup data.
+A. It checks the [translated card and reminder](08-translations-and-language-mesh.md#preserve-event-and-reminder-times)
+against the exact destination. The route planner never sees signup data.
 These are in-memory checks. They create no events or deliveries.
+
+### Copy a schedule
+
+1. Set Team A's start and choose **Duplicate schedule**. The copy opens
+   on its first date, even when the original shows a later occurrence.
+   Only dates, time zone, repeat settings and reminder lead carry over.
+2. Enter Team B's start. Inspect **Event card**, **Reminder**, **Signups**
+   and **Waitlist**. The copy has no destination or roster. Picking a
+   channel below the workshop cannot attach it to either schedule.
+3. Switch **Editing schedule** back to **Original**. Check that Team A
+   still has its selected occurrence. Return to **Copy**, edit Team B
+   and choose **Discard copy**. A missing time in the original still
+   needs fixing before another copy can be made.
+
+Run `pnpm --dir apps/dashboard run test` for the [copy rules](../apps/dashboard/tests/event-copy.test.cjs).
+The [guild smoke test](../apps/dashboard/tests/events-preview.cjs) also
+checks [keyboard and touch controls](../apps/dashboard/tests/event-copy.cjs)
+and discards the draft when switching servers. This is a browser preview.
+It cannot create a preset, copy an event record, save or send.
 
 ### Inspect an event destination
 
@@ -383,6 +451,28 @@ this occurrence produces zeroes. Withhold a missing or partial read.
 These counts cannot establish attendance, open seats or waitlist order.
 No response is written, no member is promoted and no notification is sent.
 
+### Preview your first RSVP
+
+The [first response check](../crates/modules/src/events/first_signup.rs)
+requires a current Events plan and two independent decisions for the
+authenticated member, occurrence, time, answer and source. The first
+authorizes this member's own signup. The second confirms open signups,
+role restrictions, eligibility and approval for this response. The
+caller must resolve capacity and queue policy before approving it.
+
+Ask only for that member's current row. One complete, verified read for
+the correct member must confirm **no existing response**. A missing read,
+an ambiguous response or an existing answer stops the preview, even on
+retry. A first signup cannot silently edit an earlier answer.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_first_signup`
+  for [scope, eligibility and absent-row checks](../crates/modules/tests/event_first_signup.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_first_access::`
+  for the [worker plan and retry cases](../apps/bot/tests/fixtures/event_first_access.rs).
+
+Source authentication, component routing, atomic signup and seat or
+waitlist reservation still require integration. No response is written.
+
 ### Preview a change to your RSVP
 
 The [offline change preview](../crates/modules/src/events/rsvp_change.rs)
@@ -418,6 +508,88 @@ against concurrent edits.
 Run `cargo test --locked --offline -p tjarvis-modules --lib events::rsvp_change::`
 and `cargo test --locked --offline -p tjarvis-modules --test event_rsvp_change`
 for the [synthetic access, retry and privacy cases](../crates/modules/tests/event_rsvp_change.rs).
+
+### Check RSVP access against the worker plan
+
+The [bot entry point](../apps/bot/src/events.rs) previews an existing
+member's own answer only. Supply a freshly compiled plan and the
+independently verified current version for the trusted guild. Check that
+the single unlocked Events entry agrees with all activation lists. A
+newer version, a different guild or a contradictory list stops the read
+before the callback. A positive plan cannot override a negative member
+decision or supply missing eligibility.
+
+Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_rsvp_access::`.
+An active or trial fixture may request one member's row with **no** route
+settings. Removing just its Events grant leaves other modules enabled
+and still blocks the lookup. The compiled check shares the gateway's
+[activation checks](../docs/compiled-gateway.md#routing-checks).
+It registers no new Discord wire and assumes a trusted plan source.
+Authentication, invalidation, actual interaction handling and atomic
+writes remain open.
+
+### Preview upcoming starts
+
+Use [the worker preview](../apps/bot/src/events.rs) for a private list
+of selected occurrences. Supply a bounded list of unique IDs, a UTC
+interval starting no earlier than the observation time, and fresh
+approval for the viewer on **every** occurrence. Check the guild,
+current worker plan, paid Events access and all visibility restrictions
+before the first detail read. A missing or ambiguous row withholds the
+entire result. Repeat the checks after edits or a change of access.
+
+Include only scheduled starts at or after the lower bound and before
+both the upper bound and the rolling UTC anniversary. Use the stored
+start after any edit. Return the original selection positions and times
+in chronological order, keeping input order for ties. A valid list can
+be empty. This preview cannot discover other events or publish a digest.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_upcoming`
+  for [time bounds, status and incomplete reads](../crates/modules/tests/event_upcoming.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_upcoming_access::`
+  for [both team slots, revocation and restricted access](../apps/bot/tests/fixtures/event_upcoming_access.rs).
+
+### Compare responses with capacity
+
+Use the [organizer check](../apps/bot/src/events.rs) on a scheduled
+occurrence. Check the current guild and worker version before reading.
+Granting Events alone cannot open a roster. The editor also needs a
+current paid entitlement, organizer authority and private totals access
+for that occurrence. Recheck all three on every request.
+
+Compare **Going** responses with the occurrence's recorded capacity.
+For a limit of one, a Going and a Maybe yield **Equal**. A second
+Going yields **Above**. A confirmed null limit yields **Unset**.
+If the limit is unknown, the roster is incomplete or a row belongs to
+another occurrence, withhold the comparison. This does not allocate
+places, decide eligibility, predict attendance or promote a waitlist.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_capacity`
+  for [response and limit checks](../crates/modules/tests/event_capacity.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_capacity_access::`
+  for [revocation, private permissions and the two team slots](../apps/bot/tests/fixtures/event_capacity_access.rs).
+
+### Check an attendee role
+
+Use the [worker plan check](../apps/bot/src/events.rs) before looking up
+private attendance. Confirm the reviewer, guild, occurrence, attendee and
+configured role independently. Require current Events access, the enabled
+attendee-role setting, private review rights and the bot's typed
+`discord.roles.manage` capability in this guild.
+
+An RSVP, a promoted waitlist entry or permission to manage events cannot
+establish attendance. Supply [verified attendance and role eligibility](../crates/modules/src/events/attendee_role.rs)
+for that occurrence and recheck current membership, existing roles and
+hierarchy. The bot must outrank the role. A ready result is private and
+cannot assign or remove a role.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_attendee_role`
+  for [membership, eligibility and role checks](../crates/modules/tests/event_attendee_role.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_attendee_access::`
+  for the [current grant and typed capability](../apps/bot/tests/fixtures/event_attendee_access.rs).
+
+Attendance verification, assignment and removal policy, audit and safe
+retry still need a separate integration review.
 
 ### Compare waitlist records
 
