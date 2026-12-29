@@ -526,6 +526,28 @@ places, decide eligibility, predict attendance or promote a waitlist.
 - Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_capacity_access::`
   for [revocation, private permissions and the two team slots](../apps/bot/tests/fixtures/event_capacity_access.rs).
 
+### Check an attendee role
+
+Use the [worker plan check](../apps/bot/src/events.rs) before looking up
+private attendance. Confirm the reviewer, guild, occurrence, attendee and
+configured role independently. Require current Events access, the enabled
+attendee-role setting, private review rights and the bot's typed
+`discord.roles.manage` capability in this guild.
+
+An RSVP, a promoted waitlist entry or permission to manage events cannot
+establish attendance. Supply [verified attendance and role eligibility](../crates/modules/src/events/attendee_role.rs)
+for that occurrence and recheck current membership, existing roles and
+hierarchy. The bot must outrank the role. A ready result is private and
+cannot assign or remove a role.
+
+- Run `cargo test --locked --offline -p tjarvis-modules --test event_attendee_role`
+  for [membership, eligibility and role checks](../crates/modules/tests/event_attendee_role.rs).
+- Run `cargo test --locked --offline -p tjarvis-bot --test catalogue_dispatch event_attendee_access::`
+  for the [current grant and typed capability](../apps/bot/tests/fixtures/event_attendee_access.rs).
+
+Attendance verification, assignment and removal policy, audit and safe
+retry still need a separate integration review.
+
 ### Compare waitlist records
 
 The [private waitlist comparison](../crates/modules/src/events/waitlist.rs)

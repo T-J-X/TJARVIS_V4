@@ -118,6 +118,9 @@ until the corresponding identity, permission and delivery gates pass.
    [Compare responses with capacity](modules/07-events.md#compare-responses-with-capacity)
    only after separate organizer and private totals checks. Revoke
    each permission and verify that neither read runs.
+   [Check an attendee role](modules/07-events.md#check-an-attendee-role)
+   with verified attendance and private approval. Test a missing role
+   capability, changed hierarchy and withdrawn eligibility separately.
    Check [weekly and daily dates](apps/dashboard/tests/event-series.cjs)
    in the event zone. Withhold every preview when a selected start is
    skipped or repeated. Keep Rust expansion UTC-only. Track worker zone

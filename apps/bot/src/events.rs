@@ -1,11 +1,14 @@
-//! Offline checks for event channels, member RSVPs and individual schedule changes.
+//! Offline checks for event channels, signups, attendee roles and schedule changes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 use tjarvis_core::{is_valid_runtime_guild_id, CompiledRuntimeConfig};
 use tjarvis_discord::gateway::{
-    DispatchContext, ModuleHealthState, NormalizedGatewayEvent, NormalizedGatewayEventType as Kind,
-    SyncState,
+    Capability, DispatchContext, ModuleHealthState, NormalizedGatewayEvent,
+    NormalizedGatewayEventType as Kind, SyncState,
+};
+use tjarvis_modules::events::attendee_role::{
+    check_attendee_role, AttendeeRole, RoleAccess, RoleRead,
 };
 use tjarvis_modules::events::capacity::{
     preview_capacity, CapacityAccess, CapacityPreview, CapacityRead,
@@ -34,6 +37,28 @@ pub(crate) fn current_events(
     }
     crate::compiled::active_entry(plan, "events")?;
     Some(())
+}
+
+/// Check one configured role against fresh platform permissions. A reviewer
+/// must have private access even if the bot can manage roles in this guild.
+/// Supply current capability, attendance and hierarchy observations on every
+/// attempt. This check never authorizes an assignment or changes a role.
+pub fn check_compiled_attendee_role<'a>(
+    plan: &CompiledRuntimeConfig,
+    current_version: u64,
+    context: &DispatchContext,
+    reviewer: &str,
+    target: AttendeeRole<'_>,
+    decisions: &[RoleAccess<'_>],
+    lookup: impl FnOnce(AttendeeRole<'_>) -> Option<RoleRead<'a>>,
+) -> bool {
+    let guild = target.attendee.snapshot.guild_id;
+    current_events(plan, current_version, guild).is_some()
+        && context.guild_id.as_deref() == Some(guild)
+        && context
+            .capabilities
+            .contains(&Capability::DiscordRolesManage)
+        && check_attendee_role(reviewer, target, decisions, lookup)
 }
 
 /// Compare recorded Going responses with one confirmed occurrence limit.
